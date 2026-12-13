@@ -272,9 +272,9 @@ const view=document.getElementById('view'),load=document.getElementById('load');
 if(!window.THREE){load.textContent='La visionneuse 3D n\'a pas pu se charger.';}
 else{
 const T=THREE;
-const r=new T.WebGLRenderer({antialias:true});r.setPixelRatio(Math.min(devicePixelRatio,2));view.prepend(r.domElement);
+const r=new T.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true});r.setPixelRatio(Math.min(devicePixelRatio,2));view.prepend(r.domElement);
 const sc=new T.Scene();sc.background=new T.Color('#06302a');
-const cam=new T.PerspectiveCamera(35,1,1,8000);
+const cam=new T.PerspectiveCamera(35,1,2,3000);
 const ctl=new T.OrbitControls(cam,r.domElement);ctl.enableDamping=true;
 sc.add(new T.HemisphereLight(0xffffff,0x334440,0.8));
 const dir=new T.DirectionalLight(0xffffff,0.7);dir.position.set(-150,250,-300);sc.add(dir);
@@ -295,13 +295,13 @@ document.getElementById('parts').innerHTML=PARTS.map(p=>`<label><input type="che
 document.getElementById('parts').addEventListener('change',e=>{const k=e.target.dataset.k;if(k)groups[k].visible=e.target.checked});
 const meshFrom=(m,c,o)=>{const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(m.v,3));geo.setIndex(m.i);const g2=geo.toNonIndexed();g2.computeVertexNormals();return new T.Mesh(g2,mat(c,o||{}))};
 // pièces communes (décalées en z selon la lèvre de la variante)
-getMesh('mesh/v/diffuseur.json').then(m=>groups.diffuseur.userData.inner.add(meshFrom(m,'#f2f2ee')));
+getMesh('mesh/v/diffuseur.json').then(m=>groups.diffuseur.userData.inner.add(meshFrom(m,'#f2f2ee',{polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:2})));
 getMesh('mesh/v/grille.json').then(m=>groups.grille.userData.inner.add(meshFrom(m,'#141414')));
 const pcb=new T.Mesh(new T.BoxGeometry(P.ECRAN,P.ECRAN,P.PCB),mat('#0c0c0c'));pcb.position.set(0,P.YC,P.EMPIL-P.PCB/2);groups.panneaux.userData.inner.add(pcb);
 // pixels allumés, vus sur la face du diffuseur
 const N=16,cell=new T.PlaneGeometry(P.PAS-0.7,P.PAS-0.7),ledM=new T.MeshBasicMaterial({color:0xffffff});
 const leds=new T.InstancedMesh(cell,ledM,N*N);const m4=new T.Matrix4().makeRotationY(Math.PI);
-for(let i=0;i<N;i++)for(let j=0;j<N;j++){const t=new T.Matrix4().makeTranslation(-P.ECRAN/2+(i+.5)*P.PAS,P.YC+P.ECRAN/2-(j+.5)*P.PAS,-0.05);leds.setMatrixAt(j*N+i,t.multiply(m4))}
+for(let i=0;i<N;i++)for(let j=0;j<N;j++){const t=new T.Matrix4().makeTranslation(P.ECRAN/2-(i+.5)*P.PAS,P.YC+P.ECRAN/2-(j+.5)*P.PAS,-0.15);leds.setMatrixAt(j*N+i,t.multiply(m4))}
 groups.diffuseur.userData.inner.add(leds);
 const F={'5':['111','100','111','001','111'],'7':['111','001','010','010','010']};
 function score(on){
@@ -353,15 +353,15 @@ function explode(){const t=+exp.value;PARTS.forEach(p=>{groups[p.k].position.z=p
 exp.addEventListener('input',explode);explode();
 // caméras
 const ang=document.getElementById('ang'),angv=document.getElementById('angv');
-function orbitView(v){cam.fov=35;cam.updateProjectionMatrix();const d=360;
+function orbitView(v){cam.fov=35;cam.near=2;cam.far=3000;cam.updateProjectionMatrix();const d=360;
  if(v==='face')cam.position.set(0,0,-d);else if(v==='dos')cam.position.set(0,30,d);else cam.position.set(-d*.62,d*.32,-d*.72);
  ctl.target.set(0,0,30);ctl.update()}
 function joueur(a){
  // joueur à ~2,6 m, regard à hauteur de l'écran : on voit ce qu'il voit
  exp.value=0;explode();
- const d=2600,rad=a*Math.PI/180;cam.fov=5;cam.updateProjectionMatrix();
+ const d=2600,rad=a*Math.PI/180;cam.fov=5;cam.near=1500;cam.far=4000;cam.updateProjectionMatrix();
  const tg=new T.Vector3(0,P.YC-P.H/2,-P.D/2);
- cam.position.set(tg.x+Math.sin(rad)*d,tg.y+120,tg.z-Math.cos(rad)*d);ctl.target.copy(tg);ctl.update();
+ cam.position.set(tg.x-Math.sin(rad)*d,tg.y+120,tg.z-Math.cos(rad)*d);ctl.target.copy(tg);ctl.update();
  angv.textContent=(a===0?'face':Math.abs(a)+'° '+(a<0?'à gauche':'à droite'));
 }
 ang.addEventListener('input',()=>joueur(+ang.value));
