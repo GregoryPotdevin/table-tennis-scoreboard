@@ -49,6 +49,10 @@ def print_parts():
     out = {"1_front_shell": me.lay_flat(P["shell"])}                     # single colour, face down
     names = ("multicolour/1a_shell_black", "multicolour/1b_facade_blue", "multicolour/1c_lines_white")
     out.update(zip(names, lay_flat_group([black, blue, white])))        # AMS, face down
+    # optional charging docks for the remotes: only the shell (and its black body) changes
+    docked = me.shell(docks=True)
+    out["charging_docks/1_front_shell_docks"] = me.lay_flat(docked)
+    out["charging_docks/1a_shell_black_docks"] = lay_flat_group(list(me.facade_colours(docked)))[0]
     out["2_grid"] = me.lay_flat(P["grid"])                               # notches up
     out["3_diffuser_white"] = me.lay_flat(P["diffuser"])
     out["4_back"] = me.lay_flat(P["back"], flip=True)                    # wall side down
@@ -61,7 +65,7 @@ def assembly_meshes():
     P = me.build()
     black, blue, white = me.facade_colours(P["shell"])
     return {
-        "shell_black": black, "shell_blue": blue, "shell_white": white, "back": P["back"],
+        "shell_black": black, "shell_black_docks": me.facade_colours(me.shell(docks=True))[0], "shell_blue": blue, "shell_white": white, "back": P["back"],
         "diffuser": P["diffuser"].translate((0, me.YC, 0)),
         # printed notches up = notches towards the LEDs (+z) once in the case: no rotation
         "grid": P["grid"].translate((0, me.YC, me.DIFF_T)),
@@ -71,7 +75,8 @@ def assembly_meshes():
 def main():
     site = sys.argv[1] if len(sys.argv) > 1 else None
     stl_dir = os.path.join(HERE, "stl")
-    os.makedirs(os.path.join(stl_dir, "multicolour"), exist_ok=True)
+    for sub in ("multicolour", "charging_docks"):
+        os.makedirs(os.path.join(stl_dir, sub), exist_ok=True)
     parts = print_parts()
     for name, m in parts.items():
         t = write_stl(m, os.path.join(stl_dir, f"{name}.stl"))

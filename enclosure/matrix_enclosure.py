@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Wall enclosure for a 16x16 LED matrix (4 x WS2812B 8x8 panels) + 2 arcade buttons + ESP32 DevKit.
+Wall enclosure for a 16x16 LED matrix (4 x WS2812B 8x8 panels) + 2 arcade buttons + ESP32 board
+(Lolin C3 Mini by default), with optional charging docks for the remotes on the sides.
 Generates one STL per part. All dimensions are in mm and can be changed below.
 
 Assembly frame: x = horizontal (0 at the centre), y = vertical (0 at the bottom of the case),
@@ -72,12 +73,29 @@ PILLAR_D     = 10.0
 FOAM         = 2.0        # foam/felt pad stuck on the pillar ends (0 = direct contact)
 FOAM_SQUEEZE = 0.5        # how much the foam is squeezed once the back is screwed
 
-# ESP32 DevKit (38 pins: 55 x 28; 30 pins: ~51.5 x 28.4)
-ESP_L        = 55.0
-ESP_W        = 28.0
+# ESP32 board, pins towards the back plate
+BOARD        = "c3mini"   # "c3mini" (Lolin C3 Mini) or "devkit38" (ESP32 DevKit 38 pins)
+BOARDS = {   # length, width, PCB thickness, distance between the pin rows, pins per row, parts height on top
+    "c3mini":   dict(L=34.3, W=25.4, T=1.2, rows=22.86, pins=8, top=3.3),
+    "devkit38": dict(L=55.0, W=28.0, T=1.6, rows=25.4, pins=19, top=3.2),
+}
+ESP_L        = BOARDS[BOARD]["L"]
+ESP_W        = BOARDS[BOARD]["W"]
+ESP_T        = BOARDS[BOARD]["T"]
 ESP_CLEAR    = 0.4
 ESP_HEIGHT   = 20.0       # under the board: header 2.5 + Dupont housing 14 + 3 to bend the wires
 ESP_Y_USB    = 48.0       # position (y) of the USB-side edge
+
+# Charging docks for the remotes (one per side wall): a female 2-pin magnetic pogo connector,
+# flush with the outside, and two steel discs that the magnets of the remote stick to.
+CHARGE_DOCKS = False      # export.py writes both versions; this is the default of shell()
+DOCK_CONN    = (4.0, 11.0) # connector face, y x z (pins front/back), measure yours
+DOCK_Z       = 22.5        # centre of the dock in depth (middle of the 45 mm side)
+DOCK_STEEL_D = 12.0        # steel discs/washers glued in from the inside
+DOCK_STEEL_T = 1.5
+DOCK_STEEL_DY = 22.0       # distance of the discs from the connector (above and below)
+DOCK_SKIN    = 0.8         # plastic left in front of the discs
+DOCK_BOSS    = 4.0         # thickness of the inner block holding them
 
 # Cable notch
 CABLE_W      = 14.0
@@ -123,7 +141,8 @@ def union(lst):
 
 
 # ------------------------------------------------------------------ FRONT SHELL
-def shell():
+def shell(docks=None):
+    docks = CHARGE_DOCKS if docks is None else docks
     c = outline(0, SHELL_D) - outline(FACE, SHELL_D + 1, WALL)
     # guide frame for the stack
     guide = box(-POCKET / 2 - 1.6, POCKET / 2 + 1.6, YC - POCKET / 2 - 1.6, YC + POCKET / 2 + 1.6,
@@ -141,6 +160,27 @@ def shell():
         c = c - cyl(sx * BTN_X, BTN_Y, -1, FACE + 1, BTN_HOLE)
     # cable notch (in the bottom wall, wall side)
     c = c - box(-CABLE_W / 2, CABLE_W / 2, -1, WALL + 1, SHELL_D - CABLE_H, SHELL_D + 1)
+    if docks:
+        c = charge_docks(c)
+    return c
+
+
+def charge_docks(c):
+    """inner blocks on both side walls: connector hole + steel disc pockets (printed face down: no overhang)"""
+    cy, cz = DOCK_CONN
+    yc = YC
+    for sx in (-1, 1):
+        xi = W / 2 - WALL                                  # inner face of the side wall
+        span = DOCK_STEEL_DY + DOCK_STEEL_D / 2 + 3
+        blk = box(xi - DOCK_BOSS, xi + 0.1, yc - span, yc + span, FACE - 0.1, DOCK_Z + max(cz, DOCK_STEEL_D) / 2 + 3)
+        c = c + (blk.mirror((1, 0, 0)) if sx < 0 else blk)
+        x0, x1 = sorted((sx * (W / 2 + 1), sx * (xi - DOCK_BOSS - 1)))
+        c = c - box(x0, x1, yc - cy / 2 - 0.1, yc + cy / 2 + 0.1, DOCK_Z - cz / 2 - 0.1, DOCK_Z + cz / 2 + 0.1)
+        for dy in (-DOCK_STEEL_DY, DOCK_STEEL_DY):
+            r = DOCK_STEEL_D / 2 + 0.15
+            disc = Manifold.cylinder(WALL + DOCK_BOSS + 0.5 - DOCK_SKIN, r, r, Q)
+            disc = disc.rotate((0, 90, 0)).translate((W / 2 - WALL - DOCK_BOSS - 0.5, yc + dy, DOCK_Z))
+            c = c - (disc.mirror((1, 0, 0)) if sx < 0 else disc)
     return c
 
 
@@ -268,7 +308,7 @@ def esp32_cradle(zi):
     yb = ESP_Y_USB
     yt = ESP_Y_USB + ESP_L + ESP_CLEAR
     zc = zi - ESP_HEIGHT          # back face of the board
-    ep = PCB_T + 0.3
+    ep = ESP_T + 0.3
     out = []
     for sx in (-1, 1):
         # top posts with groove

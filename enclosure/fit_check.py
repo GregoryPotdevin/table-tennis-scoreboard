@@ -25,13 +25,12 @@ BTN_NUT_T = 6.0
 BTN_BODY_D = 24.0       # body + microswitch envelope
 BTN_DEPTH = 33.0        # behind the face, microswitch terminals included
 BTN_CONNECTOR = 7.0     # straight crimped female spade + sleeve (90° flag type: 3.5)
-# ESP32 DevKit 38 pins, pins towards the back plate, straight Dupont housings
-ESP_PIN_ROWS = 25.4     # distance between the two pin rows
-ESP_PINS = 19
+# ESP32 board (me.BOARD preset), pins towards the back plate, straight Dupont housings
 HEADER_PLASTIC = 2.5
 DUPONT = 14.0           # housing length
 WIRE_BEND = 3.0         # minimum room for the wires to bend sideways
-ESP_MODULE = (18.0, 25.5, 3.2)   # metal can on the front of the board
+# charging dock: female magnetic connector, its wires and the steel discs
+DOCK_CONN_DEPTH = 9.0   # connector body + soldered wires, behind the outer face
 # screws
 M3_LEN = 10.0           # M3 countersunk screws (length includes the head)
 WALL_HEAD_T = 2.5       # wall screw head thickness
@@ -128,20 +127,39 @@ check("button thread through the face", BTN_THREAD_D < me.BTN_HOLE < BTN_BEZEL_D
 hw = me.ESP_W / 2
 zc = me.SHELL_D - me.ESP_HEIGHT                  # back face of the board
 yb = me.ESP_Y_USB + me.ESP_CLEAR / 2
-board = box(-hw, hw, yb, yb + me.ESP_L, zc - me.PCB_T, zc)
-mx, my, mz = ESP_MODULE
-module = box(-mx / 2, mx / 2, yb + me.ESP_L - my, yb + me.ESP_L, zc - me.PCB_T - mz, zc - me.PCB_T)
-y0 = yb + (me.ESP_L - ESP_PINS * 2.54) / 2
-conn = me.union([box(sx * ESP_PIN_ROWS / 2 - 1.27, sx * ESP_PIN_ROWS / 2 + 1.27, y0, y0 + ESP_PINS * 2.54,
+bd = me.BOARDS[me.BOARD]
+mz = bd["top"]
+board = box(-hw, hw, yb, yb + me.ESP_L, zc - me.ESP_T, zc)
+pw = bd["rows"] / 2 - 2.0                  # parts on top, between the pin rows; solder joints 1 mm
+module = box(-pw, pw, yb, yb + me.ESP_L, zc - me.ESP_T - mz, zc - me.ESP_T)
+y0 = yb + (me.ESP_L - bd["pins"] * 2.54) / 2
+conn = me.union([box(sx * bd["rows"] / 2 - 1.27, sx * bd["rows"] / 2 + 1.27, y0, y0 + bd["pins"] * 2.54,
                      zc, zc + HEADER_PLASTIC + DUPONT) for sx in (-1, 1)])
-esp = board + module + conn
-overlap(esp, back, "ESP32 + Dupont / back (cradle, plate)")
+y0 = yb + (me.ESP_L - bd["pins"] * 2.54) / 2
+solder = me.union([box(sx * bd["rows"] / 2 - 1.27, sx * bd["rows"] / 2 + 1.27, y0, y0 + bd["pins"] * 2.54,
+                       zc - me.ESP_T - 1.0, zc - me.ESP_T) for sx in (-1, 1)])
+esp = board + module + conn + solder
+overlap(esp, back, f"{me.BOARD} + Dupont / back (cradle, plate)")
 overlap(esp, shell, "ESP32 / shell")
 overlap(esp, panels, "ESP32 / panels")
 bend = me.SHELL_D - (zc + HEADER_PLASTIC + DUPONT)
 check("room to bend the Dupont wires", bend >= WIRE_BEND, f"{bend:.1f} mm behind the housings")
-gap = (zc - me.PCB_T - mz) - z_pb
-check("ESP32 module clears the panels", gap >= 2, f"{gap:.1f} mm")
+gap = (zc - me.ESP_T - mz) - z_pb
+check(f"{me.BOARD} parts clear the panels", gap >= 2, f"{gap:.1f} mm")
+
+# ------------------------------------------------------------------ CHARGING DOCKS
+docked = me.shell(docks=True)
+overlap(docked, back, "docks / back")
+overlap(docked, grid, "docks / grid")
+overlap(docked, panels + btn + esp, "docks / panels, buttons, board")
+cy, cz = me.DOCK_CONN
+xi = me.W / 2 - DOCK_CONN_DEPTH
+dock_conn = me.union([box(*sorted((sx * xi, sx * me.W / 2)), me.YC - cy / 2, me.YC + cy / 2,
+                          me.DOCK_Z - cz / 2, me.DOCK_Z + cz / 2) for sx in (-1, 1)])
+overlap(dock_conn, docked, "dock connectors / shell", tol=0.01)
+overlap(dock_conn, panels + back, "dock connectors / panels, back")
+check("dock fits the side of the case", me.DOCK_Z + cz / 2 + 3 < me.SHELL_D - 4,
+      f"block ends at z {me.DOCK_Z + max(cz, me.DOCK_STEEL_D) / 2 + 3:.1f}, back rim from z {me.SHELL_D - 3:.1f}")
 
 # ------------------------------------------------------------------ SCREWS
 engage = M3_LEN - me.BACK_T
