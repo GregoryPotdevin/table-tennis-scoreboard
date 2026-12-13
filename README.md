@@ -37,7 +37,7 @@ Toutes les cotes sont en haut de `boitier/boitier_matrice.py` (pas des LEDs, dia
 
 ```sh
 pip install manifold3d trimesh numpy
-cd boitier && python3 boitier_matrice.py   # régénère stl/
+cd boitier && python3 exporter.py ../docs   # régénère stl/ et les maillages de docs/
 ```
 
 Cotes standard à vérifier sur ton matériel : panneaux de 65 mm (`PAS_LED` = 8,125), boutons de 30 mm (`BTN_TROU`), ESP32 DevKit 38 broches 55 × 28 mm (`ESP_L`, `ESP_W`).

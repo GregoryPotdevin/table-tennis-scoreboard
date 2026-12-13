@@ -38,6 +38,14 @@ ZONE_BTN    = 58.0        # hauteur de la zone boutons sous l'écran
 D_COQUE     = 42.0        # profondeur de la coque (sans le dos)
 EP_DOS      = 3.0         # épaisseur du dos
 LEVRE       = 1.5         # recouvrement de la fenêtre sur le diffuseur (par côté)
+LEVRE_EP    = 1.0         # épaisseur de la lèvre devant le diffuseur (plus fin = meilleur angle de vue)
+CHANF_ANGLE = 45.0        # angle du chanfrein de la fenêtre (depuis la normale) ; 45° s'imprime sans souci
+CHANF_PROF  = None        # profondeur du chanfrein (None = toute la lèvre)
+
+# Déco de façade incrustée (impression multicolore AMS, face contre le plateau)
+DECO        = "table"     # "table" (façade 2 : table bleue, bord et ligne médiane blancs) ou None
+DECO_EP     = 0.6         # épaisseur de l'incrustation (3 couches de 0.2)
+DECO_TRAIT  = 1.0         # largeur des traits blancs
 
 # Boutons arcade
 BTN_TROU    = 30.0        # 30 mm pour boutons 30 mm (24 pour boutons 24 mm)
@@ -77,7 +85,7 @@ H       = ZONE_BTN + POCHE + MARGE_HAUT
 YC      = ZONE_BTN + POCHE / 2                    # centre de l'écran
 FENETRE = POCHE - 2 * LEVRE
 EMPIL   = DIFF_EP + GRILLE_H + EP_PCB             # empilage derrière la face
-Z_DOS_PANNEAU = FACE + EMPIL                      # z de l'arrière des panneaux
+Z_DOS_PANNEAU = LEVRE_EP + EMPIL                      # z de l'arrière des panneaux
 GAP_PILIER = D_COQUE - Z_DOS_PANNEAU              # du dos (face intérieure) aux panneaux
 BOSS_POS = [(sx * (W / 2 - PAROI - BOSSAGE_D / 2 + 0.5), y)
             for sx in (-1, 1)
@@ -114,19 +122,15 @@ def coque():
     c = contour(0, D_COQUE) - contour(FACE, D_COQUE + 1, PAROI)
     # cadre de guidage de l'empilage
     guide = box(-POCHE / 2 - 1.6, POCHE / 2 + 1.6, YC - POCHE / 2 - 1.6, YC + POCHE / 2 + 1.6,
-                FACE, FACE + EMPIL - 0.4) - box(-POCHE / 2, POCHE / 2, YC - POCHE / 2, YC + POCHE / 2, 0, 99)
+                FACE, LEVRE_EP + EMPIL - 0.4) - box(-POCHE / 2, POCHE / 2, YC - POCHE / 2, YC + POCHE / 2, 0, 99)
     c = c + guide
     # bossages de vis
     for x, y in BOSS_POS:
         c = c + cyl(x, y, FACE, D_COQUE, BOSSAGE_D)
         c = c - cyl(x, y, D_COQUE - 16, D_COQUE + 1, VIS_PILOTE)
-    # fenêtre
-    c = c - box(-FENETRE / 2, FENETRE / 2, YC - FENETRE / 2, YC + FENETRE / 2, -1, FACE + 1)
-    # chanfrein de la fenêtre côté visible (45°, 1 mm)
-    ch = Manifold.hull_points(np.array([
-        [sx * (FENETRE / 2 + 1.0), YC + sy * (FENETRE / 2 + 1.0), -0.01] for sx in (-1, 1) for sy in (-1, 1)] + [
-        [sx * FENETRE / 2, YC + sy * FENETRE / 2, 1.0] for sx in (-1, 1) for sy in (-1, 1)]))
-    c = c - ch
+    # logement du diffuseur : la lèvre devant lui ne fait que LEVRE_EP
+    c = c - box(-POCHE / 2, POCHE / 2, YC - POCHE / 2, YC + POCHE / 2, LEVRE_EP, FACE + 0.01)
+    c = c - fenetre_coupe(FENETRE / 2, YC)
     # trous des boutons
     for sx in (-1, 1):
         c = c - cyl(sx * BTN_X, BTN_Y, -1, FACE + 1, BTN_TROU)
@@ -135,13 +139,47 @@ def coque():
     return c
 
 
+def fenetre_coupe(demi, yc, demi_y=None):
+    """ouverture de la fenêtre + chanfrein côté visible (z=0 = face avant)"""
+    demi_y = demi if demi_y is None else demi_y
+    prof = LEVRE_EP if CHANF_PROF is None else min(CHANF_PROF, LEVRE_EP)
+    e = prof * math.tan(math.radians(CHANF_ANGLE))
+    trou = box(-demi, demi, yc - demi_y, yc + demi_y, -1, LEVRE_EP + 1)
+    ch = Manifold.hull_points(np.array(
+        [[sx * (demi + e), yc + sy * (demi_y + e), -0.01] for sx in (-1, 1) for sy in (-1, 1)] +
+        [[sx * demi, yc + sy * demi_y, prof] for sx in (-1, 1) for sy in (-1, 1)]))
+    return trou + ch
+
+
+def deco_blanc():
+    """traits blancs de la déco 'table' (profil 2D en coordonnées façade)"""
+    t = DECO_TRAIT
+    def anneau_rect(w, h, r, ep):
+        return rrect(w, h, r) - rrect(w - 2 * ep, h - 2 * ep, max(r - ep, 0.3))
+    bord = anneau_rect(W - 3.0, H - 3.0, R_COIN - 1.5, 2.0).translate((0, H / 2))
+    m_cadre = 10.5                                   # axe du cadre autour de l'écran, depuis le bord
+    demi = W / 2 - m_cadre
+    cadre = anneau_rect(2 * demi + t, 2 * demi + t, 0.5, t).translate((0, YC))
+    ligne = CrossSection.square((t, YC - demi - 3.5 + 0.2)).translate((-t / 2, 3.5 - 0.1))
+    return bord + cadre + ligne
+
+
+def facade_couleurs(c):
+    """découpe la coque en : corps noir, incrustation fond (bleu), incrustation traits (blanc)"""
+    couche = c ^ box(-W, W, -1, H + 1, -1, DECO_EP)
+    blanc = couche ^ deco_blanc().extrude(DECO_EP + 2).translate((0, 0, -1))
+    fond = couche - blanc
+    return c - couche, fond, blanc
+
+
 # ------------------------------------------------------------------ GRILLE
-def grille():
-    e = ECRAN
+def grille(n=None):
+    n = N_LED if n is None else n
+    e = n * PAS_LED
     g = box(-e / 2, e / 2, -e / 2, e / 2, 0, GRILLE_H) - box(-e / 2 + GRILLE_CADRE, e / 2 - GRILLE_CADRE,
                                                             -e / 2 + GRILLE_CADRE, e / 2 - GRILLE_CADRE, -1, GRILLE_H + 1)
     murs = []
-    for i in range(1, N_LED):
+    for i in range(1, n):
         p = -e / 2 + i * PAS_LED
         murs.append(box(p - GRILLE_EP / 2, p + GRILLE_EP / 2, -e / 2, e / 2, 0, GRILLE_H))
         murs.append(box(-e / 2, e / 2, p - GRILLE_EP / 2, p + GRILLE_EP / 2, 0, GRILLE_H))
@@ -150,18 +188,37 @@ def grille():
         # encoches côté LEDs (z haut à l'impression), en laissant un plot à chaque croisement
         coupes = []
         plot = 1.8
-        for i in range(N_LED):
+        for i in range(n):
             a = -e / 2 + i * PAS_LED + (plot / 2 if i else GRILLE_CADRE)
-            b = -e / 2 + (i + 1) * PAS_LED - (plot / 2 if i < N_LED - 1 else GRILLE_CADRE)
+            b = -e / 2 + (i + 1) * PAS_LED - (plot / 2 if i < n - 1 else GRILLE_CADRE)
             coupes.append(box(a, b, -e / 2 + GRILLE_CADRE, e / 2 - GRILLE_CADRE, GRILLE_H - ENCOCHE_H, GRILLE_H + 1))
             coupes.append(box(-e / 2 + GRILLE_CADRE, e / 2 - GRILLE_CADRE, a, b, GRILLE_H - ENCOCHE_H, GRILLE_H + 1))
         g = g - union(coupes)
     return g
 
 
-def diffuseur():
-    s = POCHE - 0.4
+def diffuseur(s=None):
+    s = POCHE - 0.4 if s is None else s
     return box(-s / 2, s / 2, -s / 2, s / 2, 0, DIFF_EP)
+
+
+# ------------------------------------------------------------------ CADRE DE TEST (1 panneau 8x8)
+def cadre_test(repere=1):
+    """petite façade pour un seul panneau : compare les réglages LEVRE_EP / CHANF_ANGLE en vrai.
+    `repere` encoches sur le bord haut pour reconnaître la variante (A=1, B=2…)."""
+    pan = 8 * PAS_LED
+    poche = pan + JEU_ECRAN
+    S = poche + 12
+    c = rrect(S, S, 3).extrude(FACE)
+    guide = box(-poche / 2 - 1.6, poche / 2 + 1.6, -poche / 2 - 1.6, poche / 2 + 1.6, FACE, LEVRE_EP + EMPIL - 0.4) \
+        - box(-poche / 2, poche / 2, -poche / 2, poche / 2, 0, 99)
+    c = c + guide
+    c = c - box(-poche / 2, poche / 2, -poche / 2, poche / 2, LEVRE_EP, FACE + 0.01)
+    c = c - fenetre_coupe(poche / 2 - LEVRE, 0)
+    for k in range(repere):
+        x = -(repere - 1) * 2.5 + k * 5
+        c = c - box(x - 1, x + 1, S / 2 - 2, S / 2 + 1, -1, FACE + 1)
+    return c
 
 
 # ------------------------------------------------------------------ DOS
