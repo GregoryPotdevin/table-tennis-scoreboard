@@ -1,0 +1,424 @@
+
+#include <ArduinoBLE.h>
+// #include <EasyButton.h>
+#include <WiFi.h>
+#include <esp_coexist.h>
+#include <esp_now.h>
+#include <FastLED.h>
+
+#include <IRremote.hpp>
+
+#include "EasyButton.h"
+#include "WirelessButton.h"
+#include "color.h"
+#include "font.h"
+#include "frame_buffer.h"
+#include "idotmatrix.h"
+#include "ir.h"
+#include "position.h"
+#include "scoreboard.h"
+#include "tt_game.h"
+
+#define DISABLE_BLE
+
+enum State { STATE_PLAYING, STATE_RESETING };
+
+State state = STATE_PLAYING;
+
+// const char *WRITE_CMD_UUID = "0000fa02-0000-1000-8000-00805f9b34fb";
+const char *WRITE_CMD_UUID = "fa02";
+
+BLEDevice bleDevice;
+BLECharacteristic screenCharacteristic;
+
+IDotMatrix screen(&screenCharacteristic, 32, 32);
+
+TTGame game;
+
+FrameBuffer<16> ledBuffer;
+FrameBuffer<32> frameBuffer;
+EasyButton leftButton(5, 35, true);
+EasyButton rightButton(6, 35, true);
+
+WirelessButton leftWirelessButton;
+WirelessButton rightWirelessButton;
+
+Scoreboard scoreboard;
+
+#define IR_RECEIVE_PIN 4
+
+struct {
+    unsigned long leftButtonTime = 0;
+    unsigned long rightButtonTime = 0;
+} debounce;
+
+int test = 0;
+bool mustRefresh = false;
+int tick = 0;
+
+void setupBLE();
+void setupButtons();
+void setupWireless();
+
+void setup() {
+    Serial.begin(115200);
+    Serial.println("Startup");
+
+    state = STATE_PLAYING;
+    game.reset();
+    frameBuffer.init();
+    ledBuffer.init();
+    scoreboard.setup();
+
+    mustRefresh = true;
+
+#ifndef DISABLE_BLE
+    setupBLE();
+#endif
+    setupWireless();
+    setupButtons();
+
+    // After sending
+    esp_coex_status_bit_clear(ESP_COEX_ST_TYPE_BLE,
+                              ESP_COEX_BLE_ST_MESH_CONFIG);
+    // IrReceiver.begin(IR_RECEIVE_PIN, false);
+    // printActiveIRProtocols(&Serial);
+    // Serial.println("");
+
+
+    Serial.println("Ready !");
+}
+
+void sendButtonState(bool isPressed);
+
+void onLeftButtonPressed() {
+    if (state != STATE_PLAYING) return;
+
+    unsigned long now = millis();
+    // sendButtonState(true);
+    if (now - debounce.leftButtonTime > 2000) {
+        game.addSidePoint(SIDE_LEFT);
+        mustRefresh = true;
+        debounce.leftButtonTime = now;
+    }
+}
+
+void onRightButtonPressed() {
+    if (state != STATE_PLAYING) return;
+
+    unsigned long now = millis();
+    if (now - debounce.rightButtonTime > 2000) {
+        game.addSidePoint(SIDE_RIGHT);
+        mustRefresh = true;
+        debounce.rightButtonTime = now;
+    }
+}
+
+void setupButtons() {
+    leftButton.begin();
+    rightButton.begin();
+    leftButton.onPressed(onLeftButtonPressed);
+    rightButton.onPressed(onRightButtonPressed);
+
+    leftWirelessButton.begin();
+    rightWirelessButton.begin();
+    leftWirelessButton.onPressed(onLeftButtonPressed);
+    rightWirelessButton.onPressed(onRightButtonPressed);
+}
+
+void setupBLE() {
+    // esp_coex_status_bit_set(ESP_COEX_STATUS_BIT_BLE_SCAN_ENABLE);
+    // esp_coex_status_bit_set(ESP_COEX_STATUS_BIT_WIFI_SCAN_ENABLE);
+    Serial.println("Setting up BLE");
+    BLE.begin();
+
+    Serial.println("Scanning for IDM-87AA8E");
+    BLE.scanForName("IDM-87AA8E");
+    // BLE.scanForAddress("b2:75:e1:87:aa:8e");
+
+    Serial.println("Waiting for device");
+    bleDevice = BLE.available();
+
+    if (bleDevice) {
+        // ...
+        Serial.println("Found something");
+        Serial.println(bleDevice.deviceName());
+    }
+
+    Serial.println("Bluetooth® Low Energy Central - Finished");
+}
+
+void setupDevice() {
+    if (!bleDevice) {
+        bleDevice = BLE.available();
+        // if (tick % 100 == 0) {
+        //     // BLE.scanForName("IDM-87AA8E");
+        //     BLE.scan();
+        //     Serial.print("Checking BLE ");
+        //     Serial.println(bleDevice ? "Found" : "Not found");
+        // }
+        if (bleDevice) {
+            // ...
+            Serial.println("Found something");
+            Serial.println(bleDevice.localName().c_str());
+
+            bool connected = bleDevice.connect();
+            Serial.println(connected ? "Connected" : "Not connected");
+
+            if (bleDevice.discoverAttributes()) {
+                Serial.println("Attributes discovered");
+            } else {
+                Serial.println("Attribute discovery failed!");
+                bleDevice.disconnect();
+                return;
+            }
+
+            int characteristicCount = bleDevice.characteristicCount();
+            Serial.println(characteristicCount);
+            int i = 0;
+            for (i = 0; i < characteristicCount; i++) {
+                BLECharacteristic charac = bleDevice.characteristic(i);
+                Serial.println(charac.uuid());
+            }
+
+            screenCharacteristic = bleDevice.characteristic(WRITE_CMD_UUID);
+            if (screenCharacteristic) {
+                Serial.println("Found characteristic");
+            }
+
+            mustRefresh = true;
+            screen.drawBackground(Color(0, 0, 0));
+            frameBuffer.init();
+            ledBuffer.init();
+        }
+    }
+}
+
+uint8_t button1Mac[] = {0xf8, 0xb3, 0xb7, 0x7c, 0x20, 0xb0};
+uint8_t button2Mac[] = {0xf8, 0xb3, 0xb7, 0x7c, 0x36, 0x00};
+
+void OnDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
+    char macStr[18];
+    Serial.print("Packet received from: ");
+    snprintf(macStr, sizeof(macStr), "%02x:%02x:%02x:%02x:%02x:%02x",
+             mac_addr[0], mac_addr[1], mac_addr[2], mac_addr[3], mac_addr[4],
+             mac_addr[5]);
+    Serial.println(macStr);
+
+    struct {
+        uint8_t type;
+        bool isPressed;
+    } data;
+    memcpy(&data, incomingData, sizeof(data));
+
+    if (memcmp(mac_addr, button1Mac, sizeof(button1Mac)) == 0) {
+        Serial.print("Button 1");
+        leftWirelessButton.updateWirelessState(data.isPressed);
+    } else if (memcmp(mac_addr, button2Mac, sizeof(button2Mac)) == 0) {
+        Serial.print("Button 2");
+        rightWirelessButton.updateWirelessState(data.isPressed);
+    }
+    //   memcpy(&myData, incomingData, sizeof(myData));
+    // Serial.printf("Board ID %u: %u bytes\n", myData.id, len);
+    // Update the structures with the new incoming data
+
+    Serial.print(" => ");
+    Serial.println(data.isPressed ? "Pressed" : "Released");
+}
+
+void setupEspNow();
+
+void setupWireless() {
+    setupEspNow();
+
+    esp_err_t err = esp_now_register_recv_cb(OnDataRecv);
+    if (err != ESP_OK) {
+        Serial.println("Error registering callback");
+    }
+}
+
+void commitScreen(IDotMatrix &screen, FrameBuffer<32> &frameBuffer);
+
+void drawDigit5x7(Position position, Color color, int digit) {
+    digit %= 10;
+    frameBuffer.drawFontBuffer(position, color, numbers5x7[digit], 5, 7);
+}
+
+void drawDigit3x5(Position position, Color color, int digit) {
+    digit %= 10;
+    frameBuffer.drawFontBuffer(position, color, numbers3x5[digit], 3, 5);
+}
+
+void drawDigit3x5Double(Position position, Color color, int digit) {
+    digit %= 10;
+    frameBuffer.drawFontBufferDouble(position, color, numbers3x5[digit], 3, 5);
+}
+
+void drawSets(int player1, int player2) {
+    drawDigit3x5(Position(2, 1), Color(255, 255, 255), player1);
+    drawDigit3x5(Position(27, 1), Color(255, 255, 255), player2);
+}
+
+void drawPoints(Position position, Color color, int score) {
+    drawDigit3x5Double(position, color, (score / 10) % 10);
+    drawDigit3x5Double(Position(position.x + 7, position.y), color, score % 10);
+}
+
+
+void drawLedSets(int leftPlayer, int rightPlayer) {
+    for(int i = 0; i < leftPlayer; i++) {
+        ledBuffer.drawSquare(Position(i*3, 1), Color(255, 255, 255), 2);
+    }
+    for(int i = 0; i < rightPlayer; i++) {
+        ledBuffer.drawSquare(Position(14 - i*3, 1), Color(255, 255, 255), 2);
+    }
+}
+
+void drawLedDigit3x5(Position position, Color color, int digit) {
+    digit %= 10;
+    ledBuffer.drawFontBuffer(position, color, numbers3x5[digit], 3, 5);
+}
+
+
+void drawLedPoints(Position position, Color color, int score) {
+    drawLedDigit3x5(position, color, (score / 10) % 10);
+    drawLedDigit3x5(Position(position.x + 4, position.y), color, score % 10);
+}
+
+Color playerColors[2] = {Color(255, 16, 16), Color(16, 16, 255)};
+
+void redrawScreen() {
+    TTPlayerCurrentInfo leftState = game.playerState(SIDE_LEFT);
+    TTPlayerCurrentInfo rightState = game.playerState(SIDE_RIGHT);
+
+    Side serviceSide = game.currentServiceSide();
+
+// #ifdef DISABLE_BLE
+// Render LED screen
+    ledBuffer.clear();
+
+
+    drawLedSets(leftState.sets, rightState.sets);
+    drawLedPoints(Position(0, 8), playerColors[game.player(SIDE_LEFT)],
+               leftState.points);
+    drawLedPoints(Position(9, 8), playerColors[game.player(SIDE_RIGHT)],
+               rightState.points);
+    ledBuffer.drawPixel(serviceSide == SIDE_LEFT ? Position(1, 14) : Position(14, 14),
+        Color(255, 255, 255));
+
+// #else
+// Render BLE screen
+    frameBuffer.clear();
+
+    drawSets(leftState.sets, rightState.sets);
+    drawPoints(Position(1, 16), playerColors[game.player(SIDE_LEFT)],
+               leftState.points);
+    drawPoints(Position(18, 16), playerColors[game.player(SIDE_RIGHT)],
+               rightState.points);
+
+    // Show service indicator
+    frameBuffer.drawDoublePixel(
+        serviceSide == SIDE_LEFT ? Position(1, 29) : Position(29, 29),
+        Color(255, 255, 255));
+// #endif
+}
+
+void receive_ir_data() {
+    if (IrReceiver.decode()) {
+        Serial.print(F("Decoded protocol: "));
+        Serial.print(getProtocolString(IrReceiver.decodedIRData.protocol));
+        Serial.print(F(", decoded raw data: "));
+#if (__INT_WIDTH__ < 32)
+        Serial.print(IrReceiver.decodedIRData.decodedRawData, HEX);
+#else
+        PrintULL::print(&Serial, IrReceiver.decodedIRData.decodedRawData, HEX);
+#endif
+        Serial.print(F(", decoded address: "));
+        Serial.print(IrReceiver.decodedIRData.address, HEX);
+        Serial.print(F(", decoded command: "));
+        Serial.println(IrReceiver.decodedIRData.command, HEX);
+        char letter = getIrRemoteLetter(IrReceiver.decodedIRData.command);
+        if (letter) {
+            Serial.print("IR letter: ");
+            Serial.println(letter);
+        }
+        IrReceiver.resume();
+    }
+}
+
+void loop() {
+    // Serial.println("tick");
+    // Serial.println("tick");
+    tick++;
+
+    // if ((tick % 100) == 0) {
+    //     Serial.print("PIN 5 ");
+    //     Serial.println(digitalRead(5));
+    //     Serial.print("PIN 6 ");
+    //     Serial.println(digitalRead(6));
+    //     Serial.print("BLE ");
+    //     Serial.println(bleDevice.connected());
+    // }
+
+#ifndef DISABLE_BLE
+    if ((tick % 10) == 0) {
+        auto now = millis();
+        setupDevice();
+        Serial.print("setupDevice took ");
+        Serial.println(millis() - now);
+    }
+#endif
+
+    leftButton.read();
+    rightButton.read();
+    leftWirelessButton.update();
+    rightWirelessButton.update();
+    receive_ir_data();
+
+    switch (state) {
+        case STATE_PLAYING:
+            if ((leftButton.isPressed() && rightButton.isPressed()) ||
+                (leftWirelessButton.isPressed() &&
+                 rightWirelessButton.isPressed())) {
+                state = STATE_RESETING;
+            }
+            break;
+        case STATE_RESETING:
+            if (!leftButton.isPressed() && !rightButton.isPressed() &&
+                !leftWirelessButton.isPressed() &&
+                !rightWirelessButton.isPressed()) {
+                state = STATE_PLAYING;
+                game.reset();
+                mustRefresh = true;
+            }
+            break;
+    }
+
+    if (mustRefresh) {
+        // if (leftButton.isPressed()) {
+        // game.addPoint(random(0, 2));
+        redrawScreen();
+#ifndef DISABLE_BLE
+        if (bleDevice.connected() && screenCharacteristic) {
+            // Before sending BLE command
+            esp_coex_status_bit_set(ESP_COEX_ST_TYPE_BLE,
+                                    ESP_COEX_BLE_ST_MESH_CONFIG);
+
+            commitScreen(screen, frameBuffer);
+            // After sending
+            esp_coex_status_bit_clear(ESP_COEX_ST_TYPE_BLE,
+                                      ESP_COEX_BLE_ST_MESH_CONFIG);
+        } else
+#endif
+        {
+            Serial.println("printBuffer");
+            // frameBuffer.printBuffer();
+            ledBuffer.printBuffer();
+        }
+        mustRefresh = false;
+    }
+
+    scoreboard.draw(ledBuffer.nextBuffer);
+
+    FastLED.delay(50);
+}
