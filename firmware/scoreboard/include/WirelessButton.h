@@ -26,9 +26,13 @@ class WirelessButton {
     bool isPressed() { return _pressed; }
 
     void updateWirelessState(bool pressed) {
+        // Every message counts as a sign of life: the remote repeats its
+        // state every 250 ms while the button is held. Refreshing the time
+        // only on changes made a held button "release" after 1 s, then
+        // "press" again on the next message, adding a point.
+        lastMessageTime = millis();
         if (pressed != _pressed) {
             _pressed = pressed;
-            lastMessageTime = millis();
 
             if (pressed && callback) {
                 callback();
@@ -37,8 +41,9 @@ class WirelessButton {
     }
 
     void update() {
-        // 1 second without message, consider it releasedesptool.py
-        if (millis() > lastMessageTime + 1000) {
+        // 1 second without message: consider it released
+        // (subtraction keeps working when millis() wraps around)
+        if (_pressed && millis() - lastMessageTime > 1000) {
             _pressed = false;
         }
     }

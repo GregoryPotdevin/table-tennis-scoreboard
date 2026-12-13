@@ -11,9 +11,10 @@ class EasyButton {
    public:
     EasyButton(uint8_t pin, uint32_t debounce_time = 35, bool active_low = true)
         : pin(pin),
-          debounceTime(debounce_time),
           active_low(active_low),
-          state(false) {}
+          debounceTime(debounce_time),
+          state(false),
+          onPressedCallback(nullptr) {}
 
     void begin() {
         state = false;

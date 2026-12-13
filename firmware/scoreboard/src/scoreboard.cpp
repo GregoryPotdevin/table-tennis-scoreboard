@@ -42,6 +42,9 @@ void Scoreboard::setup() {
     FastLED.addLeds<CHIPSET, PIN_LED, COLOR_ORDER>(leds, NUM_LEDS)
         .setCorrection(TypicalLEDStrip);
     FastLED.setBrightness(BRIGHTNESS);
+    // 256 LEDs at full white draw ~15 A: FastLED dims the frame if it would
+    // draw more than the 5 V supply can give (adjust to your power supply).
+    FastLED.setMaxPowerInVoltsAndMilliamps(5, 2000);
     clearLeds();
     FastLED.show();
 

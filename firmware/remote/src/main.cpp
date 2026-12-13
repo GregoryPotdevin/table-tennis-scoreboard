@@ -71,6 +71,7 @@ void OnDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
 void setupEspNow();
 void setupLed();
 void setupButton();
+void sendButtonState(bool isPressed);
 void setup() {
 #ifdef DEBUG
     Serial.begin(115200);
@@ -80,6 +81,14 @@ void setup() {
     setupButton();
 
     lastButtonState = millis();
+
+    // Waking up from deep sleep takes a few hundred milliseconds: a short tap
+    // is often over before loop() first reads the pin, and the point was lost.
+    // The wake-up by the button is itself the press; loop() then sends the
+    // real state (released), so the scoreboard sees press + release.
+    if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_EXT0) {
+        sendButtonState(true);
+    }
 }
 
 void setupButton() {

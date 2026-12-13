@@ -197,7 +197,16 @@ void setupDevice() {
 uint8_t button1Mac[] = {0xf8, 0xb3, 0xb7, 0x7c, 0x20, 0xb0};
 uint8_t button2Mac[] = {0xf8, 0xb3, 0xb7, 0x7c, 0x36, 0x00};
 
+// ESP-NOW messages arrive in the Wi-Fi task, while loop() runs on its own:
+// the callback only records them here, loop() applies them to the game.
+volatile bool wirelessMsg[2] = {false, false};      // a message is waiting
+volatile bool wirelessPressed[2] = {false, false};  // last state received
+volatile bool wirelessPressEdge[2] = {false, false};  // a press, even short
+
+#define MSG_TYPE_BUTTON_STATE 0  // type sent by firmware/remote
+
 void OnDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
+    if (len < 2 || incomingData[0] != MSG_TYPE_BUTTON_STATE) return;
     char macStr[18];
     Serial.print("Packet received from: ");
     snprintf(macStr, sizeof(macStr), "%02x:%02x:%02x:%02x:%02x:%02x",
@@ -211,12 +220,18 @@ void OnDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
     } data;
     memcpy(&data, incomingData, sizeof(data));
 
+    int side = -1;
     if (memcmp(mac_addr, button1Mac, sizeof(button1Mac)) == 0) {
         Serial.print("Button 1");
-        leftWirelessButton.updateWirelessState(data.isPressed);
+        side = SIDE_LEFT;
     } else if (memcmp(mac_addr, button2Mac, sizeof(button2Mac)) == 0) {
         Serial.print("Button 2");
-        rightWirelessButton.updateWirelessState(data.isPressed);
+        side = SIDE_RIGHT;
+    }
+    if (side >= 0) {
+        wirelessPressed[side] = data.isPressed;
+        if (data.isPressed) wirelessPressEdge[side] = true;
+        wirelessMsg[side] = true;
     }
     //   memcpy(&myData, incomingData, sizeof(myData));
     // Serial.printf("Board ID %u: %u bytes\n", myData.id, len);
@@ -371,9 +386,27 @@ void loop() {
 
     leftButton.read();
     rightButton.read();
+
+    // Apply the ESP-NOW messages recorded by OnDataRecv
+    WirelessButton *wireless[2] = {&leftWirelessButton, &rightWirelessButton};
+    for (int side = 0; side < 2; side++) {
+        if (!wirelessMsg[side]) continue;
+        wirelessMsg[side] = false;
+        // a press then a release between two loops must still count
+        if (wirelessPressEdge[side]) {
+            wirelessPressEdge[side] = false;
+            wireless[side]->updateWirelessState(true);
+        }
+        wireless[side]->updateWirelessState(wirelessPressed[side]);
+    }
     leftWirelessButton.update();
     rightWirelessButton.update();
+
+#ifdef ENABLE_IR
+    // IR_RECEIVE_PIN is GPIO 4, the same pin as the LED data line
+    // (PIN_LED in scoreboard.cpp): move one of them before enabling this.
     receive_ir_data();
+#endif
 
     switch (state) {
         case STATE_PLAYING:
