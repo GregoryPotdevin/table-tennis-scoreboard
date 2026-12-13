@@ -1,52 +1,71 @@
-# Tableau de score de tennis de table
+# Table tennis scoreboard
 
-Un tableau de score mural fait maison : une matrice LED 16×16 (4 panneaux WS2812B 8×8) pilotée par un ESP32, deux boutons arcade, et bientôt deux télécommandes ESP32 en Bluetooth (BLE), aimantées sous la table de chaque côté.
+A home-made wall scoreboard: a 16×16 LED matrix (4 WS2812B 8×8 panels) driven by an ESP32, two arcade buttons on the case, and two magnetic ESP32 remotes under the table (ESP-NOW).
 
-![Vue éclatée du boîtier](boitier/img/eclate.png)
+![Exploded view of the case](enclosure/img/exploded.png)
 
-## Boîtier mural (`boitier/`)
+## Bill of materials
 
-155 × 201 × 45 mm, 4 pièces imprimables sans supports (testé pour une Bambu P2S) :
-
-| Fichier | Matière | Sens sur le plateau |
+| Qty | Part | Notes |
 |---|---|---|
-| `stl/1_coque_face_avant.stl` | PLA/PETG foncé | face avant contre le plateau |
-| `stl/2_grille.stl` | PLA noir mat | encoches vers le haut |
-| `stl/3_diffuseur_PLA_blanc.stl` | PLA blanc, 3 couches de 0,2 mm | à plat |
-| `stl/4_dos.stl` | PLA/PETG | face mur contre le plateau |
+| 4 | WS2812B 8×8 LED panel, 65 × 65 mm | independent plates; measure the LED pitch (8.125 mm) |
+| 1 | ESP32 DevKit, 38 pins (55 × 28 mm) | the firmware targets a Lolin C3 Mini: see `firmware/README.md` |
+| 2 | 30 mm arcade button with microswitch | nut type, body + switch ≤ 33 mm deep |
+| 1 | 5 V USB power supply, ≥ 2 A, and a USB cable | the firmware limits the LEDs to 2 A |
+| 4 | M3 × 10 countersunk screws | back → shell |
+| 2 | Ø4 wall screws (head ≤ 8 mm, ≤ 3 mm thick) and plugs | keyholes 100 mm apart |
+| 4 | 2 mm adhesive foam pads, Ø10 | on the pillar ends, they press the panels |
+| 1 | cable tie | USB cable strain relief |
+| – | Dupont wires, 330 Ω resistor on the data line, 1000 µF capacitor on 5 V | recommended for WS2812B |
+| – | filament: ≈ 195 g (PLA/PETG dark, black, white) | multicolour façade: + blue |
 
-La grille sépare la lumière de chaque LED (pixels carrés nets), le diffuseur adoucit. Quatre piliers du dos plaquent les panneaux, l'ESP32 DevKit se clipse au dos, le câble USB entre par une encoche en bas. Fixation murale par deux trous de serrure espacés de 100 mm.
+## Enclosure (`enclosure/`)
 
-**Matériel** : 4 vis M3×10 tête fraisée, 2 vis murales Ø4 (tête ≤ 8 mm), mousse adhésive 2 mm pour le bout des piliers, un collier de serrage.
+155 × 201 × 45 mm, 4 parts printable without supports (tuned for a Bambu Lab P2S):
 
-**Montage**
-1. Vérifie qu'un panneau et un bouton rentrent dans la coque imprimée.
-2. Monte les boutons par l'avant, serre les écrous.
-3. Coque face contre la table : diffuseur, grille (encoches vers les LEDs), puis les 4 panneaux, LEDs vers la grille.
-4. Colle une pastille de mousse au bout de chaque pilier du dos.
-5. Clipse l'ESP32 (broches vers le dos) : côté antenne dans les rainures, puis appuie côté USB.
-6. Câble : data → DIN du 1er panneau, 5 V/GND vers les 4 panneaux, chaque bouton entre un GPIO et GND.
-7. Passe le câble USB par l'encoche du bas, serre-le avec le collier.
-8. Ferme avec les 4 vis M3.
+| File | Material | Orientation on the bed | ≈ Weight / time |
+|---|---|---|---|
+| `stl/1_front_shell.stl` | dark PLA/PETG | front face down | 78 g / 2 h 26 |
+| `stl/multicolour/1a…1c_*.stl` | black + blue + white (AMS) | one object, front face down | 87 g / 3 h 13 |
+| `stl/2_grid.stl` | matte black PLA | notches up | 38 g / 2 h 05 |
+| `stl/3_diffuser_white.stl` | white PLA, 3 layers of 0.2 mm | flat | 13 g / 38 min |
+| `stl/4_back.stl` | PLA/PETG | wall side down | 66 g / 2 h 02 |
 
-> **Alimentation** : 256 LEDs en blanc à fond peuvent tirer ~15 A. Limite la consommation dans le code (`FastLED.setMaxPowerInVoltsAndMilliamps(5, 2000)`) ou utilise une alimentation 5 V dédiée.
+Print either `1_front_shell` or the three `multicolour` files (blue table with white lines).
 
-### Modifier le modèle
+The grid separates the light of each LED (sharp square pixels) and the diffuser softens it; the window has a thin 1 mm lip with a 45° chamfer, so the edge LEDs stay visible from the side. Four pillars of the back press the centre of each panel through foam, the ESP32 snaps into the back, the USB cable enters through a notch at the bottom.
 
-Toutes les cotes sont en haut de `boitier/boitier_matrice.py` (pas des LEDs, diamètre des boutons, taille de l'ESP32, épaisseurs…).
+**Assembly**
+1. Check that a panel and a button fit in the printed shell.
+2. Mount the buttons from the front and tighten the nuts.
+3. Shell face down on the table: diffuser, grid (notches towards the LEDs), then the 4 panels, LEDs towards the grid.
+4. Stick a foam pad on the end of each pillar of the back.
+5. Snap the ESP32 in (pins towards the back): antenna side into the grooves, then press the USB side.
+6. Wiring: data → DIN of the first panel, 5 V/GND to the 4 panels, each button between a GPIO and GND.
+7. Run the USB cable through the bottom notch and secure it with the cable tie.
+8. Close with the 4 M3 screws.
+9. Wall: drive the two screws 100 mm apart, level, leaving **5.5 to 6 mm** out of the wall (the head goes into the 3 mm pocket behind the 3 mm back plate). Hook the case and slide it down.
+
+> **Power**: 256 LEDs at full white can draw ~15 A. The firmware limits them with `FastLED.setMaxPowerInVoltsAndMilliamps(5, 2000)`.
+
+### Changing the model
+
+All dimensions are at the top of `enclosure/matrix_enclosure.py` (LED pitch, button hole, ESP32 size, thicknesses…).
 
 ```sh
 pip install manifold3d trimesh numpy
-cd boitier && python3 exporter.py ../docs   # régénère stl/ et les maillages de docs/
+cd enclosure
+python3 export.py          # regenerates stl/ (python3 export.py SITE_DIR also writes the web meshes)
+python3 fit_check.py       # checks collisions and clearances with the purchased parts
 ```
 
-Cotes standard à vérifier sur ton matériel : panneaux de 65 mm (`PAS_LED` = 8,125), boutons de 30 mm (`BTN_TROU`), ESP32 DevKit 38 broches 55 × 28 mm (`ESP_L`, `ESP_W`).
+`fit_check.py` models the purchased parts with assumed sizes (button depth, Dupont housings, screw heads…): measure yours and adjust the values at the top of the file. It checks that the panels are pressed (0.5 mm of foam squeeze), that the buttons and their spade terminals fit (a Ø26 hole in the back behind each button gives 3 mm more), that the Dupont connectors of the ESP32 have room to bend, and the screw engagement.
 
-### Vue 3D et notice
+## Firmware (`firmware/`)
 
-`docs/` contient une page avec la vue 3D manipulable (vue éclatée), la notice et les téléchargements. Pour la publier : *Settings → Pages → Deploy from a branch → `main` / `docs`*.
+PlatformIO projects for the scoreboard and the remotes; see [firmware/README.md](firmware/README.md).
 
-## À venir
+## Coming next
 
-- Télécommandes BLE (ESP32) et leur boîtier aimanté
-- Code du tableau de score
+- Enclosure of the magnetic remotes (and maybe charging contacts on the side of the case)
+- 3D view, assembly guide and downloads on GitHub Pages
