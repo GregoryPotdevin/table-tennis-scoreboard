@@ -59,7 +59,7 @@ if __name__ == "__main__":
                       poser_groupe([noir, fond, blanc])):
         impr[nom] = m
     impr["2_grille"] = bm.poser(P["grille"])
-    impr["3_diffuseur_PLA_blanc"] = bm.poser(P["diffuseur"])
+    impr["3_diffuseur_blanc"] = bm.poser(P["diffuseur"])
     impr["4_dos"] = bm.poser(P["dos"], retourner=True)
     # --- cadres de test (un panneau 8x8)
     for k, (cle, v) in enumerate(VARIANTES.items()):
