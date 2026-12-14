@@ -17,7 +17,7 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import matrix_enclosure as me                                     # noqa: E402
 import remote as rm                                               # noqa: E402
-from matrix_enclosure import box, cyl, rrect, union, CrossSection   # noqa: E402
+from matrix_enclosure import box, cyl, rrect, union, CrossSection, Manifold, Q   # noqa: E402
 
 # ------------------------------------------------------------------ PARAMETERS
 # remote: see remote.py
@@ -33,7 +33,11 @@ FINGER = (14.0, 20.0, 7.0)   # finger groove behind the outer end of each remote
 # buttons on the front
 ARC_HOLE, ARC_NUT, ARC_DEPTH = 30.0, 38.0, 40.0   # arcade: hole, nut, depth with spade terminals
 MINI_HOLE, MINI_NUT, MINI_DEPTH = 12.0, 16.0, 24.0  # 12 mm momentary push button
-MINI_DY = 40.0          # mini buttons this far below the arcade buttons
+MINI_DY = 40.0          # "face": mini buttons this far below the arcade buttons
+MINI_POS = "top"        # "face" (under the arcade buttons) or "top" (on the top edge, label + arrow on the face)
+MINI_TOP_Z = 21.0       # "top": depth of the buttons in the top edge
+LABELS = {1: "undo", -1: "reset"}   # side (+x = left seen from the front) -> label in the white inlay
+LABEL_SIZE = 6.0        # font size (bold), ~4.5 mm tall
 
 WALL, FACE, D, BACK_T = me.WALL, me.FACE, me.SHELL_D, me.BACK_T
 POCKET, TOP = me.POCKET, me.TOP_MARGIN
@@ -68,7 +72,16 @@ def outline(z0, z1, inset=0.0):
 
 
 # ------------------------------------------------------------------ PARTS
-def shell():
+def ycyl(x, z, y0, y1, d, teardrop=False):
+    """cylinder along y; teardrop = pointed towards +z (up when printing face down), prints without support"""
+    r = d / 2
+    a = np.linspace(0, 2 * np.pi, Q, endpoint=False)
+    pts = [(x + r * np.cos(t), z + r * np.sin(t)) for t in a] + ([(x, z + r * 1.414)] if teardrop else [])
+    return Manifold.hull_points(np.array([(px, y, pz) for px, pz in pts for y in (y0, y1)]))
+
+
+def shell(mini=None):
+    mini = MINI_POS if mini is None else mini
     c = outline(0, D) - outline(FACE, D + 1, WALL)
     # guide frame, pocket, window (as in the main model)
     c = c + (box(-POCKET / 2 - GUIDE, POCKET / 2 + GUIDE, YC - POCKET / 2 - GUIDE, YC + POCKET / 2 + GUIDE,
@@ -82,7 +95,10 @@ def shell():
     c = c - me.window_cut(me.WINDOW / 2, YC)
     for sx in (-1, 1):
         c = c - cyl(sx * BTN_X, YC, -1, FACE + 1, ARC_HOLE)
-        c = c - cyl(sx * BTN_X, MINI_Y, -1, FACE + 1, MINI_HOLE)
+        if mini == "face":
+            c = c - cyl(sx * BTN_X, MINI_Y, -1, FACE + 1, MINI_HOLE)
+        else:
+            c = c - ycyl(sx * BTN_X, MINI_TOP_Z, H - WALL - 1, H + 1, MINI_HOLE, teardrop=True)
         # side openings of the bay: open towards the back, so nothing to bridge when printing face down
         x0, x1 = sorted((sx * (W / 2 - WALL - 1), sx * (W / 2 + 1)))
         c = c - box(x0, x1, WALL, CEIL, FACE, D + 1)
@@ -102,7 +118,41 @@ def shell():
     return c
 
 
-def deco_white():
+def text_cs(txt, x, ytop, size=LABEL_SIZE):
+    """bold text as a 2D shape, centred on x, top at ytop, mirrored: the face is seen from -z"""
+    from matplotlib.textpath import TextPath
+    from matplotlib.font_manager import FontProperties
+    tp = TextPath((0, 0), txt, size=size, prop=FontProperties(family="DejaVu Sans", weight="bold"))
+    e = tp.get_extents()
+    polys = [np.column_stack((p[:, 0] - (e.x0 + e.x1) / 2, p[:, 1] - e.y1 + ytop)) for p in tp.to_polygons()]
+    area = sum(0.5 * np.sum(q[:-1, 0] * q[1:, 1] - q[1:, 0] * q[:-1, 1]) for q in polys)
+    if area < 0:                       # outlines must turn counter-clockwise, holes clockwise
+        polys = [q[::-1] for q in polys]
+    return CrossSection(polys).mirror((1, 0)).translate((x, 0))
+
+
+def arrow_cs(x, ytip, h=7.0, w=4.6, stem=1.2):
+    head = CrossSection([np.array([(x, ytip), (x - w / 2, ytip - w * 0.8), (x + w / 2, ytip - w * 0.8)])])
+    return head + CrossSection.square((stem, h - w * 0.8 + 0.2)).translate((x - stem / 2, ytip - h))
+
+
+def labels(mini):
+    out = []
+    for sx, txt in LABELS.items():
+        x = sx * BTN_X
+        if mini == "face":
+            out.append(text_cs(txt, x, MINI_Y - 9.5))
+        else:
+            tip = H - 6.5
+            out += [arrow_cs(x, tip), text_cs(txt, x, tip - 8.5)]
+    res = out[0]
+    for cs in out[1:]:
+        res = res + cs
+    return res
+
+
+def deco_white(mini=None):
+    mini = MINI_POS if mini is None else mini
     t = me.DECO_LINE
     def ring(w, h, r, th):
         return rrect(w, h, r) - rrect(w - 2 * th, h - 2 * th, max(r - th, 0.3))
@@ -110,12 +160,12 @@ def deco_white():
     half = POCKET / 2 + 1.5
     frame = ring(2 * half + t, 2 * half + t, 0.5, t).translate((0, YC))
     line = CrossSection.square((t, YC - half - 3.5 + 0.2)).translate((-t / 2, 3.5 - 0.1))
-    return edge + frame + line
+    return edge + frame + line + labels(mini)
 
 
-def facade_colours(c):
+def facade_colours(c, mini=None):
     layer = c ^ box(-W, W, -1, H + 1, -1, me.DECO_T)
-    white = layer ^ deco_white().extrude(me.DECO_T + 2).translate((0, 0, -1))
+    white = layer ^ deco_white(mini).extrude(me.DECO_T + 2).translate((0, 0, -1))
     return c - layer, layer - white, white
 
 
@@ -196,7 +246,10 @@ def checks(S, B):
     # arcade and mini buttons behind the face
     btn = union([cyl(sx * BTN_X, YC, FACE, FACE + 6, ARC_NUT) + cyl(sx * BTN_X, YC, FACE, FACE + ARC_DEPTH, 24)
                  for sx in (-1, 1)] +
-                [cyl(sx * BTN_X, MINI_Y, FACE, FACE + 3, MINI_NUT) + cyl(sx * BTN_X, MINI_Y, FACE, FACE + MINI_DEPTH, 12)
+                [(cyl(sx * BTN_X, MINI_Y, FACE, FACE + 3, MINI_NUT) + cyl(sx * BTN_X, MINI_Y, FACE, FACE + MINI_DEPTH, 12))
+                 if MINI_POS == "face" else
+                 (ycyl(sx * BTN_X, MINI_TOP_Z, H - WALL - 3, H - WALL, MINI_NUT) +
+                  ycyl(sx * BTN_X, MINI_TOP_Z, H - WALL - MINI_DEPTH, H - WALL, 12))
                  for sx in (-1, 1)])
     chk("buttons / shell, back", vol(btn ^ (S + B)) < 0.5, f"{vol(btn ^ (S + B)):.1f} mm3")
     panels = box(-me.SCREEN / 2, me.SCREEN / 2, YC - me.SCREEN / 2, YC + me.SCREEN / 2,
@@ -224,9 +277,11 @@ def main():
     if len(sys.argv) > 1:
         out = os.path.join(sys.argv[1], "mesh")
         os.makedirs(out, exist_ok=True)
-        black, blue, white = facade_colours(S)
-        parts = {"shell_black": black, "shell_blue": blue, "shell_white": white, "back": B,
+        parts = {"back": B,
                  "grid": me.grid().translate((0, YC, me.LIP_T + me.DIFF_T))}
+        for mini in ("face", "top"):          # both placements of the mini buttons, for the page
+            for k, m in zip(("black", "blue", "white"), facade_colours(shell(mini), mini)):
+                parts[f"shell_{k}_{mini}"] = m
         for k, m in parts.items():
             write_json(m, os.path.join(out, k + ".json"))
         # the remote, in its own frame (the page places it): printed parts then purchased parts
@@ -238,7 +293,7 @@ def main():
         dims = dict(W=W, H=H, D=D, BACK_T=BACK_T, YC=YC, BTN_X=BTN_X, MINI_Y=MINI_Y, BAY_MID=BAY_MID,
                     CENTRE=CENTRE, CLR=CLR, REM_L=REM_L, REM_H=REM_H, REM_T=REM_T, REM_Z0=REM_Z0,
                     WALL=WALL, LIP_T=me.LIP_T, old_W=me.W, old_H=me.H, BAY_X0=CENTRE / 2 + CLR, REM_Y0=WALL + CLR,
-                    R_BTN_X=rm.BTN_X, R_LED_X=rm.LED_X, R_T=rm.T, remote_parts=list(rparts))
+                    R_BTN_X=rm.BTN_X, MINI_TOP_Z=MINI_TOP_Z, MINI_POS=MINI_POS, LABELS=LABELS, R_LED_X=rm.LED_X, R_T=rm.T, remote_parts=list(rparts))
         with open(os.path.join(out, "dims.json"), "w") as f:
             json.dump(dims, f)
         print(f"meshes written to {out}")
