@@ -3,7 +3,7 @@
 
 #define PIN_LED 4
 #define COLOR_ORDER GRB
-#define CHIPSET WS2813
+#define CHIPSET WS2813  // WS2813 timing (longer reset pulse) also drives WS2812B panels
 #define NUM_LEDS (8*8*4)
 
 #define BRIGHTNESS 40

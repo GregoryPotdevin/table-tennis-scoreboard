@@ -43,7 +43,7 @@ checks the rules, undo and the layout, including 20–20. No board needed.
   slow blinks after that when the battery is below 20 %. Docked: breathes while charging, steady once
   charged. Taken out of the bay: on for 5 s and a hello message, then deep sleep.
 - Undocked and idle for 2 s: deep sleep. The button or docking wakes it.
-- To find a board's MAC address, enable `DEBUG`: it is printed at start-up.
+- To find a board's MAC address: the scoreboard prints it on serial at start-up; on a remote, enable `DEBUG`.
 
 ### Tests on a computer
 

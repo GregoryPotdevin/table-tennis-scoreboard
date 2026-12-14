@@ -59,9 +59,15 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 | 1 | spring half of the pogo connector | |
 | 1 | short USB-C cable with an angled plug, cut | connector → board, no soldering on the charger |
 | 8 | neodymium magnets Ø8 × 1 mm | four stacks of 2 in the back, two near each end |
-| 4 | M2 × 8 self-tapping screws | |
+| 4 | M2 × 8 countersunk self-tapping screws | must sit flush (0.2 mm clearance in the bay) |
 | 1 | NPN transistor (S8050 or 2N2222), 1 kΩ and 100 kΩ resistors | drives the button LED |
 | 3 + 1 | 1 MΩ resistors + one 680 kΩ, two 100 nF capacitors | battery level, plug detection |
+
+**Optional**
+
+| Qty | Part | Notes |
+|---|---|---|
+| 2 | adhesive steel plate | under the table, if the underside is not metal |
 
 ## Assembly
 
@@ -79,9 +85,9 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 12. **Remotes.** For each one:
     - glue four stacks of 2 magnets into the back;
     - snap the button into the face;
-    - wire the board (table below), battery below the board;
+    - wire the board (table below), secure the battery below the board with double-sided tape or foam;
     - glue the spring connector at the inner end;
-    - close with 4 M2 screws.
+    - close with 4 M2 × 8 countersunk screws.
 13. **Store them.** Slide each remote in from the side, button facing out. The right one goes in upside down, which the symmetric connector allows. To take one out: thumb on the face, finger in the groove of the back, pull.
 
 ### Removable façade
@@ -118,11 +124,11 @@ The C3 Mini is powered through its 5V pin. **Unplug the charger before flashing 
 
 A "5 V" LED has its resistor built in and is dimmer at 3.7–4.2 V. Try it on the battery before closing; if it is too pale, replace its resistor with 47 Ω.
 
-Button LED behaviour (remote firmware, coming next):
+Button LED behaviour (`firmware/remote/`):
 - docked and charging: the LED breathes;
-- docked and full: steady;
-- taken out: on for 5 s, then the remote sleeps;
-- each press: one flash when the scoreboard got it, three quick flashes when it did not.
+- docked and full (≥ 4.15 V): steady;
+- taken out: on for 5 s (plus a hello message), then the remote sleeps;
+- each press: one flash when the scoreboard got it, three quick flashes when it did not, followed by two slow blinks when the battery is below 20 %.
 
 > **Power**: 256 LEDs at full white can draw ~15 A. The firmware limits them to 1.7 A with `FastLED.setMaxPowerInVoltsAndMilliamps(5, 1700)`: with both remotes charging (~0.6 A each) the total stays under the charger's 3 A.
 

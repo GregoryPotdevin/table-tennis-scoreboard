@@ -6,6 +6,8 @@ class EasyButton {
     bool active_low;
     uint32_t debounceTime;
     bool state;
+    bool lastRawState;
+    uint32_t lastDebounceTime;
     void (*onPressedCallback)();
 
    public:
@@ -14,26 +16,35 @@ class EasyButton {
           active_low(active_low),
           debounceTime(debounce_time),
           state(false),
+          lastRawState(false),
+          lastDebounceTime(0),
           onPressedCallback(nullptr) {}
 
     void begin() {
+        pinMode(pin, active_low ? INPUT_PULLUP : INPUT);
         state = false;
-        pinMode(pin, INPUT_PULLUP);
+        lastRawState = false;
+        lastDebounceTime = millis();
     }
 
     void onPressed(void (*callback)()) { onPressedCallback = callback; }
 
     void read() {
-        // return;
-        bool currentState = digitalRead(pin);
-        if (!state && currentState == LOW) {
-            Serial.println("Button pressed");
-            state = true;
-            if (onPressedCallback) {
-                onPressedCallback();
+        bool rawPressed = active_low ? (digitalRead(pin) == LOW) : (digitalRead(pin) == HIGH);
+        uint32_t now = millis();
+        if (rawPressed != lastRawState) {
+            lastRawState = rawPressed;
+            lastDebounceTime = now;
+        }
+        if (now - lastDebounceTime >= debounceTime && rawPressed != state) {
+            state = rawPressed;
+            if (state) {
+                Serial.println("Button pressed");
+                if (onPressedCallback) {
+                    onPressedCallback();
+                }
             }
         }
-        state = currentState == LOW;
     }
 
     bool isPressed() { return state; }

@@ -250,44 +250,27 @@ volatile bool wirelessPressEdge[2] = {false, false};  // a press, even short
 
 void OnDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
     if (len < 2 || incomingData[0] != MSG_TYPE_BUTTON_STATE) return;
-    char macStr[18];
-    Serial.print("Packet received from: ");
-    snprintf(macStr, sizeof(macStr), "%02x:%02x:%02x:%02x:%02x:%02x",
-             mac_addr[0], mac_addr[1], mac_addr[2], mac_addr[3], mac_addr[4],
-             mac_addr[5]);
-    Serial.println(macStr);
 
-    struct {
-        uint8_t type;
-        bool isPressed;
-    } data;
-    memcpy(&data, incomingData, sizeof(data));
-
+    bool isPressed = incomingData[1] != 0;
     int side = -1;
     if (memcmp(mac_addr, button1Mac, sizeof(button1Mac)) == 0) {
-        Serial.print("Button 1");
         side = SIDE_LEFT;
     } else if (memcmp(mac_addr, button2Mac, sizeof(button2Mac)) == 0) {
-        Serial.print("Button 2");
         side = SIDE_RIGHT;
     }
     if (side >= 0) {
-        wirelessPressed[side] = data.isPressed;
-        if (data.isPressed) wirelessPressEdge[side] = true;
+        wirelessPressed[side] = isPressed;
+        if (isPressed) wirelessPressEdge[side] = true;
         wirelessMsg[side] = true;
     }
-    //   memcpy(&myData, incomingData, sizeof(myData));
-    // Serial.printf("Board ID %u: %u bytes\n", myData.id, len);
-    // Update the structures with the new incoming data
-
-    Serial.print(" => ");
-    Serial.println(data.isPressed ? "Pressed" : "Released");
 }
 
 void setupEspNow();
 
 void setupWireless() {
     setupEspNow();
+    Serial.print("MAC: ");
+    Serial.println(WiFi.macAddress());
 
     esp_err_t err = esp_now_register_recv_cb(OnDataRecv);
     if (err != ESP_OK) {
