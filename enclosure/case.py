@@ -246,7 +246,11 @@ def dims():
     return dict(W=W, H=H, D=D, BACK_T=BACK_T, YC=YC, BAY_MID=BAY_MID, CENTRE=CENTRE, CLR=CLR,
                 REM_L=REM_L, REM_H=REM_H, REM_T=REM_T, REM_Z0=REM_Z0, WALL=WALL, LIP_T=me.LIP_T,
                 BAY_X0=CENTRE / 2 + CLR, REM_Y0=WALL + CLR, R_BTN_X=rm.BTN_X, R_T=rm.T,
-                ARC_X=ARC_X, ARC_Z=ARC_Z, MINI_X=MINI_X, MINI_Z=MINI_Z, LABELS=LABELS)
+                ARC_X=ARC_X, ARC_Z=ARC_Z, MINI_X=MINI_X, MINI_Z=MINI_Z, LABELS=LABELS,
+                PITCH=me.LED_PITCH, SCREEN=me.SCREEN, STACK=me.STACK, GRID_H=me.GRID_H, DIFF_T=me.DIFF_T,
+                PILLARS=PILLARS, BOSS_POS=BOSS_POS, KEY_X=me.KEY_X, KEY_Y=KEY_Y, KEY_TRAVEL=me.KEY_TRAVEL,
+                ESP_Y=ESP_Y_USB, ESP_L=me.ESP_L, ESP_W=me.ESP_W, ESP_HEIGHT=me.ESP_HEIGHT,
+                CEIL_TOP=CEIL_TOP, USB_NOTCH=USB_NOTCH, FOAM=me.FOAM)
 
 
 if __name__ == "__main__":

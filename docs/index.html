@@ -3,245 +3,421 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Boîtier du tableau de score</title>
-<meta name="claude:search" content="Boîtier mural imprimé en 3D pour un tableau de score de tennis de table à matrice LED 16x16, avec deux boutons arcade et un ESP32. Visionneuse 3D manipulable avec vue éclatée, notice de montage pas à pas et téléchargement des fichiers STL. Style fiche projet maker, fond vert table de ping-pong.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
+<title>Tableau de score de tennis de table · v1</title>
+<meta name="claude:search" content="Projet v1 d'un tableau de score mural de tennis de table imprimé en 3D : matrice LED 16x16, boutons arcade lumineux sur le dessus, deux télécommandes ESP-NOW rangées et rechargées sous l'écran. Vue 3D avec simulation du score, pièces à imprimer en 3D orientables, nomenclature, notice de montage animée en 12 étapes, câblage.">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1412);--ink:light-dark(#101816,#e8efec);--mute:light-dark(#4b5a56,#9fb0ab);--line:light-dark(#dde5e2,#24312d);--green:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--card:light-dark(#f3f7f5,#15201d)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1412);--ink:light-dark(#101816,#e8efec);--mute:light-dark(#4b5a56,#9fb0ab);--line:light-dark(#dde5e2,#24312d);--green:#00463c;--deep:#06302a;--lime:#e6f5c8;--coral:#ff6f59;--card:light-dark(#f3f7f5,#15201d)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0}
 .wrap{max-width:1240px;margin:0 auto;padding:0 20px}
-pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 button{font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
-</head>
-<body>
-
-<style>
-.hero{background:var(--green);color:#fff;padding:28px 0 32px}
-.hero h1{font-size:clamp(32px,5vw,50px);color:#fff}
-.hero p{color:var(--lime);max-width:62ch;margin:10px 0 0}
-.stage{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:20px;margin-top:22px}
-@media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}}
-#view{position:relative;height:min(62vh,560px);min-height:340px;border-radius:14px;overflow:hidden;background:#06302a}
-#view canvas{display:block;width:100%;height:100%;touch-action:none}
-#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--lime);font-size:15px}
-.hint{position:absolute;left:12px;bottom:10px;font-size:13px;color:#cfe6dc;opacity:.85}
-.panel{background:#0a3a32;border-radius:14px;padding:16px;display:grid;gap:14px;align-content:start}
-.panel label{display:flex;align-items:center;gap:10px;min-height:36px;color:#fff;font-size:15px}
-.panel input[type=checkbox]{width:20px;height:20px;accent-color:var(--coral)}
-.panel input[type=range]{width:100%;accent-color:var(--coral);height:32px}
-.panel h3{font-size:15px;color:var(--lime);font-family:Inter,sans-serif;font-weight:600}
-.sw{width:12px;height:12px;border-radius:3px;flex:none}
-.row{display:flex;gap:8px;flex-wrap:wrap}
-.chip[aria-pressed=true]{background:var(--coral);color:#101816}
-.chip{background:#145247;color:#fff;border:0;border-radius:999px;padding:10px 14px;min-height:44px}
-.chip:focus-visible,.dl button:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
-.facts{display:flex;flex-wrap:wrap;gap:28px;margin-top:22px;color:#fff}
-.facts b{display:block;font:700 26px/1 "Inter Tight",sans-serif}
-.facts span{font-size:13px;color:var(--lime)}
-</style>
-<header class="hero">
- <div class="wrap">
-  <h1>Boîtier mural du tableau de score</h1>
-  <p>Matrice LED 16×16 derrière une grille et un diffuseur, deux boutons arcade, un ESP32 clipsé au dos. Façade « table » bleue à traits blancs, incrustée à l'AMS. Tout s'imprime sans supports sur une Bambu P2S.</p>
-  <div class="stage">
-   <div id="view"><div id="load">Chargement du modèle 3D…</div><div class="hint">Glisse pour tourner · pince ou molette pour zoomer</div></div>
-   <div class="panel">
-    <div><h3>Fenêtre de l'écran</h3><div class="row" id="vars"></div><p id="vtxt" style="margin:6px 0 0;color:#fff;font-size:14px"></p></div>
-    <div><h3>Vue d'un joueur : <span id="angv">face</span></h3><input id="ang" type="range" min="-80" max="80" step="1" value="0" aria-label="Angle de vue du joueur">
-     <div class="row"><button class="chip" data-a="-67">Joueur gauche</button><button class="chip" data-a="0">Face</button><button class="chip" data-a="67">Joueur droit</button></div></div>
-    <div><h3>Vue éclatée</h3><input id="exp" type="range" min="0" max="1" step="0.01" value="0.35" aria-label="Vue éclatée"></div>
-    <div><h3>Pièces</h3><div id="parts"></div></div>
-    <div><h3>Vues</h3><div class="row">
-     <button class="chip" data-v="face">Face</button><button class="chip" data-v="34">3/4</button><button class="chip" data-v="dos">Dos</button><button class="chip" id="leds">LEDs : score</button>
-    </div></div>
-   </div>
-  </div>
-  <div class="facts">
-   <div><b>155 × 201 × 45</b><span>mm hors tout</span></div>
-   <div><b>4</b><span>pièces à imprimer</span></div>
-   <div><b>0</b><span>support d'impression</span></div>
-   <div><b>100 mm</b><span>entraxe des vis murales</span></div>
-  </div>
- </div>
-</header>
-
-<style>
-nav.toc{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
-nav.toc .scroll{display:flex;gap:4px;padding:6px 0}
-nav.toc a{padding:10px 12px;color:var(--ink);text-decoration:none;border-radius:8px;white-space:nowrap;font-size:15px}
-nav.toc a:hover{background:var(--card)}
-@media(max-width:900px){nav.toc{position:static}}
-section{padding:40px 0;border-bottom:1px solid var(--line)}
-section h2{font-size:clamp(26px,3.4vw,36px);margin-bottom:16px}
-section p{max-width:70ch}
-</style>
-<nav class="toc"><div class="wrap scroll">
- <a href="#fichiers">Fichiers</a><a href="#impression">Impression</a><a href="#angle">Angle de vue</a><a href="#materiel">Matériel</a><a href="#montage">Montage</a><a href="#mur">Fixation</a><a href="#cotes">Cotes à vérifier</a><a href="#suite">Télécommandes</a>
-</div></nav>
-
-<style>
-.dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
-.dl div{background:var(--card);border-radius:12px;padding:14px;display:grid;gap:8px}
-.dl b{font-size:16px}.dl small{color:var(--mute);font-size:14px}
-.dl button{background:var(--green);color:#fff;border:0;border-radius:10px;min-height:44px;padding:0 14px;justify-self:start}
-.dl a{font-size:14px;color:var(--ink)}
-#dlmsg{color:var(--mute);font-size:14px;margin-top:10px}
-</style>
-<section id="fichiers"><div class="wrap">
- <h2>Les fichiers, prêts à trancher</h2>
- <p>Les STL sont déjà orientés pour l'impression. Glisse-les dans Bambu Studio, une pièce par plateau (ou coque + diffuseur ensemble).</p>
- <div class="dl" id="dl"></div>
- <p id="dlmsg"></p>
-</div></section>
-
-<style>
 table{border-collapse:collapse;width:100%;font-size:15px}
 th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-weight:600;color:var(--mute);font-size:14px}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
-</style>
-<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
-<section id="impression"><div class="wrap">
- <h2>Impression : aucune pièce n'a besoin de supports</h2>
- <table class="stack">
-  <thead><tr><th>Pièce</th><th>Matière</th><th>Sens sur le plateau</th><th>Réglages</th></tr></thead>
-  <tbody>
-   <tr><td>Coque multicolore (3 fichiers)</td><td>PLA noir, bleu, blanc via l'AMS</td><td>Face avant contre le plateau</td><td>Importe les 3 fichiers ensemble, accepte « un seul objet à plusieurs pièces », attribue une couleur à chacun. 0,2 mm, 3 périmètres, 15 %</td></tr>
-   <tr><td>Coque une couleur</td><td>PLA ou PETG foncé</td><td>Face avant contre le plateau</td><td>Si tu ne veux pas la déco</td></tr>
-   <tr><td>Grille</td><td>PLA noir mat (opaque), imprimée à part</td><td>Encoches vers le haut</td><td>0,2 mm, cloisons de 0,84 mm = 2 passes de buse 0,4</td></tr>
-   <tr><td>Diffuseur</td><td>PLA ou PETG blanc</td><td>À plat, imprimé à part</td><td>3 couches de 0,2 mm, 100 % de remplissage, lignes concentriques</td></tr>
-   <tr><td>Dos</td><td>PLA ou PETG</td><td>Face côté mur contre le plateau, piliers vers le haut</td><td>0,2 mm, 3 périmètres, 15 %</td></tr>
-  </tbody>
- </table>
- <p>Astuce : avec l'AMS, tu peux aussi imprimer le diffuseur d'un seul bloc avec la grille (3 premières couches en blanc, la suite en noir), à condition de les assembler dans Bambu Studio.</p>
-</div></section>
 
-<style>
+/* barre d'onglets fixe, façon appli */
+.top{position:sticky;top:0;z-index:20;background:var(--green);color:#fff;box-shadow:0 1px 0 rgba(0,0,0,.2)}
+.top .wrap{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-block:8px}
+.top h1{font-size:19px;color:#fff;flex:1 1 auto;white-space:nowrap}
+.top h1 span{color:var(--lime);font-family:Inter,sans-serif;font-weight:400}
+.tabs{display:flex;gap:4px;overflow-x:auto}
+.tabs a{color:#fff;text-decoration:none;padding:10px 16px;border-radius:999px;min-height:44px;display:flex;align-items:center;white-space:nowrap;font-weight:600;font-size:15px}
+.tabs a:hover{background:#145247}
+.tabs a[aria-current=page]{background:var(--lime);color:var(--green)}
+@media(max-width:600px){.top h1{font-size:16px}.tabs{width:100%}.tabs a{flex:1;justify-content:center;padding:10px 8px}}
+
+/* onglet 3D */
+.hero{background:var(--green);color:#fff;padding:16px 0 28px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}}
+.view{position:relative;height:min(68vh,600px);min-height:340px;border-radius:14px;overflow:hidden;background:var(--deep)}
+.view canvas{display:block;width:100%;height:100%;touch-action:none}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--lime);font-size:15px;pointer-events:none}
+.hint{position:absolute;left:12px;bottom:10px;font-size:13px;color:#cfe6dc;opacity:.85;pointer-events:none}
+.readout{position:absolute;left:12px;top:10px;right:12px;font-size:14px;color:#fff;display:flex;flex-wrap:wrap;gap:6px 16px;pointer-events:none;text-shadow:0 1px 2px #000}
+.readout b{color:var(--lime);font-variant-numeric:tabular-nums}
+.panel{background:#0a3a32;border-radius:14px;padding:16px;display:grid;gap:16px;align-content:start}
+.panel label{display:flex;align-items:center;gap:10px;min-height:34px;color:#fff;font-size:15px}
+.panel input[type=checkbox]{width:20px;height:20px;accent-color:var(--coral)}
+.panel input[type=range]{width:100%;accent-color:var(--coral);height:32px}
+.panel h3{font-size:15px;color:var(--lime);font-family:Inter,sans-serif;font-weight:600;margin-bottom:4px}
+.panel p{margin:4px 0 0;color:#cfe6dc;font-size:13px}
+.sw{width:12px;height:12px;border-radius:3px;flex:none}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:#145247;color:#fff;border:0;border-radius:999px;padding:8px 14px;min-height:44px}
+.chip[aria-pressed=true]{background:var(--coral);color:#101816}
+.facts{display:flex;flex-wrap:wrap;gap:28px;margin-top:20px;color:#fff}
+.facts b{display:block;font:700 26px/1 "Inter Tight",sans-serif}
+#sit .view{height:min(70vh,560px)}
+#sit .close{background:var(--lime);color:var(--green);border:0;border-radius:999px;min-height:44px;padding:0 16px;font-weight:600}
+
+/* onglet montage */
+.mgrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:24px;align-items:start;padding:20px 0 40px}
+@media(max-width:900px){.mgrid{grid-template-columns:minmax(0,1fr)}}
+.mstage{position:sticky;top:76px;display:grid;gap:10px}
+@media(max-width:900px){.mstage{position:static}}
+.mstage .view{height:min(60vh,520px)}
+.mcap{position:absolute;left:14px;top:12px;right:14px;color:#fff;pointer-events:none}
+.mcap b{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--coral);color:#101816;font:700 20px "Inter Tight",sans-serif;margin-right:10px}
+.mcap span{font:700 20px "Inter Tight",sans-serif;vertical-align:middle;text-shadow:0 1px 2px #000}
+.mnav{display:flex;gap:8px;flex-wrap:wrap}
+.mnav button{background:var(--green);color:#fff;border:0;border-radius:10px;min-height:44px;padding:0 16px}
+.mnav button:disabled{opacity:.4;cursor:default}
+ol.steps{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+ol.steps button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;padding:12px;border-radius:12px;background:var(--card);width:100%;border:2px solid transparent}
+ol.steps button:focus-visible{outline:3px solid var(--coral)}
+ol.steps button[aria-current=step]{border-color:var(--coral)}
+ol.steps i{font-style:normal;width:40px;height:40px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;font:700 18px "Inter Tight",sans-serif}
+ol.steps b{display:block;font-size:17px;margin-bottom:2px}
+ol.steps span{font-size:15px}
+.bomt td:first-child{font:700 18px 'Inter Tight',sans-serif;white-space:nowrap}.bomt th[colspan]{color:var(--ink);font-size:15px;padding-top:16px}
+ol.steps small{display:block;color:var(--mute);font-size:14px;margin-top:4px}
+.warn{border-left:4px solid var(--coral);padding:10px 14px;background:var(--card);border-radius:0 10px 10px 0;max-width:820px}
+
+/* onglet infos */
 .vs{display:grid;gap:8px;max-width:820px;margin:18px 0}
 .vs div{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 5.5em;gap:12px;align-items:center;font-size:15px}
 .vs i{display:block;height:14px;border-radius:7px;background:var(--coral)}
 .vs span:last-child{text-align:end;font-variant-numeric:tabular-nums}
-</style>
-<section id="angle"><div class="wrap">
- <h2>Angle de vue : la lèvre fine gagne</h2>
- <p>Le tableau est vu de biais, à ~67° pour un mur à 1 m. Le diffuseur éclaire dans tous les sens ; ce qui cache le bord de l'écran, c'est l'épaisseur de façade devant lui. Part de la colonne de LEDs extérieure (8,1 mm) masquée à <b>67°</b> puis <b>75°</b> :</p>
- <div class="vs" id="vs"></div>
- <p>Le modèle utilise <b>B</b> par défaut. Dans la vue 3D, choisis la variante et glisse « Vue d'un joueur » pour voir ce que voit chaque joueur. Pour trancher en vrai, imprime les <b>cadres de test</b> A à D (reconnaissables à leurs 1 à 4 encoches), avec la grille et le diffuseur de test : pose-les sur un seul panneau 8×8 allumé et regarde depuis ta place. Une fois choisi, règle <code>LEVRE_EP</code> et <code>CHANF_ANGLE</code> dans le script.</p>
-</div></section>
-<script>{const d=[['A · lèvre 2,4 mm',3.2,6.5],['B · lèvre 1,0 mm, 45°',0,1.2],['C · lèvre 0,6 mm, 45°',0,0.1],['D · lèvre 1,0 mm, 60°',0,0.5]];
-document.getElementById('vs').innerHTML=d.map(([n,a,b])=>`<div><span>${n}</span><span><i style="width:${Math.max(2,b/8.1*100)}%"></i></span><span>${a.toLocaleString('fr')} / ${b.toLocaleString('fr')} mm</span></div>`).join('')}</script>
-
-<style>
 .bom{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;padding:0;list-style:none}
 .bom li{background:var(--card);border-radius:12px;padding:12px 14px}
 .bom b{display:block}
-</style>
-<section id="materiel"><div class="wrap">
- <h2>Matériel en plus des pièces imprimées</h2>
- <ul class="bom">
-  <li><b>4 vis M3 × 10 à tête fraisée</b>Fermeture du dos, vissées directement dans le plastique (avant-trou de 2,5 mm).</li>
-  <li><b>2 vis murales Ø 4 mm max</b>Tête de 8 mm max, avec chevilles adaptées au mur.</li>
-  <li><b>Mousse ou feutre adhésif de 2 mm</b>4 pastilles Ø 10 au bout des piliers presseurs.</li>
-  <li><b>1 collier de serrage</b>Maintien du câble USB au dos.</li>
-  <li><b>Fils Dupont femelle</b>ESP32 vers panneaux et boutons.</li>
-  <li><b>Ce que tu as déjà</b>4 panneaux WS2812B 8×8, 2 boutons arcade 30 mm, un ESP32 DevKit, le câble USB.</li>
- </ul>
-</div></section>
-
-<style>
-ol.steps{counter-reset:s;list-style:none;padding:0;display:grid;gap:14px;max-width:820px}
-ol.steps li{counter-increment:s;display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px}
-ol.steps li::before{content:counter(s);width:44px;height:44px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;font:700 18px "Inter Tight",sans-serif}
-ol.steps b{display:block;font-size:17px;margin-bottom:2px}
-.warn{border-left:4px solid var(--coral);padding:10px 14px;background:var(--card);border-radius:0 10px 10px 0;max-width:820px}
-</style>
-<section id="montage"><div class="wrap">
- <h2>Montage en 8 étapes</h2>
- <ol class="steps">
-  <li><div><b>Contrôle les cotes avant tout</b>Pose un panneau LED et un bouton sur la coque imprimée : le panneau doit entrer dans le cadre de guidage, le bouton dans son trou de 30 mm. Si ça force, ajuste les paramètres (voir « Cotes à vérifier ») et réimprime.</div></li>
-  <li><div><b>Monte les boutons</b>Passe les deux boutons arcade par l'avant et serre leurs écrous à l'intérieur de la coque.</div></li>
-  <li><div><b>Empile l'écran</b>Coque posée face contre la table : glisse le diffuseur au fond du cadre, puis la grille (encoches tournées vers les LEDs, donc vers toi), puis les 4 panneaux, LEDs vers la grille. Respecte l'ordre de chaînage DIN → DOUT de ton code.</div></li>
-  <li><div><b>Colle la mousse</b>Une pastille de 2 mm au bout de chacun des 4 piliers du dos : ils appuient au centre de chaque panneau et plaquent l'ensemble.</div></li>
-  <li><div><b>Clipse l'ESP32 sur le dos</b>Broches tournées vers le dos. Glisse d'abord le côté antenne dans les deux rainures du haut, puis appuie sur le côté USB jusqu'au clic des deux crochets. Si ta carte a une autre taille, de l'adhésif double face fait l'affaire.</div></li>
-  <li><div><b>Câble</b>Data vers le DIN du premier panneau, 5 V et GND vers les panneaux (relie les 4 entre eux), chaque bouton entre une broche GPIO et GND. Les broches dépendent de ton code.</div></li>
-  <li><div><b>Passe le câble USB</b>Il entre par l'encoche du bas de la coque. Branche-le à l'ESP32, puis serre-le avec le collier sur le passe-collier du dos.</div></li>
-  <li><div><b>Ferme</b>Le rebord du dos se centre dans la coque. Visse les 4 vis M3 fraisées dans les coins, sans forcer.</div></li>
- </ol>
- <p class="warn"><b>Alimentation.</b> 256 LEDs en blanc à pleine puissance demandent jusqu'à ~15 A, bien plus qu'un port USB. Limite la consommation dans le code, par exemple <code>FastLED.setMaxPowerInVoltsAndMilliamps(5, 2000)</code>, ou passe à une alimentation 5 V dédiée.</p>
-</div></section>
-
-<style>
 .wall{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:center}
 @media(max-width:700px){.wall{grid-template-columns:minmax(0,1fr)}}
-.wall svg{width:100%;max-width:340px;height:auto}
+
+/* score */
+.score{background:#0e3d35;border-radius:12px;padding:12px}
+.sline{font-size:15px;margin:2px 0 10px;line-height:1.5;color:#fff}
+.sline b{font-size:22px;font-variant-numeric:tabular-nums}
+.prow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.pbtn{border:0;border-radius:10px;padding:10px 8px;min-height:64px;font-size:24px;font-weight:700;color:#fff}
+.pbtn span{display:block;font-size:13px;font-weight:500}
+.pbtn:disabled{opacity:.45;cursor:default}
+
+/* onglet fichiers : cartes horizontales sur grand écran */
+.prog{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px;background:var(--card);border-radius:14px;padding:16px 18px;margin:20px 0 8px}
+.prog .bar{flex:1 1 240px;height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+.prog .bar i{display:block;height:100%;background:var(--coral);width:0}
+.prog b{font:700 24px/1 "Inter Tight",sans-serif}
+.plate{margin-top:28px}
+.plate h2{font-size:22px;margin-bottom:12px}
+.plate h2 span{font:400 15px Inter,sans-serif;color:var(--mute);margin-left:8px}
+.cards{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.card{background:var(--card);border-radius:14px;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr);border:2px solid transparent}
+.card.done{border-color:var(--coral)}
+.thumb{position:relative;background:var(--deep);aspect-ratio:4/3;width:100%;height:100%;min-height:240px}
+.thumb canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y}
+.thumb canvas.live{touch-action:none}
+.thumb .tip{position:absolute;left:10px;bottom:8px;font-size:12px;color:#cfe6dc;pointer-events:none}
+.thumb .act{position:absolute;right:10px;bottom:10px;background:var(--lime);color:var(--green);border:0;border-radius:999px;min-height:40px;padding:0 14px;font-size:14px;font-weight:600}
+@media(min-width:760px){.card{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}.thumb{min-height:360px}}
+.thumb .tl{position:absolute;inset:0;display:grid;place-items:center;color:var(--lime);font-size:14px;pointer-events:none}
+.cbody{padding:14px 16px 16px;display:grid;gap:10px;align-content:start}
+.cbody h3{font-size:19px}
+.cbody small{color:var(--mute);font-size:14px}
+.spools{display:flex;flex-wrap:wrap;gap:6px}
+.spool{display:inline-flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:6px 12px 6px 6px;font-size:15px}
+.spool i{width:22px;height:22px;border-radius:50%;border:3px solid #9aa5a1;box-shadow:inset 0 0 0 3px rgba(0,0,0,.25)}
+.spool b{font-weight:700}
+.specs{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;font-size:15px}
+.specs dt{color:var(--mute)}.specs dd{margin:0}
+.note{font-size:14px;color:var(--mute);margin:0}
+.count{display:flex;align-items:center;gap:10px}
+.count button{width:44px;height:44px;border-radius:50%;border:0;background:var(--green);color:#fff;font-size:22px;line-height:1}
+.count output{font:700 22px/1 "Inter Tight",sans-serif;min-width:3.2em;text-align:center;font-variant-numeric:tabular-nums}
+.count span{color:var(--mute);font-size:14px}
+.files{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.files button{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px}
+.files a{font-size:14px;color:var(--ink)}
+#dlmsg{color:var(--mute);font-size:14px;min-height:1.4em}
+h2.sub{font-size:24px;margin:24px 0 10px}
+.wire td:nth-child(2){font-weight:600;white-space:nowrap}
+.led td:first-child{white-space:nowrap}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:#fff6d8;box-shadow:0 0 6px #fff3c0;vertical-align:-1px;margin-right:6px}
 </style>
-<section id="mur"><div class="wrap wall">
- <div>
-  <h2>Fixation murale : deux vis, 100 mm d'écart</h2>
-  <p>Perce deux trous à <b>100 mm</b> l'un de l'autre, bien de niveau. La tête de vis entre par le rond du trou de serrure puis descend dans la fente : le haut de la tête finit à <b>30 mm sous le bord supérieur</b> du boîtier. Laisse dépasser la vis d'environ <b>4 mm</b> du mur.</p>
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+ <h1>Tableau de score <span>· v1</span></h1>
+ <nav class="tabs" aria-label="Sections">
+  <a href="#vue3d" data-tab="vue3d">3D</a><a href="#fichiers" data-tab="fichiers">Fichiers</a><a href="#montage" data-tab="montage">Montage</a><a href="#infos" data-tab="infos">Infos</a>
+ </nav>
+</div></header>
+
+<main>
+<!-- ============================================================ 3D -->
+<div id="t-vue3d">
+ <div class="hero"><div class="wrap">
+  <div class="stage">
+   <div class="view" id="view"><div class="load" id="load">Chargement du modèle 3D…</div><div class="hint">Glisse pour tourner · pince ou molette pour zoomer</div></div>
+   <div class="panel">
+    <div class="score"><h3>Tester le score</h3>
+     <div class="sline" id="sline" aria-live="polite"></div>
+     <div class="prow"><button class="pbtn" id="ptL">+1<span>à gauche</span></button><button class="pbtn" id="ptR">+1<span>à droite</span></button></div>
+     <div class="row"><button class="chip" id="undo">Undo</button><button class="chip" id="rst">Reset</button></div>
+     <p>L'écran est dessiné comme le firmware (<code>led_screen.h</code>). Chaque côté marque pour le joueur qui s'y trouve ; les joueurs changent de côté à chaque set, et au 5<sup>e</sup> point du set décisif.</p></div>
+    <div><h3>Télécommandes : <span id="outv">rangées</span></h3>
+     <input id="out" type="range" min="0" max="1" step="0.01" value="0" aria-label="Sortir les télécommandes">
+     <div class="row"><button class="chip" id="anim">Animer</button></div>
+     <p>Elles se glissent par les côtés, sous l'écran, et s'y rechargent.</p></div>
+    <div><h3>Télécommande</h3><div class="row"><button class="chip" id="solo" aria-pressed="false">Voir seule</button></div>
+     <input id="rx" type="range" min="0" max="1" step="0.01" value="0" aria-label="Éclater la télécommande">
+     <p>Le curseur l'éclate : coque, bouton lumineux, carte, batterie, connecteur, aimants.</p></div>
+    <div><h3>Vues</h3><div class="row">
+     <button class="chip" data-v="face">Face</button><button class="chip" data-v="34">3/4</button><button class="chip" data-v="haut">Dessus</button><button class="chip" data-v="dos">Dos</button></div></div>
+    <div><h3>Affichage</h3><div class="row"><button class="chip" id="xray" aria-pressed="false">Coque transparente</button></div></div>
+   </div>
+  </div>
+  <div class="facts" id="facts"></div>
+ </div></div>
+</div>
+
+<!-- ============================================================ FICHIERS -->
+<div id="t-fichiers" hidden><div class="wrap">
+ <div class="prog"><b id="pn">0 / 0</b><span>pièces imprimées</span><div class="bar"><i id="pb"></i></div><span id="pr"></span></div>
+ <p class="note">Chaque pièce est montrée comme elle sort du plateau : fais-la tourner pour la voir sous toutes ses faces (double-clic pour revenir). Les STL sont déjà orientés, sans supports. Poids et durées sont des estimations : fie-toi à Bambu Studio. Le compteur reste mémorisé dans ce navigateur.</p>
+ <div id="plates"></div>
+ <p id="dlmsg"></p>
+</div></div>
+
+<!-- ============================================================ MONTAGE -->
+<div id="t-montage" hidden><div class="wrap">
+ <div class="mgrid">
+  <div class="mstage">
+   <div class="view" id="mview"><div class="mcap"><b id="mnum">1</b><span id="mtit"></span></div></div>
+   <div class="mnav"><button id="mprev">← Précédent</button><button id="mplay">Rejouer</button><button id="mnext">Suivant →</button></div>
+  </div>
+  <div>
+   <p class="warn"><b>Avant de commencer.</b> Les cotes des boutons, du connecteur, de la carte et de la batterie sont encore supposées (onglet Infos). Mesure les tiennes avant de tout imprimer : un bouton doit se clipser dans son trou de 30 mm, un panneau entrer dans le cadre.</p>
+   <h2 class="sub">Nomenclature</h2>
+   <div class="scroll"><table class="bomt" id="bomt"></table></div>
+   <h2 class="sub">Les 12 étapes</h2>
+   <ol class="steps" id="steps"></ol>
+   <h2 class="sub">Câblage du boîtier</h2>
+   <div class="scroll"><table class="wire"><thead><tr><th>Quoi</th><th>Lolin C3 Mini</th><th>Comment</th></tr></thead><tbody>
+    <tr><td>Panneaux LED, data</td><td>GPIO 4</td><td>Par une résistance de 330 Ω vers le DIN du panneau 1, puis DOUT → DIN de panneau en panneau. Ordre vu de face : 1 en bas à droite, 2 en bas à gauche, 3 en haut à droite, 4 en haut à gauche. Chaque panneau commence en bas à droite (vu de face), lignes de droite à gauche. Si le tien diffère, ajuste <code>panel()</code> et <code>xy()</code> dans <code>scoreboard.cpp</code>.</td></tr>
+    <tr><td>Panneaux LED, 5 V et masse</td><td>5V, GND</td><td>Vers chaque panneau, en fil de 0,5 mm². Condensateur de 1000 µF entre 5 V et masse au panneau 1. Le firmware limite le courant à 2 A.</td></tr>
+    <tr><td>Bouton arcade gauche (vu de face)</td><td>GPIO 5</td><td>Contact entre la broche et GND. Sa LED : rouge au 5 V, noir à GND, toujours allumée.</td></tr>
+    <tr><td>Bouton arcade droit</td><td>GPIO 6</td><td>Idem.</td></tr>
+    <tr><td>Mini bouton « undo » (à gauche)</td><td>GPIO 7</td><td>Entre la broche et GND. Retire le dernier point.</td></tr>
+    <tr><td>Mini bouton « reset » (à droite)</td><td>GPIO 10</td><td>Entre la broche et GND. Appui de 2 s : nouveau match.</td></tr>
+    <tr><td>Connecteurs de charge ×2</td><td>5V, GND</td><td>5 V → polyfusible 0,5 A → les 2 broches du milieu ; masse → les 2 broches extérieures. Masse / 5 V / 5 V / masse : symétrique, donc la télécommande de droite peut entrer tête en bas.</td></tr>
+    <tr><td>Alimentation</td><td>USB-C</td><td>Chargeur 5 V 3 A. Le câble entre par l'encoche du flanc gauche, au-dessus de la baie, et se serre au passe-collier du dos.</td></tr>
+   </tbody></table></div>
+   <h2 class="sub">Câblage d'une télécommande</h2>
+   <div class="scroll"><table class="wire"><thead><tr><th>Quoi</th><th>LOLIN32</th><th>Comment</th></tr></thead><tbody>
+    <tr><td>Contact du bouton</td><td>GPIO 12</td><td>Entre la broche et GND. Il réveille la carte.</td></tr>
+    <tr><td>LED du bouton</td><td>GPIO 25</td><td>Rouge (+) au + de la batterie. Noir (−) au collecteur d'un NPN (S8050 ou 2N2222), émetteur à GND, base ← 1 kΩ ← GPIO 25, et 100 kΩ de la base à GND pour qu'elle reste éteinte pendant le sommeil.</td></tr>
+    <tr><td>Détection de charge</td><td>GPIO 33</td><td>5 V du connecteur → 680 kΩ → GPIO 33 → 1 MΩ → GND, 100 nF de GPIO 33 à GND. Branchée, la carte se réveille.</td></tr>
+    <tr><td>Niveau de batterie</td><td>GPIO 35</td><td>+ batterie → 1 MΩ → GPIO 35 → 1 MΩ → GND, 100 nF de GPIO 35 à GND. Le + batterie se prend sur la prise JST, au dos de la carte.</td></tr>
+    <tr><td>Connecteur de charge</td><td>USB-C</td><td>Broches masse / 5 V / 5 V / masse vers un câble USB-C coudé coupé (rouge 5 V, noir masse), branché dans la carte : pas de soudure sur le chargeur.</td></tr>
+   </tbody></table></div>
+   <p class="warn"><b>LED 5 V sur batterie.</b> Une LED « 5 V » a sa résistance intégrée : à 3,7–4,2 V elle éclaire moins. Teste-la sur la batterie avant de fermer : si elle est trop pâle, remplace sa résistance par une de 47 Ω.</p>
+  </div>
  </div>
- <svg viewBox="0 0 200 250" role="img" aria-label="Gabarit de perçage vu de face">
-  <rect x="22" y="20" width="155" height="201" rx="6" fill="none" stroke="currentColor" stroke-width="2"/>
-  <rect x="34.5" y="32" width="130" height="130" fill="none" stroke="currentColor" stroke-dasharray="4 4" opacity=".4"/>
-  <circle cx="49.5" cy="50" r="4" fill="#ff6f59"/><circle cx="149.5" cy="50" r="4" fill="#ff6f59"/>
-  <line x1="49.5" y1="60" x2="149.5" y2="60" stroke="currentColor"/><text x="99.5" y="74" text-anchor="middle" font-size="12" fill="currentColor">100 mm</text>
-  <line x1="185" y1="20" x2="185" y2="50" stroke="currentColor"/><text x="190" y="40" font-size="12" fill="currentColor">30</text>
-  <text x="99.5" y="240" text-anchor="middle" font-size="12" fill="currentColor">155 mm</text>
- </svg>
+</div></div>
+
+<!-- ============================================================ INFOS -->
+<div id="t-infos" hidden>
+<section class="band"><div class="wrap">
+ <h2>La LED du bouton des télécommandes</h2>
+ <p>Le bouton lumineux sert de témoin : on voit d'un coup d'œil qu'une télécommande est bien branchée et qu'elle charge.</p>
+ <div class="scroll"><table class="led"><thead><tr><th>Situation</th><th>LED</th></tr></thead><tbody>
+  <tr><td><span class="dot"></span>Rangée, en charge</td><td>respire lentement (2 s)</td></tr>
+  <tr><td><span class="dot"></span>Rangée, chargée</td><td>allumée fixe (batterie ≥ 4,15 V)</td></tr>
+  <tr><td><span class="dot"></span>Sortie de la baie</td><td>allumée 5 s, la carte dit bonjour au tableau, puis tout s'endort</td></tr>
+  <tr><td><span class="dot"></span>Appui, point reçu</td><td>un flash</td></tr>
+  <tr><td><span class="dot"></span>Appui, tableau injoignable</td><td>trois flashs rapides</td></tr>
+  <tr><td><span class="dot"></span>Batterie faible (&lt; 20 %)</td><td>deux clignotements lents après le flash</td></tr>
+ </tbody></table></div>
+ <p>La télécommande reste éveillée tant qu'elle est rangée (elle est alimentée par le boîtier, et reste utilisable). Sur batterie, elle dort entre deux appuis.</p>
 </div></section>
 
-<section id="cotes"><div class="wrap">
+<section class="band"><div class="wrap">
  <h2>Cotes à vérifier sur ton matériel</h2>
- <p>Le modèle part des tailles standard. Si une mesure diffère, change la valeur en haut de <code>boitier_matrice.py</code> et relance-le (<code>pip install manifold3d trimesh numpy</code>).</p>
+ <p>Le modèle part de tailles supposées. Envoie-moi tes mesures, ou change les valeurs en haut de <code>enclosure/remote.py</code> et <code>enclosure/matrix_enclosure.py</code>, puis relance <code>python3 case.py</code> (vérifie tout) et <code>python3 export.py</code> (refait les STL).</p>
  <div class="scroll"><table>
   <thead><tr><th>Paramètre</th><th>Valeur</th><th>À mesurer</th></tr></thead>
   <tbody>
-   <tr><td><code>PAS_LED</code></td><td>8,125 mm</td><td>Côté d'un panneau ÷ 8 (panneau de 65 mm)</td></tr>
-   <tr><td><code>BTN_TROU</code></td><td>30 mm</td><td>Diamètre du corps du bouton sous la collerette</td></tr>
-   <tr><td><code>ESP_L</code> / <code>ESP_W</code></td><td>55 × 28 mm</td><td>Carte ESP32 DevKit 38 broches</td></tr>
-   <tr><td><code>ENCOCHE_H</code></td><td>1,2 mm</td><td>Hauteur des condensateurs entre les LEDs</td></tr>
-   <tr><td><code>MOUSSE</code></td><td>2 mm</td><td>Épaisseur de ta mousse (0 = piliers en contact direct)</td></tr>
+   <tr><td><code>BTN_HOLE</code></td><td>30 mm</td><td>Perçage du bouton arcade lumineux</td></tr>
+   <tr><td><code>BEZEL</code></td><td>Ø 33 × 3 mm</td><td>Collerette au-dessus de la façade</td></tr>
+   <tr><td><code>BTN_CLIPS</code></td><td>Ø 33 × 12 mm</td><td>Corps avec ses clips, juste sous la façade</td></tr>
+   <tr><td><code>BTN_BODY</code></td><td>Ø 27 × 26 mm</td><td>Corps et micro-switch, jusqu'au bout des cosses</td></tr>
+   <tr><td><code>CONN</code></td><td>4,5 × 26 mm</td><td>Face du connecteur pogo 4 broches, bride comprise (la bride n'a pas encore sa place : dis-moi ses cotes)</td></tr>
+   <tr><td><code>BOARD</code></td><td>50 × 25,4 mm</td><td>LOLIN32 REV1 TYPE-C, et la hauteur de ses composants</td></tr>
+   <tr><td><code>BATT</code></td><td>35 × 30 × 5 mm</td><td>Batterie LiPo plate</td></tr>
+   <tr><td><code>MAG_D</code>, <code>MAG_T</code></td><td>Ø 8 × 2 mm</td><td>Aimants du dos (4)</td></tr>
+   <tr><td><code>MAG_POS</code></td><td>36 × 22 mm</td><td>Écartement des aimants (entraxe en longueur × en hauteur) : à caler sur ce qui les tient sous ta table</td></tr>
+   <tr><td><code>LED_PITCH</code></td><td>8,125 mm</td><td>Côté d'un panneau ÷ 8 (panneau de 65 mm)</td></tr>
   </tbody>
  </table></div>
 </div></section>
 
-<style>
-#suite{background:var(--green);color:#fff;border:0}
-#suite p{color:var(--lime)}
-</style>
-<section id="suite"><div class="wrap">
- <h2>À venir : les télécommandes BLE</h2>
- <p>Deux télécommandes ESP32 en Bluetooth, aimantées sous la table de chaque côté, pour compter les points sans aller jusqu'au mur. Leur boîtier viendra compléter ce dépôt.</p>
+<section class="band"><div class="wrap wall">
+ <div>
+  <h2>Fixation murale : deux vis, 100 mm d'écart</h2>
+  <p>Perce deux trous à <b>100 mm</b> l'un de l'autre, bien de niveau. La tête de vis entre par le rond du trou de serrure puis le boîtier descend de 10 mm : le haut de la tête finit à <b>30 mm sous le bord supérieur</b>. Laisse dépasser la vis de <b>5,8 mm</b> du mur. Garde de la place sur les côtés pour sortir les télécommandes : 13 cm de chaque côté.</p>
+ </div>
+ <svg viewBox="0 0 260 240" role="img" aria-label="Gabarit de perçage vu de face">
+  <rect x="18" y="20" width="223" height="194.6" rx="6" fill="none" stroke="currentColor" stroke-width="2"/>
+  <rect x="64.5" y="32.6" width="130" height="130" fill="none" stroke="currentColor" stroke-dasharray="4 4" opacity=".4"/>
+  <circle cx="79.5" cy="50" r="4" fill="#ff6f59"/><circle cx="179.5" cy="50" r="4" fill="#ff6f59"/>
+  <line x1="79.5" y1="60" x2="179.5" y2="60" stroke="currentColor"/><text x="129.5" y="74" text-anchor="middle" font-size="12" fill="currentColor">100 mm</text>
+  <line x1="248" y1="20" x2="248" y2="50" stroke="currentColor"/><text x="236" y="40" font-size="12" fill="currentColor" text-anchor="end">30</text>
+  <text x="129.5" y="234" text-anchor="middle" font-size="12" fill="currentColor">223 mm</text>
+ </svg>
 </div></section>
+
+<section class="band"><div class="wrap">
+ <h2>Angle de vue</h2>
+ <p>Le tableau est vu de biais, à ~67° pour un mur à 1 m. La façade garde une lèvre de 1 mm devant le diffuseur, chanfreinée à 45° : elle ne cache rien à 67°. Le diffuseur fait 3 couches de 0,2 mm en PLA blanc ; si on devine les LEDs, passe à 4 couches (<code>DIFF_T = 0.8</code>).</p>
+</div></section>
+
+<section class="band" id="suite"><div class="wrap">
+ <h2>À venir</h2>
+ <p>Le firmware des télécommandes pour la LED du bouton. Les cotes recalées sur ton matériel. Et, en option, allumer le bouton arcade du joueur qui sert.</p>
+</div></section>
+</div>
+</main>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 {
-const P={W:155,H:201,YC:123.5,ECRAN:130,PAS:8.125,FACE:2.4,EMPIL:11.2,PCB:1.6,D:42,BTN_X:50,BTN_Y:29,ESP_Y:48,ESP_L:55,ESP_W:28,ESP_H:16};
-const GH='https://github.com/GregoryPotdevin/table-tennis-scoreboard/raw/main/boitier/';
-const FILES=[
- {k:'1_coque_face_avant',g:'stl/',n:'Coque face avant (une couleur)',d:'155 × 201 × 42 mm'},
- {k:'1a_coque_noir',g:'stl/multicolore/',n:'Coque multicolore : corps',d:'PLA noir'},
- {k:'1b_facade_bleu',g:'stl/multicolore/',n:'Coque multicolore : fond',d:'PLA bleu, 0,6 mm'},
- {k:'1c_traits_blanc',g:'stl/multicolore/',n:'Coque multicolore : traits',d:'PLA blanc, 0,6 mm'},
- {k:'2_grille',g:'stl/',n:'Grille',d:'130 × 130 × 9 mm'},
- {k:'3_diffuseur_blanc',g:'stl/',n:'Diffuseur',d:'PLA ou PETG blanc, 0,6 mm'},
- {k:'4_dos',g:'stl/',n:'Dos',d:'155 × 201 × 31 mm'},
- {k:'cadre_test_A',g:'stl/tests/',n:'Cadre de test A',d:'1 encoche · lèvre 2,4 mm'},
- {k:'cadre_test_B',g:'stl/tests/',n:'Cadre de test B',d:'2 encoches · lèvre 1,0 mm, 45°'},
- {k:'cadre_test_C',g:'stl/tests/',n:'Cadre de test C',d:'3 encoches · lèvre 0,6 mm, 45°'},
- {k:'cadre_test_D',g:'stl/tests/',n:'Cadre de test D',d:'4 encoches · lèvre 1,0 mm, 60°'},
- {k:'grille_test_8x8',g:'stl/tests/',n:'Grille de test 8×8',d:'pour les cadres de test'},
- {k:'diffuseur_test',g:'stl/tests/',n:'Diffuseur de test',d:'pour les cadres de test'},
- {k:null,fn:'boitier_matrice.py',g:'',n:'Script paramétrique',d:'Python, régénère les STL'}
+const $=s=>document.querySelector(s);
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ease=u=>u<.5?2*u*u:1-(-2*u+2)**2/2;
+const REDUCE=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fr=n=>n.toLocaleString('fr',{maximumFractionDigits:1});
+const GHUB='https://github.com/GregoryPotdevin/table-tennis-scoreboard/raw/main/enclosure/';
+
+// ------------------------------------------------------------ onglets
+const TABS=['vue3d','fichiers','montage','infos'];
+let onTab=()=>{};
+function showTab(){let h=location.hash.slice(1);if(!TABS.includes(h))h='vue3d';
+ TABS.forEach(t=>{$('#t-'+t).hidden=t!==h;$(`[data-tab="${t}"]`).setAttribute('aria-current',t===h?'page':'false')});
+ onTab(h)}
+addEventListener('hashchange',showTab);
+
+// ------------------------------------------------------------ jeu et écran, repris de firmware/scoreboard (tt_game.h, led_screen.h)
+const F47=[[15,9,9,9,9,9,15],[2,6,2,2,2,2,7],[15,1,1,15,8,8,15],[15,1,1,15,1,1,15],[9,9,9,15,1,1,1],[15,8,8,15,1,1,15],[15,8,8,15,9,9,15],[15,1,1,2,2,4,4],[15,9,9,15,9,9,15],[15,9,9,15,1,1,15]];
+const F37=[[7,5,5,5,5,5,7],[2,6,2,2,2,2,7],[7,1,1,7,4,4,7],[7,1,1,7,1,1,7],[5,5,5,7,1,1,1],[7,4,4,7,1,1,7],[7,4,4,7,5,5,7],[7,1,1,2,2,2,2],[7,5,5,7,5,5,7],[7,5,5,7,1,1,7]];
+const OFF='#2a2825',SHOW={R:'#ff3a30',B:'#3a5cff',r:'#8a2a26',b:'#2a3a8a'};
+const G={reset(){this.first=0;this.sets=[0,0];this.pts=[[0,0,0,0,0,0],[0,0,0,0,0,0]];this.set=0;this.hist=[]},
+ player(side){let l=this.set&1;if(this.set===4&&(this.pts[0][4]>=5||this.pts[1][4]>=5))l=1-l;return side===0?l:1-l},
+ total(){return this.pts[0][this.set]+this.pts[1][this.set]},
+ finished(){return this.sets[0]===3||this.sets[1]===3},
+ servicePlayer(){const f=(this.set&1)?1-this.first:this.first,p=this.total();if(p<20)return((p/2|0)&1)?f:1-f;return(p&1)?f:1-f},
+ serviceSide(){return this.servicePlayer()===this.player(0)?0:1},
+ info(side){const p=this.player(side);return{sets:this.sets[p],points:this.pts[p][this.set],player:p}},
+ addSide(side){if(this.finished())return;this.hist.push(JSON.stringify([this.sets,this.pts,this.set]));
+  const p=this.player(side),q=1-p;this.pts[p][this.set]++;
+  if(this.pts[p][this.set]>=11&&this.pts[p][this.set]-this.pts[q][this.set]>=2){this.sets[p]++;if(!this.finished())this.set++}},
+ undo(){const h=this.hist.pop();if(h)[this.sets,this.pts,this.set]=JSON.parse(h)}};
+const PC=['R','B'],PCd=['r','b'];
+function glyph(b,x0,y0,font,d,w,h,c){for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(font[d][y]&(1<<(w-x-1)))b[(y0+y)*16+x0+x]=c}
+function sq(b,x0,y0,c){for(let y=0;y<2;y++)for(let x=0;x<2;x++)b[(y0+y)*16+x0+x]=c}
+function screen(){const b=Array(256).fill(0),L=G.info(0),Rr=G.info(1),done=G.finished();
+ for(let i=0;i<L.sets;i++)sq(b,i*3,1,PC[L.player]);for(let i=0;i<Rr.sets;i++)sq(b,14-i*3,1,PC[Rr.player]);
+ [[L,0],[Rr,1]].forEach(([s,r])=>{const c=done&&s.sets<3?PCd[s.player]:PC[s.player],n=s.points;
+  if(n<10)glyph(b,r?10:2,5,F47,n,4,7,c);else{const x=r?9:0;glyph(b,x,5,F37,(n/10|0)%10,3,7,c);glyph(b,x+4,5,F37,n%10,3,7,c)}});
+ if(!done){const sd=G.serviceSide(),x0=sd===0?2:10;for(let x=0;x<4;x++)b[14*16+x0+x]=PC[G.info(sd).player]}
+ return b}
+const COLS=['#d83a30','#2f55e0'],NAMES=['Rouge','Bleu'];
+let paint=()=>{};
+function refresh(){const L=G.info(0),Rr=G.info(1),sv=G.serviceSide(),done=G.finished();
+ const LIGHT=['#ff7a70','#8da4ff'],sp=s=>`<b style="color:${LIGHT[s.player]}">${s.points}</b>`;
+ $('#sline').innerHTML=done?`Match terminé : <b>${NAMES[G.sets[0]===3?0:1]}</b> gagne ${Math.max(...G.sets)}–${Math.min(...G.sets)}`
+  :`Set ${G.set+1} : ${sp(L)} – ${sp(Rr)}<br>Sets ${L.sets}–${Rr.sets} · service à ${sv===0?'gauche':'droite'}`;
+ [['#ptL',L],['#ptR',Rr]].forEach(([id,s])=>{const b=$(id);b.style.background=COLS[s.player];b.disabled=done;
+  b.querySelector('span').textContent=`${id==='#ptL'?'à gauche':'à droite'} · ${NAMES[s.player].toLowerCase()}`});
+ paint(screen())}
+G.reset();G.sets=[1,1];G.pts=[[11,9,7,0,0,0],[7,11,5,0,0,0]];G.set=2;
+$('#ptL').addEventListener('click',()=>{G.addSide(0);refresh()});
+$('#ptR').addEventListener('click',()=>{G.addSide(1);refresh()});
+$('#undo').addEventListener('click',()=>{G.undo();refresh()});
+$('#rst').addEventListener('click',()=>{G.reset();refresh()});
+refresh();window.TT={G};
+
+// ------------------------------------------------------------ pièces à imprimer
+const SPOOL={noir:'#1d1f22',bleu:'#1f5fbf',blanc:'#f4f4f0',mat:'#151515'};
+const COL3D={noir:'#3a3f46',bleu:'#1f5fbf',blanc:'#f2f2ee',mat:'#26292d'};
+const PLATES=['Plateau 1 · coque','Plateau 2 · dos','Plateau 3 · grille et diffuseur','Plateau 4 · télécommandes','Option · sans AMS'];
+const PLATE_SUB=['AMS : noir, bleu, blanc','','AMS : noir mat et blanc','AMS : noir, bleu, blanc · 2 faces et 2 dos','à la place des versions multicolores'];
+const STD=['0,2 mm','3 parois','15 % de remplissage'];
+const M='stl/multicolour/',RM='stl/remote/multicolour/';
+const ITEMS=[
+ {id:'coque',pl:0,n:'Coque multicolore',sub:'façade, baie des télécommandes, boutons sur le dessus',f:[['1a_case_black',M,'corps'],['1b_case_blue',M,'fond'],['1c_case_white',M,'traits']],b:[['PLA','noir','noir'],['PLA','bleu','bleu'],['PLA','blanc','blanc']],o:'Face avant contre le plateau',s:STD,g:140,m:330,q:1,note:'Importe les 3 fichiers ensemble, accepte « un seul objet à plusieurs pièces », puis donne sa couleur à chacun. Le bleu et le blanc ne font que les 3 premières couches : peu de changements de couleur.'},
+ {id:'dos',pl:1,n:'Dos',sub:'piliers presseurs, berceau du Lolin C3 Mini, trous de serrure, fond de la baie',f:[['4_case_back','stl/']],b:[['PLA','au choix','noir']],o:'Face côté mur contre le plateau',s:STD,g:111,m:240,q:1},
+ {id:'grille',pl:2,n:'Grille',sub:'une cellule par LED',f:[['2_grid','stl/']],b:[['PLA','noir mat','mat']],o:'Encoches vers le haut',s:['0,2 mm','cloisons de 0,84 mm = 2 passes de buse 0,4'],g:37,m:120,q:1},
+ {id:'diff',pl:2,n:'Diffuseur',sub:'0,6 mm',f:[['3_diffuser_white','stl/']],b:[['PLA','blanc','blanc']],o:'À plat',s:['3 couches de 0,2 mm','100 % de remplissage','lignes concentriques'],g:13,m:35,q:1,note:'Sur le même plateau que la grille : l\'AMS donne le blanc au diffuseur et le noir à la grille.'},
+ {id:'tface',pl:3,n:'Face de télécommande',sub:'bouton lumineux, connecteur au bout',f:[['5a_remote_black',RM,'corps'],['5b_remote_blue',RM,'fond'],['5c_remote_white',RM,'liseré']],b:[['PLA','noir','noir'],['PLA','bleu','bleu'],['PLA','blanc','blanc']],o:'Face contre le plateau',s:STD,g:23,m:70,q:2,note:'Les deux télécommandes sont identiques.'},
+ {id:'tdos',pl:3,n:'Dos de télécommande',sub:'4 aimants sous 0,8 mm de plastique',f:[['6_remote_back','stl/remote/']],b:[['PLA','noir','noir']],o:'Face extérieure contre le plateau, logements des aimants vers le haut',s:STD,g:10,m:25,q:2},
+ {id:'coque1',pl:4,n:'Coque une couleur',sub:'sans la déco de façade',f:[['1_case_shell','stl/']],b:[['PLA','foncé','noir']],o:'Face avant contre le plateau',s:STD,g:125,m:280,q:0},
+ {id:'tface1',pl:4,n:'Face de télécommande une couleur',sub:'',f:[['5_remote_front','stl/remote/']],b:[['PLA','foncé','noir']],o:'Face contre le plateau',s:STD,g:21,m:60,q:0}
 ];
+const dur=m=>m>=60?`${Math.floor(m/60)} h${m%60?' '+String(m%60).padStart(2,'0'):''}`:`${m} min`;
+let CNT={};try{CNT=JSON.parse(localStorage.getItem('ttsb-v1-imprime')||'{}')||{}}catch(e){CNT={}}
+const saveCnt=()=>{try{localStorage.setItem('ttsb-v1-imprime',JSON.stringify(CNT))}catch(e){}};
+const COARSE=matchMedia('(pointer: coarse)').matches;
+$('#plates').innerHTML=PLATES.map((t,pi)=>`<div class="plate"><h2>${t}<span>${PLATE_SUB[pi]}</span></h2><div class="cards">${
+ ITEMS.filter(x=>x.pl===pi).map(x=>`<article class="card" id="c-${x.id}">
+  <div class="thumb" id="th-${x.id}"><canvas aria-label="${x.n} en 3D, à faire tourner"></canvas><div class="tl">Chargement…</div>
+   ${COARSE?'<button class="act" aria-pressed="false">Faire tourner</button>':'<span class="tip">Glisse pour tourner · molette pour zoomer</span>'}</div>
+  <div class="cbody">
+   <div><h3>${x.n}${x.q>1?' ×'+x.q:''}</h3><small>${x.sub||''}</small></div>
+   <div class="spools">${x.b.map(b=>`<span class="spool"><i style="background:${SPOOL[b[2]]}"></i><b>${b[0]}</b>${b[1]}</span>`).join('')}</div>
+   <dl class="specs"><dt>Sens</dt><dd>${x.o}</dd><dt>Réglages</dt><dd>${x.s.join(' · ')}</dd><dt>Estimation</dt><dd>~${x.g} g · ~${dur(x.m)}${x.q>1?' pièce':''}</dd></dl>
+   ${x.note?`<p class="note">${x.note}</p>`:''}
+   <div class="count"><button data-c="${x.id}" data-d="-1" aria-label="Un de moins">−</button><output id="n-${x.id}"></output><button data-c="${x.id}" data-d="1" aria-label="Un de plus">+</button><span>imprimé${x.q?'':' (optionnel)'}</span></div>
+   <div class="files">${x.f.map(f=>`<button data-f="${f[0]}" data-p="${f[1]}">STL${f[2]?' '+f[2]:''}</button>`).join('')}<a href="${GHUB+x.f[0][1]+x.f[0][0]}.stl">sur GitHub</a></div>
+  </div></article>`).join('')}</div></div>`).join('')
+ +`<div class="plate"><h2>Scripts paramétriques<span>régénèrent tous les STL</span></h2><div class="files"><a href="https://github.com/GregoryPotdevin/table-tennis-scoreboard/tree/main/enclosure">enclosure/ sur GitHub</a></div></div>`;
+function updCnt(){let done=0,tot=0,g=0,m=0;
+ ITEMS.forEach(x=>{const n=CNT[x.id]||0;$('#n-'+x.id).textContent=x.q?`${n} / ${x.q}`:`${n}`;
+  $('#c-'+x.id).classList.toggle('done',x.q>0&&n>=x.q);
+  if(x.q){tot+=x.q;done+=Math.min(n,x.q);if(n<x.q){g+=x.g*(x.q-n);m+=x.m*(x.q-n)}}});
+ $('#pn').textContent=`${done} / ${tot}`;$('#pb').style.width=(tot?done/tot*100:0)+'%';
+ $('#pr').textContent=done>=tot?'Tout est imprimé.':`Reste ~${g} g de filament, ~${dur(m)} d'impression`}
+updCnt();
+
+// ------------------------------------------------------------ montage : textes et nomenclature
+const STEPS=[
+ ['Monte les boutons du dessus','Clipse les deux boutons arcade lumineux par le haut, dans leurs trous de 30 mm : la collerette cache la pointe du trou. Visse les deux mini boutons avec leur écrou : « undo » à gauche, « reset » à droite (vu de face).','2 boutons arcade 30 mm, 2 boutons 12 mm'],
+ ['Colle les connecteurs de charge','Soude 4 fils à la moitié plate de chaque connecteur (masse / 5 V / 5 V / masse). Passe-les dans le canal du bloc central, puis colle chaque connecteur dans sa poche, face au ras du bloc, tourné vers la baie.','2 moitiés plates du connecteur pogo, colle époxy, fil fin'],
+ ['Pose le diffuseur','Coque posée face contre la table : le diffuseur blanc va au fond du cadre de guidage.','le diffuseur'],
+ ['Pose la grille','Encoches tournées vers toi, donc vers les LEDs. Elle se loge dans le cadre, sur le diffuseur.','la grille'],
+ ['Pose les 4 panneaux','LEDs vers la grille, dans l\'ordre de chaînage : 1 en bas à droite (vu de face), 2 en bas à gauche, 3 en haut à droite, 4 en haut à gauche.','4 panneaux LED'],
+ ['Colle la mousse','Une pastille de 2 mm au bout de chacun des 4 piliers du dos : elle s\'écrase de 0,5 mm à la fermeture et plaque chaque panneau.','4 pastilles de mousse'],
+ ['Clipse le Lolin C3 Mini','Broches vers le dos, prise USB vers le bas : glisse le haut dans les rainures, puis appuie jusqu\'au clic des crochets.','le Lolin C3 Mini'],
+ ['Câble','Voir les tableaux de câblage plus bas : panneaux (GPIO 4), boutons (GPIO 5, 6, 7, 10), connecteurs par leurs polyfusibles. Le câble USB entre par l\'encoche du flanc gauche ; serre-le au passe-collier.','fils Dupont, 330 Ω, 1000 µF, 2 polyfusibles, câble USB-C, collier'],
+ ['Ferme avec 4 vis M3','Le rebord du dos se centre dans la coque. Deux vis au-dessus de la baie, deux au-dessus de l\'écran, sans forcer.','4 vis M3 × 10'],
+ ['Accroche au mur','Deux vis à 100 mm d\'écart qui dépassent de 5,8 mm. Engage les têtes dans les ronds des trous de serrure, puis laisse descendre le boîtier de 10 mm.','2 vis murales + chevilles'],
+ ['Monte les télécommandes','Pour chacune : colle les 4 aimants dans le dos. Clipse le bouton dans la face, câble la carte (tableau plus bas), pose la batterie dessous et la carte dessus, colle le connecteur à ressorts au bout. Ferme avec 4 vis M2.','par télécommande : carte, batterie, bouton, connecteur, câble USB-C coupé, NPN et résistances, 4 aimants, 4 vis M2 × 8'],
+ ['Range-les','Glisse chaque télécommande par le flanc, bouton en façade : celle de droite entre tête en bas. Les aimants du connecteur la retiennent. Pour la sortir : pouce sur la face, index dans l\'encoche du dos, et tire.','–']
+];
+const BOM=[
+ ['Pièces imprimées',[[1,'Coque multicolore','PLA noir, bleu, blanc','1–5, 9'],[1,'Dos','PLA','6–10'],[1,'Grille','PLA noir mat','4'],[1,'Diffuseur','PLA blanc, 0,6 mm','3'],[2,'Face de télécommande','PLA noir, bleu, blanc','11'],[2,'Dos de télécommande','PLA noir','11']]],
+ ['Boîtier · électronique',[[4,'Panneau WS2812B 8×8 rigide','65 × 65 mm (en stock : 10)','5, 8'],[1,'Lolin C3 Mini','34,3 × 25,4 mm','7, 8'],[2,'Bouton arcade 30 mm lumineux à clipser, blanc','LED 5 V (pas 12 V)','1, 8'],[2,'Bouton poussoir 12 mm, momentané, métal, tête plate','profondeur ≤ 24 mm','1, 8'],[2,'Connecteur magnétique pogo 4 broches 5 V 1 A','paire : la moitié plate ici, celle à ressorts dans la télécommande','2, 8'],[2,'Polyfusible 0,5 A','un par connecteur','8'],[1,'Résistance 330 Ω + condensateur 1000 µF 10 V','ligne data et 5 V des panneaux','8'],[1,'Câble USB-C + chargeur 5 V 3 A','2 A pour les LEDs, 0,5 A par télécommande','8'],[0,'Fils Dupont femelle, fil 0,5 mm²','data, boutons ; 5 V des panneaux','8']]],
+ ['Boîtier · quincaillerie',[[4,'Vis M3 × 10 tête fraisée','autotaraudeuses dans le plastique','9'],[4,'Pastille de mousse ou feutre adhésif','Ø 10 mm, 2 mm d\'épaisseur','6'],[1,'Petit collier de serrage','pour le câble USB','8'],[2,'Vis murale Ø 4 mm max + cheville','tête de 8 mm max','10']]],
+ ['Par télécommande (×2)',[[1,'ESP32 LOLIN32 REV1 TYPE-C','chargeur LiPo intégré (en stock : 4)','11'],[1,'Batterie LiPo 1S 503035, ~500 mAh','prise JST PH 2.0 : vérifie la polarité','11'],[1,'Bouton arcade 30 mm lumineux, blanc','le même que sur le boîtier','11'],[1,'Câble USB-C court à prise coudée','coupé, relie le connecteur à la carte','11'],[4,'Aimant néodyme Ø 8 × 2 mm','collés dans le dos','11'],[4,'Vis M2 × 8','autotaraudeuses','11'],[1,'Transistor NPN S8050 ou 2N2222 + 1 kΩ + 100 kΩ','pilote la LED du bouton','11'],[3,'Résistance 1 MΩ, + 1 × 680 kΩ et 2 × 100 nF','mesure de la batterie, détection de charge','11']]],
+ ['En option',[[2,'Plaquette d\'acier adhésive','sous la table, si le dessous n\'est pas en métal','–']]]
+];
+$('#bomt').innerHTML='<thead><tr><th>Qté</th><th>Désignation</th><th>Détail</th><th>Étapes</th></tr></thead><tbody>'
+ +BOM.map(([t,rows])=>`<tr><th colspan="4">${t}</th></tr>`+rows.map(r=>`<tr><td>${r[0]?r[0]+'×':''}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')).join('')+'</tbody>';
+$('#steps').innerHTML=STEPS.map((s,i)=>`<li><button data-s="${i}"><i>${i+1}</i><span><b>${s[0]}</b>${s[1]}<small>Il te faut : ${s[2]}</small></span></button></li>`).join('');
+
+// ------------------------------------------------------------ téléchargements
+const msg=$('#dlmsg');
+let downloads=null;
+if(window.claude&&window.claude.use){window.claude.use('downloads').then(d=>{downloads=d}).catch(()=>{})}
 const meshes={};
 const getMesh=p=>meshes[p]||(meshes[p]=fetch(p).then(r=>{if(!r.ok)throw 0;return r.json()}));
 function stl(m){
@@ -252,126 +428,246 @@ function stl(m){
   const u=[B[0]-A[0],B[1]-A[1],B[2]-A[2]],w=[C[0]-A[0],C[1]-A[1],C[2]-A[2]];
   let N=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];const l=Math.hypot(...N)||1;N=N.map(x=>x/l);
   for(const p of [N,A,B,C])for(const x of p){dv.setFloat32(o,x,true);o+=4}
-  o+=2;
- }
- return new Blob([buf],{type:'model/stl'});
-}
-const dl=document.getElementById('dl'),msg=document.getElementById('dlmsg');
-dl.innerHTML=FILES.map((x,i)=>`<div><b>${x.n}</b><small>${x.d}</small><button data-i="${i}">Télécharger</button><a href="${GH+x.g+(x.k?x.k+'.stl':x.fn)}">ou depuis GitHub</a></div>`).join('');
-let downloads=null;
-if(window.claude&&window.claude.use){window.claude.use('downloads').then(d=>{downloads=d}).catch(()=>{})}
-dl.addEventListener('click',async e=>{
- const b=e.target.closest('button');if(!b)return;
- const x=FILES[+b.dataset.i];
- if(!downloads){msg.textContent='Le téléchargement direct n\'est pas disponible ici : utilise le lien GitHub.';return}
- try{let blob,fn;if(x.k){blob=stl(await getMesh('mesh/p/'+x.k+'.json'));fn=x.k+'.stl'}else{const r=await fetch('boitier_matrice.py.txt');blob=new Blob([await r.text()],{type:'text/x-python'});fn=x.fn}await downloads.save({filename:fn,data:blob});msg.textContent=''}
- catch(err){msg.textContent='Téléchargement annulé ou refusé. Le lien GitHub marche aussi.'}
+  o+=2}
+ return new Blob([buf],{type:'model/stl'})}
+$('#plates').addEventListener('click',async e=>{
+ const c=e.target.closest('[data-c]');
+ if(c){const x=ITEMS.find(i=>i.id===c.dataset.c);CNT[x.id]=Math.max(0,(CNT[x.id]||0)+(+c.dataset.d));saveCnt();updCnt();return}
+ const f=e.target.closest('[data-f]');if(!f)return;
+ try{
+  const blob=stl(await getMesh('mesh/print/'+f.dataset.f+'.json')),name=f.dataset.f+'.stl';
+  if(downloads)await downloads.save({filename:name,data:blob});
+  else if(window.claude){msg.textContent='Le téléchargement direct n\'est pas disponible ici : utilise le lien GitHub.';return}
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+  msg.textContent='';
+ }catch(err){msg.textContent='Téléchargement annulé ou refusé. Le lien GitHub marche aussi.'}
 });
 
-const view=document.getElementById('view'),load=document.getElementById('load');
-if(!window.THREE){load.textContent='La visionneuse 3D n\'a pas pu se charger.';}
-else{
+// ============================================================ 3D
+const load=$('#load');
+if(!window.THREE){load.textContent='La visionneuse 3D n\'a pas pu se charger.';document.querySelectorAll('.tl').forEach(t=>t.textContent='Visionneuse 3D indisponible');showTab()}
+else getMesh('mesh/dims.json').then(P=>{
 const T=THREE;
-const r=new T.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true});r.setPixelRatio(Math.min(devicePixelRatio,2));view.prepend(r.domElement);
-const sc=new T.Scene();sc.background=new T.Color('#06302a');
-const cam=new T.PerspectiveCamera(35,1,2,3000);
-const ctl=new T.OrbitControls(cam,r.domElement);ctl.enableDamping=true;
-sc.add(new T.HemisphereLight(0xffffff,0x334440,0.8));
-const dir=new T.DirectionalLight(0xffffff,0.7);dir.position.set(-150,250,-300);sc.add(dir);
-const dir2=new T.DirectionalLight(0xffffff,0.35);dir2.position.set(200,100,300);sc.add(dir2);
-const root=new T.Group();root.position.set(0,-P.H/2,-P.D/2);sc.add(root);
-const groups={};
-const mat=(c,o={})=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.7,metalness:.05},o));
-const PARTS=[
- {k:'coque',n:'Coque',c:'#1f5fbf',e:0},
- {k:'diffuseur',n:'Diffuseur allumé',c:'#f2f2ee',e:.6},
- {k:'grille',n:'Grille',c:'#141414',e:1.2},
- {k:'panneaux',n:'Panneaux LED',c:'#111',e:1.8},
- {k:'boutons',n:'Boutons',c:'#1b8fd1',e:0},
- {k:'dos',n:'Dos + ESP32',c:'#6b7785',e:3.2}
-];
-PARTS.forEach(p=>{const g=new T.Group();root.add(g);groups[p.k]=g;g.userData.inner=new T.Group();g.add(g.userData.inner)});
-document.getElementById('parts').innerHTML=PARTS.map(p=>`<label><input type="checkbox" checked data-k="${p.k}"><span class="sw" style="background:${p.c}"></span>${p.n}</label>`).join('');
-document.getElementById('parts').addEventListener('change',e=>{const k=e.target.dataset.k;if(k)groups[k].visible=e.target.checked});
-const meshFrom=(m,c,o)=>{const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(m.v,3));geo.setIndex(m.i);const g2=geo.toNonIndexed();g2.computeVertexNormals();return new T.Mesh(g2,mat(c,o||{}))};
-// pièces communes (décalées en z selon la lèvre de la variante)
-getMesh('mesh/v/diffuseur.json').then(m=>groups.diffuseur.userData.inner.add(meshFrom(m,'#f2f2ee',{polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:2})));
-getMesh('mesh/v/grille.json').then(m=>groups.grille.userData.inner.add(meshFrom(m,'#141414')));
-const pcb=new T.Mesh(new T.BoxGeometry(P.ECRAN,P.ECRAN,P.PCB),mat('#0c0c0c'));pcb.position.set(0,P.YC,P.EMPIL-P.PCB/2);groups.panneaux.userData.inner.add(pcb);
-// pixels allumés, vus sur la face du diffuseur
-const N=16,cell=new T.PlaneGeometry(P.PAS-0.7,P.PAS-0.7),ledM=new T.MeshBasicMaterial({color:0xffffff});
-const leds=new T.InstancedMesh(cell,ledM,N*N);const m4=new T.Matrix4().makeRotationY(Math.PI);
-for(let i=0;i<N;i++)for(let j=0;j<N;j++){const t=new T.Matrix4().makeTranslation(P.ECRAN/2-(i+.5)*P.PAS,P.YC+P.ECRAN/2-(j+.5)*P.PAS,-0.15);leds.setMatrixAt(j*N+i,t.multiply(m4))}
-groups.diffuseur.userData.inner.add(leds);
-const F={'5':['111','100','111','001','111'],'7':['111','001','010','010','010']};
-function score(on){
- leds.visible=on;const col=new T.Color();
- for(let i=0;i<N;i++)for(let j=0;j<N;j++){
-  let c='#3a3a38';
-  const dg=(s,x0,cl)=>{const g=F[s];const x=i-x0,y=j-3;if(x>=0&&x<6&&y>=0&&y<10&&g[y>>1][x>>1]==='1')c=cl};
-  dg('7',0,'#ff4a3a');dg('5',10,'#3aa8ff');
-  leds.setColorAt(j*N+i,col.set(c));
- }
- leds.instanceColor.needsUpdate=true;
-}
-let on=true;score(on);
-document.getElementById('leds').addEventListener('click',e=>{on=!on;score(on);e.target.textContent=on?'LEDs : score':'LEDs : éteintes'});
-// boutons
-[-1,1].forEach(s=>{const bg=groups.boutons.userData.inner;
- const cap=new T.Mesh(new T.CylinderGeometry(12,12,6,40),mat('#1b8fd1',{roughness:.35}));cap.rotation.x=Math.PI/2;cap.position.set(s*P.BTN_X,P.BTN_Y,-5);bg.add(cap);
- const bez=new T.Mesh(new T.CylinderGeometry(16.5,16.5,2,48),mat('#156fa3',{roughness:.35}));bez.rotation.x=Math.PI/2;bez.position.set(s*P.BTN_X,P.BTN_Y,-1);bg.add(bez);
- const body=new T.Mesh(new T.CylinderGeometry(12,12,30,32),mat('#1d5f86'));body.rotation.x=Math.PI/2;body.position.set(s*P.BTN_X,P.BTN_Y,P.FACE+15);bg.add(body);
+$('#facts').innerHTML=`<div><b>${fr(P.W)} × ${fr(P.H)} × ${fr(P.D+P.BACK_T)}</b><span>mm hors tout</span></div><div><b>${fr(P.REM_L)} × ${fr(P.REM_H)} × ${fr(P.REM_T)}</b><span>mm, une télécommande</span></div><div><b>4</b><span>plateaux</span></div><div><b>0</b><span>support d'impression</span></div>`;
+const mat=(c,o={})=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.7,metalness:.05,side:T.DoubleSide},o));
+const meshFrom=(m,c,o)=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(m.v,3));g.setIndex(m.i);const g2=g.toNonIndexed();g2.computeVertexNormals();return new T.Mesh(g2,c.isMaterial?c:mat(c,o||{}))};
+const at=(o,x,y,z)=>{o.position.set(x,y,z);return o};
+const cylZ=(r1,h,seg=32)=>{const g=new T.CylinderGeometry(r1,r1,h,seg);g.rotateX(Math.PI/2);return g};
+const lights=s=>{s.add(new T.HemisphereLight(0xffffff,0x334440,0.8));const a=new T.DirectionalLight(0xffffff,0.7);a.position.set(-150,250,-300);s.add(a);const b=new T.DirectionalLight(0xffffff,0.45);b.position.set(200,150,300);s.add(b)};
+const GLOW=()=>mat('#fbfaf4',{emissive:'#fff1c8',emissiveIntensity:.45,roughness:.3});
+const METAL=c=>mat(c||'#c9ccd0',{metalness:.7,roughness:.3});
+
+// ---------- scène du boîtier (onglets 3D et Montage)
+const r=new T.WebGLRenderer({antialias:true});r.setPixelRatio(Math.min(devicePixelRatio,2));
+const sc=new T.Scene();sc.background=new T.Color('#06302a');lights(sc);
+const cam=new T.PerspectiveCamera(35,1,2,5000);const ctl=new T.OrbitControls(cam,r.domElement);ctl.enableDamping=true;
+const root=new T.Group();root.position.set(0,-P.H/2,-P.D/2);sc.add(root);const ROOT=root.position.clone();
+const boitier=new T.Group();root.add(boitier);
+const GR={};
+['coque','boutons','pogo','diffuseur','grille','panneaux','mousse','dos','esp','vis','fils','cable','tel'].forEach(k=>{GR[k]=new T.Group();boitier.add(GR[k])});
+GR.mur=new T.Group();root.add(GR.mur);
+const zP=P.LIP_T+P.STACK,E=P.SCREEN,PAS=P.PITCH;
+// panneaux dans l'ordre de chaînage : [première colonne, première ligne] vues de face
+const panels=[[8,8],[0,8],[8,0],[0,0]].map(([c0,r0])=>{const g=new T.Group();
+ g.add(at(new T.Mesh(new T.BoxGeometry(8*PAS-.3,8*PAS-.3,1.6),mat('#0c0c0c')),E/2-(c0+4)*PAS,P.YC+E/2-(r0+4)*PAS,zP-.8));
+ const L=new T.InstancedMesh(new T.BoxGeometry(5,5,1.2),new T.MeshBasicMaterial(),64),m4=new T.Matrix4();
+ for(let rr=0;rr<8;rr++)for(let cc=0;cc<8;cc++){m4.makeTranslation(E/2-(c0+cc+.5)*PAS,P.YC+E/2-(r0+rr+.5)*PAS,zP-2.2);L.setMatrixAt(rr*8+cc,m4)}
+ g.add(L);g.userData={L,c0,r0};GR.panneaux.add(g);return g});
+const col=new T.Color();
+paint=buf=>{panels.forEach(p=>{const {L,c0,r0}=p.userData;
+ for(let rr=0;rr<8;rr++)for(let cc=0;cc<8;cc++)L.setColorAt(rr*8+cc,col.set(SHOW[buf[(r0+rr)*16+c0+cc]]||OFF));L.instanceColor.needsUpdate=true})};
+refresh();
+// boutons arcade et mini boutons sur le dessus (axe local z vers l'intérieur)
+[-1,1].forEach(s=>{
+ const a=new T.Group();a.rotation.x=Math.PI/2;a.position.set(s*P.ARC_X,P.H,P.ARC_Z);
+ a.add(at(new T.Mesh(cylZ(16.5,3,48),mat('#f4f4f0',{roughness:.35})),0,0,-1.5));
+ a.add(at(new T.Mesh(cylZ(12,5,40),GLOW()),0,0,-5.5));
+ a.add(at(new T.Mesh(cylZ(16.5,12,40),mat('#e8ecee',{transparent:true,opacity:.8})),0,0,P.WALL+6));
+ a.add(at(new T.Mesh(cylZ(13.5,26,32),mat('#dfe5e8',{transparent:true,opacity:.75})),0,0,P.WALL+13));
+ GR.boutons.add(a);
+ const m=new T.Group();m.rotation.x=Math.PI/2;m.position.set(s*P.MINI_X,P.H,P.MINI_Z);
+ m.add(at(new T.Mesh(cylZ(7,1.5,32),METAL()),0,0,-.75));
+ m.add(at(new T.Mesh(cylZ(8,2,6),METAL('#b8bcc2')),0,0,P.WALL+1));
+ m.add(at(new T.Mesh(cylZ(6,22),METAL('#8a9096')),0,0,P.WALL+11));
+ GR.boutons.add(m);
+ // moitié plate du connecteur de charge, dans le bloc central
+ const zc=P.REM_Z0+15.1,c=new T.Group();c.userData={s,x0:s*(P.CENTRE/2-3)};c.position.x=c.userData.x0;
+ c.add(at(new T.Mesh(new T.BoxGeometry(6,4.5,26),mat('#202326',{metalness:.3,roughness:.4})),0,P.BAY_MID,zc));
+ [-3.75,-1.25,1.25,3.75].forEach(dz=>c.add(at(new T.Mesh(new T.BoxGeometry(.4,1.4,1.4),METAL('#d4af37')),s*3.05,P.BAY_MID,zc+dz)));
+ GR.pogo.add(c);
 });
-// variantes de fenêtre
-let VAR={},cur=null,lev=1;
-const vbox=document.getElementById('vars'),vtxt=document.getElementById('vtxt');
-function setVariant(k){
- cur=k;lev=VAR[k].lev;vtxt.textContent=VAR[k].nom;
- vbox.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
- ['diffuseur','grille','panneaux'].forEach(p=>groups[p].userData.inner.position.z=lev);
- Promise.all(['noir','fond','blanc','dos'].map(n=>getMesh(`mesh/v/${k}/${n}.json`))).then(([n,f,b,d])=>{
-  if(cur!==k)return;
-  const cq=groups.coque.userData.inner,ds=groups.dos.userData.inner;
-  cq.clear();cq.add(meshFrom(n,'#2f3439'),meshFrom(f,'#1f5fbf'),meshFrom(b,'#f4f4f0'));
-  ds.children.filter(c=>c.userData.stl).forEach(c=>ds.remove(c));
-  const dm=meshFrom(d,'#6b7785');dm.userData.stl=true;ds.add(dm);
-  if(load.isConnected)load.remove();
- }).catch(()=>{load.textContent='Impossible de charger les pièces.'});
-}
-getMesh('mesh/variantes.json').then(v=>{VAR=v;
- vbox.innerHTML=Object.keys(v).filter(k=>k[0]!=='_').map(k=>`<button class="chip" data-k="${k}" aria-pressed="false">${k}</button>`).join('');
- setVariant(v._defaut);
+// mousse au bout des piliers, Lolin C3 Mini, vis M3
+P.PILLARS.forEach(([x,y])=>GR.mousse.add(at(new T.Mesh(cylZ(5,P.FOAM,24),mat('#d9a441')),x,y,zP+P.FOAM/2)));
+const zE=P.D-P.ESP_HEIGHT;
+{const g=GR.esp,yc=P.ESP_Y+P.ESP_L/2;
+ g.add(at(new T.Mesh(new T.BoxGeometry(P.ESP_W,P.ESP_L,1.2),mat('#1f5fbf')),0,yc,zE-.6));
+ g.add(at(new T.Mesh(new T.BoxGeometry(6,6,1),mat('#222')),0,yc+5,zE-1.7));
+ g.add(at(new T.Mesh(new T.BoxGeometry(9,7,3.2),METAL()),0,P.ESP_Y+3.5,zE-2.8));
+ [-1,1].forEach(s=>g.add(at(new T.Mesh(new T.BoxGeometry(2.5,20.3,16.5),mat('#222')),s*11.4,yc,zE+8.25)));}
+P.BOSS_POS.forEach(([x,y])=>{const g=new T.Group();g.position.set(x,y,0);
+ g.add(at(new T.Mesh(cylZ(1.5,10,12),METAL('#b8bcc2')),0,0,P.D+P.BACK_T-5));
+ g.add(at(new T.Mesh(new T.CylinderGeometry(3.3,1.6,1.8,16).rotateX(-Math.PI/2),METAL('#b8bcc2')),0,0,P.D+P.BACK_T-.9));GR.vis.add(g)});
+// mur et vis murales
+{const w=at(new T.Mesh(new T.BoxGeometry(640,420,16),mat('#d8d2c4',{roughness:.95})),0,P.H/2,P.D+P.BACK_T+8);GR.mur.add(w);
+ [-1,1].forEach(s=>{const y=P.KEY_Y+P.KEY_TRAVEL,z0=P.D+P.BACK_T-5.8;
+  GR.mur.add(at(new T.Mesh(cylZ(2,6),METAL('#b8bcc2')),s*P.KEY_X,y,z0+3));
+  GR.mur.add(at(new T.Mesh(cylZ(4,2.4,20),METAL('#b8bcc2')),s*P.KEY_X,y,z0+1.2))})}
+// fils et câble, dos ouvert (tubes qui « poussent » pendant l'animation)
+const OPEN=90;
+function tube(pts,c,rad,grp){const cu=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p)));const geo=new T.TubeGeometry(cu,80,rad,8);const m=new T.Mesh(geo,mat(c,{roughness:.5}));m.userData.n=geo.index.count;grp.add(m);return m}
+const zW=zE+16+OPEN,yE=P.ESP_Y+P.ESP_L/2,zc=P.REM_Z0+15.1;
+const WIRES=[
+ tube([[-11.4,yE-6,zW],[-30,yE-10,60],[-50,P.YC-50,zP+14],[-60,P.YC-58,zP+1]],'#2fbf4a',1,GR.fils),
+ tube([[-11.4,yE-2,zW],[-34,yE-8,62],[-56,P.YC-52,zP+14],[-62,P.YC-60,zP+1]],'#e03b2f',1.2,GR.fils),
+ tube([[11.4,yE-2,zW],[0,yE-10,64],[-50,P.YC-56,zP+16],[-58,P.YC-62,zP+1]],'#1b1b1b',1.2,GR.fils),
+ tube([[11.4,yE+6,zW],[40,P.H-40,70],[P.ARC_X,P.H-40,P.ARC_Z+10],[P.ARC_X,P.H-30,P.ARC_Z]],'#f0c419',1,GR.fils),
+ tube([[-11.4,yE+6,zW],[-40,P.H-40,70],[-P.ARC_X,P.H-40,P.ARC_Z+10],[-P.ARC_X,P.H-30,P.ARC_Z]],'#f0c419',1,GR.fils),
+ tube([[11.4,yE+10,zW],[24,P.H-30,64],[P.MINI_X,P.H-28,P.MINI_Z+6],[P.MINI_X,P.H-26,P.MINI_Z]],'#9aa3ab',1,GR.fils),
+ tube([[-11.4,yE+10,zW],[-24,P.H-30,64],[-P.MINI_X,P.H-28,P.MINI_Z+6],[-P.MINI_X,P.H-26,P.MINI_Z]],'#9aa3ab',1,GR.fils),
+ tube([[-11.4,yE-10,zW],[-6,P.CEIL_TOP+30,60],[0,P.CEIL_TOP+6,zc+4],[0,P.BAY_MID+3,zc]],'#ff8a3a',1,GR.fils)
+];
+const yU=P.CEIL_TOP+(P.USB_NOTCH[0]+P.USB_NOTCH[1])/2;
+const CABLE=tube([[P.W/2+80,yU-30,P.D-7],[P.W/2+20,yU,P.D-7],[P.W/2-10,yU,P.D-7],[30,yU+10,60],[0,P.ESP_Y-8,zE-3+OPEN]],'#2a2d31',2,GR.cable);
+
+// ---------- télécommandes : couleur, éclatement [dx, dz] dans leur repère
+const RP={front_black:['#2b2f35',0,0],front_blue:['#1f5fbf',0,0],front_white:['#f2f2ee',0,0],back:['#2b2f35',0,80],magnets:[METAL,0,100],
+ battery:['#c8ccd2',0,58,{metalness:.4,roughness:.4}],board:['#1f3f8f',0,36],usb_plug:['#9aa0a6',-14,36],connector:['#202326',-34,0],
+ switch:['#dfe5e8',0,-30,{transparent:true,opacity:.8}],bezel:['#f4f4f0',0,-46],cap:[GLOW,0,-58]};
+const rem=[];
+const shellM=[];
+function explode(k){rem.forEach(g=>g.children[0].children.forEach(m=>{const e=m.userData.ex||[0,0];m.position.set(e[0]*k,0,e[1]*k)}))}
+function setOut(u){$('#out').value=u;rem.forEach(g=>{g.position.x=g.userData.x0+g.userData.s*u*(P.REM_L+30)});
+ $('#outv').textContent=u<.02?'rangées':u>.98?'sorties':'en train de glisser'}
+Promise.all(['shell_black','shell_blue','shell_white','back','diffuser','grid'].map(n=>getMesh(`mesh/assembly/${n}.json`)).concat(P.remote_parts.map(n=>getMesh(`mesh/remote/${n}.json`))))
+.then(([sb,sf,sw,bk,df,gr,...rms])=>{
+ [[sb,'#3a3f46'],[sf,'#1f5fbf'],[sw,'#f2f2ee']].forEach(([m,c])=>{const o=meshFrom(m,c);shellM.push(o);GR.coque.add(o)});
+ const b=meshFrom(bk,'#6b7785');shellM.push(b);GR.dos.add(b);
+ GR.diffuseur.add(at(meshFrom(df,new T.MeshBasicMaterial({color:'#f4f2ea',transparent:true,opacity:.2,depthWrite:false,side:T.DoubleSide})),0,0,P.LIP_T));
+ GR.grille.add(at(meshFrom(gr,'#141414'),0,0,P.LIP_T));
+ [1,-1].forEach(s=>{
+  const g=new T.Group(),loc=new T.Group();loc.position.set(P.BAY_X0,P.REM_Y0,P.REM_Z0);g.add(loc);
+  P.remote_parts.forEach((n,i)=>{const [c,dx,dz,o]=RP[n]||['#888',0,0];
+   const m=meshFrom(rms[i],typeof c==='function'?c():c,o||{});m.userData.ex=[dx,dz];loc.add(m)});
+  if(s<0){g.rotation.z=Math.PI;g.position.y=2*P.BAY_MID}
+  g.userData={s,x0:0};rem.push(g);GR.tel.add(g)});
+ load.remove();showTab();
 }).catch(()=>{load.textContent='Impossible de charger les pièces.'});
-vbox.addEventListener('click',e=>{const b=e.target.closest('button');if(b)setVariant(b.dataset.k)});
-// ESP32 sur le dos
-const dg=groups.dos.userData.inner,zc=P.D-P.ESP_H;
-const eb=new T.Mesh(new T.BoxGeometry(P.ESP_W,P.ESP_L,1.6),mat('#1d1d1d'));eb.position.set(0,P.ESP_Y+P.ESP_L/2,zc-.8);dg.add(eb);
-const mod=new T.Mesh(new T.BoxGeometry(18,25,3.2),mat('#b9bec4',{metalness:.6,roughness:.35}));mod.position.set(0,P.ESP_Y+P.ESP_L-13,zc-1.6-1.6);dg.add(mod);
-// éclaté
-const exp=document.getElementById('exp');
-function explode(){const t=+exp.value;PARTS.forEach(p=>{groups[p.k].position.z=p.e*28*t})}
-exp.addEventListener('input',explode);explode();
-// caméras
-const ang=document.getElementById('ang'),angv=document.getElementById('angv');
-function orbitView(v){cam.fov=35;cam.near=2;cam.far=3000;cam.updateProjectionMatrix();const d=360;
- if(v==='face')cam.position.set(0,0,-d);else if(v==='dos')cam.position.set(0,30,d);else cam.position.set(-d*.62,d*.32,-d*.72);
- ctl.target.set(0,0,30);ctl.update()}
-function joueur(a){
- // joueur à ~2,6 m, regard à hauteur de l'écran : on voit ce qu'il voit
- exp.value=0;explode();
- const d=2600,rad=a*Math.PI/180;cam.fov=5;cam.near=1500;cam.far=4000;cam.updateProjectionMatrix();
- const tg=new T.Vector3(0,P.YC-P.H/2,-P.D/2);
- cam.position.set(tg.x-Math.sin(rad)*d,tg.y+120,tg.z-Math.cos(rad)*d);ctl.target.copy(tg);ctl.update();
- angv.textContent=(a===0?'face':Math.abs(a)+'° '+(a<0?'à gauche':'à droite'));
+
+function camAt(p,t,fov=35){cam.fov=fov;cam.updateProjectionMatrix();cam.position.set(p[0]+ROOT.x,p[1]+ROOT.y,p[2]+ROOT.z);ctl.target.set(t[0]+ROOT.x,t[1]+ROOT.y,t[2]+ROOT.z);ctl.update()}
+const SOLO=[[200,P.BAY_MID+190,-150],[0,P.BAY_MID,30]];
+const view34=()=>camAt([P.W*1.5,P.H*1.15,-P.W*1.85],[0,P.H*.45,20]);
+const V={face:()=>camAt([0,P.H/2,-P.W*2.6],[0,P.H/2,0]),34:view34,haut:()=>camAt([P.W*.5,P.H*2.6,-P.W*.9],[0,P.H*.7,20]),dos:()=>camAt([P.W*.9,P.H*.9,P.W*2.1],[0,P.H*.45,20])};
+document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>V[b.dataset.v]()));
+
+// ---------- état de la scène
+const ghost=new T.MeshStandardMaterial({color:'#9fb0ab',transparent:true,opacity:.14,depthWrite:false,side:T.DoubleSide});
+function setGhost(on){shellM.forEach(m=>{if(on){m.userData.m0=m.userData.m0||m.material;m.material=ghost}else if(m.userData.m0)m.material=m.userData.m0})}
+function reset(){
+ boitier.position.set(0,0,0);
+ Object.values(GR).forEach(g=>{g.position.set(0,0,0);g.visible=true});
+ panels.forEach(p=>p.position.z=0);GR.vis.children.forEach(v=>{v.position.z=0;v.rotation.z=0});
+ GR.pogo.children.forEach(c=>c.position.x=c.userData.x0);
+ [...WIRES,CABLE].forEach(w=>w.geometry.setDrawRange(0,Infinity));
+ rem.forEach(g=>{g.visible=true;g.userData.x0=0});explode(0);setOut(0);
+ GR.mur.visible=false;GR.fils.visible=GR.cable.visible=false;
 }
-ang.addEventListener('input',()=>joueur(+ang.value));
-document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>orbitView(b.dataset.v)));
-document.querySelectorAll('[data-a]').forEach(b=>b.addEventListener('click',()=>{ang.value=b.dataset.a;joueur(+b.dataset.a)}));
-orbitView('34');
-function size(){const w=view.clientWidth,h=view.clientHeight;r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
-const ro=new ResizeObserver(size);ro.observe(view);size();
-(function loop(){ctl.update();r.render(sc,cam);requestAnimationFrame(loop)})();
-}
+function only(keys){Object.keys(GR).forEach(k=>GR[k].visible=keys.includes(k))}
+
+// ---------- onglet 3D
+let anim=0,t0=0,solo=false,xray=false;
+function applyExplore(){reset();setGhost(xray);
+ if(solo){only(['tel']);rem[1].visible=false;rem[0].userData.x0=-(P.BAY_X0+P.REM_L/2);setOut(0);explode(+$('#rx').value)}
+ else{explode(+$('#rx').value);setOut(+$('#out').value)}}
+$('#out').addEventListener('input',e=>{anim=0;setOut(+e.target.value)});
+$('#anim').addEventListener('click',()=>{if(solo)$('#solo').click();anim=1;t0=performance.now()});
+$('#rx').addEventListener('input',e=>explode(+e.target.value));
+$('#solo').addEventListener('click',e=>{solo=!solo;e.target.setAttribute('aria-pressed',solo);anim=0;
+ $('#rx').value=solo?1:0;if(!solo)$('#out').value=0;applyExplore();
+ if(solo)camAt(...SOLO);else view34()});
+$('#xray').addEventListener('click',e=>{xray=!xray;e.target.setAttribute('aria-pressed',xray);setGhost(xray)});
+
+// ---------- notice animée (onglet Montage)
+const CASE=['coque','boutons','pogo','diffuseur','grille','panneaux'],BACK=['dos','esp','mousse'];
+const ANIM=[
+ {show:['coque','boutons'],cam:[[-260,P.H+230,-280],[0,P.H-30,20]],f:u=>{GR.boutons.position.y=70*(1-ease(clamp(u*1.5)))}},
+ {show:['coque','boutons','pogo'],cam:[[230,170,330],[0,35,20]],f:u=>{GR.pogo.children.forEach(c=>c.position.x=c.userData.x0+c.userData.s*90*(1-ease(clamp(u*1.4))))}},
+ {show:['coque','boutons','pogo','diffuseur'],cam:[[170,P.YC+260,280],[0,P.YC,0]],f:u=>{GR.diffuseur.position.z=70*(1-ease(u))}},
+ {show:['coque','boutons','pogo','diffuseur','grille'],cam:[[170,P.YC+260,280],[0,P.YC,0]],f:u=>{GR.grille.position.z=70*(1-ease(u))}},
+ {show:CASE,cam:[[170,P.YC+260,280],[0,P.YC,0]],f:u=>{panels.forEach((p,k)=>p.position.z=70*(1-ease(clamp(u*1.8-k*.25))))}},
+ {show:['dos','mousse'],cam:[[-280,P.YC+210,-320],[0,P.YC-20,30]],f:u=>{GR.mousse.position.z=-40*(1-ease(u))}},
+ {show:['dos','mousse','esp'],cam:[[-190,P.YC+110,-200],[0,P.YC-10,30]],f:u=>{GR.esp.position.z=-40*(1-ease(u));GR.esp.position.y=8*(1-ease(clamp(u*2)))}},
+ {show:[...CASE,...BACK,'fils','cable'],cam:[[P.W*2.3,P.H*.85,70],[0,P.H*.5,60]],f:u=>{BACK.forEach(k=>GR[k].position.z=OPEN);
+   [...WIRES,CABLE].forEach((w,i)=>w.geometry.setDrawRange(0,Math.floor(w.userData.n*ease(clamp(u*1.4-i*.05))/6)*6))}},
+ {show:[...CASE,...BACK,'vis'],cam:[[260,280,380],[0,P.H/2,30]],f:u=>{const k=1-ease(clamp(u*1.7));BACK.forEach(g=>GR[g].position.z=OPEN*k);
+   const s=clamp(u*2.4-1.3);GR.vis.children.forEach(v=>{v.position.z=25*(1-ease(s));v.rotation.z=(1-s)*14})}},
+ {show:[...CASE,...BACK,'vis','mur','tel'],cam:[[-440,260,-320],[0,P.H/2,40]],f:u=>{boitier.position.z=-70*(1-ease(clamp(u*1.7)));boitier.position.y=10*(1-ease(clamp(u*2.5-1.5)))}},
+ {show:['tel'],solo:1,cam:SOLO,f:u=>explode(1-ease(clamp(u*1.3)))},
+ {show:[...CASE,...BACK,'vis','tel'],cam:[[P.W*1.5,P.H*.9,-P.W*1.7],[0,P.H*.35,20]],f:u=>setOut(1-ease(clamp(u*1.3)))}
+];
+let stepI=0,stepT=0;
+function setStep(i){
+ stepI=clamp(i,0,STEPS.length-1);stepT=performance.now();
+ $('#mnum').textContent=stepI+1;$('#mtit').textContent=STEPS[stepI][0];
+ document.querySelectorAll('#steps button').forEach((b,k)=>b.setAttribute('aria-current',k===stepI?'step':'false'));
+ $('#mprev').disabled=stepI===0;$('#mnext').disabled=stepI===STEPS.length-1;
+ reset();setGhost(false);const a=ANIM[stepI];only(a.show);
+ if(a.solo){rem[1].visible=false;rem[0].userData.x0=-(P.BAY_X0+P.REM_L/2);setOut(0)}
+ camAt(...a.cam);a.f(REDUCE?1:0)}
+$('#steps').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b){setStep(+b.dataset.s);if(innerWidth<900)$('#mview').scrollIntoView({behavior:REDUCE?'auto':'smooth'})}});
+$('#mprev').addEventListener('click',()=>setStep(stepI-1));
+$('#mnext').addEventListener('click',()=>setStep(stepI+1));
+$('#mplay').addEventListener('click',()=>setStep(stepI));
+
+// ---------- un seul rendu WebGL pour le boîtier, déplacé dans l'onglet actif
+let host=null,mode='idle';const rob=new ResizeObserver(size);
+function attach(h){if(host===h)return;if(host)rob.unobserve(host);host=h;h.prepend(r.domElement);rob.observe(h);size()}
+function size(){if(!host)return;const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+onTab=t=>{if(!rem.length)return;
+ if(t==='vue3d'){mode='explore';attach($('#view'));applyExplore();if(solo)camAt(...SOLO);else view34()}
+ else if(t==='montage'){mode='montage';attach($('#mview'));setStep(stepI)}
+ else{mode='idle';if(t==='fichiers')cards.start()}};
+
+// ---------- vues 3D des pièces à imprimer : un rendu partagé, dessiné dans le canevas de chaque carte
+const cards=(()=>{
+ const r2=new T.WebGLRenderer({antialias:true});const C=[];let started=false;
+ function mk(x){
+  const th=$('#th-'+x.id),cv=th.querySelector('canvas'),ctx=cv.getContext('2d');
+  const s=new T.Scene();s.background=new T.Color('#06302a');
+  s.add(new T.HemisphereLight(0xffffff,0x334440,0.85));const l=new T.DirectionalLight(0xffffff,0.75);l.position.set(-1,-2,3);s.add(l);const l2=new T.DirectionalLight(0xffffff,0.35);l2.position.set(2,1,-2);s.add(l2);
+  const c=new T.PerspectiveCamera(28,4/3,1,5000);c.up.set(0,0,1);
+  const o=new T.OrbitControls(c,cv);o.enableDamping=false;o.enablePan=false;o.enabled=!COARSE;cv.style.touchAction=COARSE?'pan-y':'none';
+  const card={x,th,cv,ctx,s,c,o,dirty:true,home:null};
+  o.addEventListener('change',()=>card.dirty=true);
+  cv.addEventListener('dblclick',()=>{if(card.home){c.position.copy(card.home[0]);o.target.copy(card.home[1]);o.update()}});
+  const act=th.querySelector('.act');
+  if(act)act.addEventListener('click',()=>{const on=!o.enabled;o.enabled=on;cv.style.touchAction=on?'none':'pan-y';cv.classList.toggle('live',on);act.setAttribute('aria-pressed',on);act.textContent=on?'Terminé':'Faire tourner'});
+  Promise.all(x.f.map(f=>getMesh('mesh/print/'+f[0]+'.json'))).then(ms=>{
+   const g=new T.Group();ms.forEach((m,i)=>g.add(meshFrom(m,COL3D[(x.b[i]||x.b[0])[2]])));
+   const bb=new T.Box3().setFromObject(g),ctr=bb.getCenter(new T.Vector3()),sz=bb.getSize(new T.Vector3()).length();
+   // plateau d'impression sous la pièce
+   const pl=new T.Mesh(new T.PlaneGeometry(sz*1.3,sz*1.3),mat('#1a2b28',{roughness:.95}));pl.position.set(ctr.x,ctr.y,bb.min.z-.05);s.add(pl,g);
+   card.fit=[ctr,sz];th.querySelector('.tl').remove();card.dirty=true;
+  }).catch(()=>{th.querySelector('.tl').textContent='Aperçu indisponible'});
+  new ResizeObserver(()=>card.dirty=true).observe(th);
+  C.push(card)}
+ function draw(){requestAnimationFrame(draw);
+  for(const k of C){if(!k.dirty||!k.fit)continue;const w=k.th.clientWidth,h=k.th.clientHeight;if(!w||!h)continue;
+   if(!k.home){// cadre la pièce entière, quelle que soit la forme de la vue
+    const [ctr,sz]=k.fit,v=k.c.fov*Math.PI/360,hz=Math.atan(Math.tan(v)*w/h),d=sz/2/Math.sin(Math.min(v,hz))*.92;
+    k.c.position.copy(ctr).add(new T.Vector3(.55,-1,.85).normalize().multiplyScalar(d));k.o.target.copy(ctr);k.o.update();
+    k.home=[k.c.position.clone(),ctr.clone()]}
+   const dpr=Math.min(devicePixelRatio,2);if(k.cv.width!==Math.round(w*dpr)){k.cv.width=Math.round(w*dpr);k.cv.height=Math.round(h*dpr)}
+   r2.setPixelRatio(dpr);r2.setSize(w,h,false);k.c.aspect=w/h;k.c.updateProjectionMatrix();r2.render(k.s,k.c);
+   k.ctx.drawImage(r2.domElement,0,0,k.cv.width,k.cv.height);k.dirty=false}}
+ return {start(){if(started)return;started=true;ITEMS.forEach(mk);draw()}};
+})();
+
+(function loop(now){requestAnimationFrame(loop);
+ if(!host||mode==='idle')return;
+ if(mode==='montage'){const el=now-stepT;const u=REDUCE?1:clamp(el/2800);ANIM[stepI].f(u);if(!REDUCE&&el>4600)stepT=now}
+ if(mode==='explore'&&anim){const u=REDUCE?1:((now-t0)/4000)%1;const k=u<.5?u*2:2-u*2;setOut(k*k*(3-2*k));if(REDUCE)anim=0}
+ ctl.update();r.render(sc,cam)})(performance.now());
+}).catch(()=>{load.textContent='Impossible de charger les cotes.';showTab()});
 }
 </script>
 </body>
