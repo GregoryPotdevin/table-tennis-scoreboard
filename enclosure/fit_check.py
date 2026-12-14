@@ -184,6 +184,35 @@ def main():
     check("room for the labels above the screen", cs.LABEL_BAND >= 5, f"{cs.LABEL_BAND:.1f} mm")
     overlap(cs.buttons(), plate, "top buttons / façade", tol=0.01)
 
+    # fold-out kickstand + rear USB-C access window
+    kick = cs.kickstand()
+    overlap(kick, back, "kickstand (closed) / back", tol=0.05)
+    overlap(kick, shell + panels + esp + pb + cable, "kickstand (closed) / shell and internals", tol=0.05)
+    kb, bb = kick.bounding_box(), back.bounding_box()
+    check("kickstand sits flush with the back (wall mounting)", abs(kb[5] - bb[5]) < 0.05,
+          f"kickstand outer z = {kb[5]:.2f} mm, back outer z = {bb[5]:.2f} mm")
+    swing_ov = max((cs.place_kickstand(a) ^ back).volume() for a in range(0, int(cs.KICK_OPEN) + 1, 5))
+    check(f"kickstand swings freely 0..{int(cs.KICK_OPEN)}°", swing_ov < 0.1, f"max overlap {swing_ov:.2f} mm3")
+    stop_ov = (cs.place_kickstand(cs.KICK_OPEN + 4) ^ back).volume()
+    check(f"kickstand hard-stops past {int(cs.KICK_OPEN)}°", stop_ov > 1.0, f"stop engagement {stop_ov:.1f} mm3 at {int(cs.KICK_OPEN + 4)}°")
+    # on a table: the case on its back bottom edge, the crossbar on the table
+    case_all = shell + back + plate
+    kick_open = cs.place_kickstand(cs.KICK_OPEN)
+    lo, hi = 0.0, 60.0
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        low_k = kick_open.rotate((mid, 0, 0)).bounding_box()[1]
+        low_c = case_all.rotate((mid, 0, 0)).bounding_box()[1]
+        lo, hi = (mid, hi) if low_k > low_c else (lo, mid)
+    check("kickstand: screen leans back 25..35° on a table", 25 <= hi <= 35, f"{hi:.1f}° at {cs.KICK_OPEN:.0f}° open")
+    kmb, kmk = cs.kickstand_magnets()
+    overlap(kmb, back, "kickstand magnets / back (bay block)", tol=0.01)
+    overlap(kmk, kick, "kickstand magnets / kickstand (crossbar)", tol=0.01)
+    # check rear USB-C access window exposes the plug without colliding with the power board
+    uw, uh = cs.USBC_WIN
+    win_probe = box(cs.USBC_X - uw / 2 + 1, cs.USBC_X + uw / 2 - 1, cs.PB_Y0 - 1 - uh + 1, cs.PB_Y0 - 2, cs.D, cs.D + cs.BACK_T)
+    overlap(win_probe, back, "rear USB-C window open for power bank plug", tol=0.01)
+
     # remote itself
     rok, rrows = rm.checks()
     for s, n, d in rrows:

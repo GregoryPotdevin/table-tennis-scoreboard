@@ -57,6 +57,7 @@ def print_parts():
     out["3_grid"] = me.lay_flat(me.grid())                                           # without AMS: two parts
     out["3_diffuser_white"] = me.lay_flat(me.diffuser())
     out["4_case_back"] = me.lay_flat(cs.back(), flip=True)                          # wall side down
+    out["7_kickstand"] = me.lay_flat(cs.kickstand(), flip=True)                     # outer face down, knuckles up
     front = rm.front_shell()
     out["remote/5_remote_front"] = me.lay_flat(front)                                # face down
     names = ("remote/multicolour/5a_remote_black", "remote/multicolour/5b_remote_blue",
@@ -75,7 +76,7 @@ def assembly_meshes():
     return {
         "assembly/body": cs.shell(), "assembly/facade_blue": blue, "assembly/facade_white": white,
         "assembly/mag_body": mag_body, "assembly/mag_plate": mag_plate,
-        "assembly/back": cs.back(),
+        "assembly/back": cs.back(), "assembly/kickstand": cs.kickstand(),
         "assembly/diffuser": me.diffuser().translate((0, cs.YC, 0)),
         "assembly/grid": me.grid().translate((0, cs.YC, me.DIFF_T)),
         "remote/front_black": rb, "remote/front_blue": rf, "remote/front_white": rw, "remote/back": rm.back(),

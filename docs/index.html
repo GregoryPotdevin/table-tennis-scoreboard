@@ -178,6 +178,9 @@ h2.sub{font-size:24px;margin:24px 0 10px}
     <div><h3>Façade : <span id="facv">posée</span></h3>
      <input id="fac" type="range" min="0" max="1" step="0.01" value="0" aria-label="Retirer la façade">
      <p>Amovible : 8 paires d'aimants la plaquent, 4 pions la centrent et portent son poids.</p></div>
+    <div><h3>Béquille : <span id="kickv">repliée</span></h3>
+     <input id="kick" type="range" min="0" max="1" step="0.01" value="0" aria-label="Déplier la béquille">
+     <p>Affleurante au mur. Dépliée jusqu'à sa butée (56°), elle pose le tableau sur une table, écran incliné de 30° ; une batterie externe se pose derrière et se branche par la fenêtre USB-C du dos.</p></div>
     <div><h3>Télécommande</h3><div class="row"><button class="chip" id="solo" aria-pressed="false">Voir seule</button></div>
      <input id="rx" type="range" min="0" max="1" step="0.01" value="0" aria-label="Éclater la télécommande">
      <p>Le curseur l'éclate : coque, bouton lumineux, carte, batterie, connecteur, aimants.</p></div>
@@ -390,7 +393,8 @@ const STD=['0,2 mm','3 parois','15 % de remplissage'];
 const M='stl/multicolour/',RM='stl/remote/multicolour/';
 const ITEMS=[
  {id:'corps',pl:0,n:'Corps du boîtier',sub:'écran, baie des télécommandes, boutons sur le dessus, logements des aimants',f:[['1_case_body','stl/']],b:[['PLA','noir','noir']],o:'Face avant contre le plateau',s:STD,g:125,m:280,q:1,note:'Plus aucun changement de couleur : toute la déco est sur la façade.'},
- {id:'dos',pl:1,n:'Dos',sub:'piliers presseurs, berceau du Lolin C3 Mini, trous de serrure, fond de la baie',f:[['4_case_back','stl/']],b:[['PLA','au choix','noir']],o:'Face côté mur contre le plateau',s:STD,g:111,m:240,q:1},
+ {id:'dos',pl:1,n:'Dos',sub:'piliers presseurs, berceau du Lolin C3 Mini, trous de serrure, fond de la baie, logement béquille et fenêtre USB-C',f:[['4_case_back','stl/']],b:[['PLA','au choix','noir']],o:'Face côté mur contre le plateau',s:STD,g:105,m:230,q:1},
+ {id:'bequille',pl:1,n:'Béquille pliable',sub:'se replie affleurante au dos (mur) et se déplie à 56° pour poser sur table, écran incliné de 30°',f:[['7_kickstand','stl/']],b:[['PLA','au choix','noir']],o:'Face extérieure contre le plateau, charnières vers le haut',s:STD,g:15,m:30,q:1,note:'S\'imprime à plat sur le même plateau que le dos, sans supports. Fixée par 2 vis M3 × 14 et maintenue fermée par 2 paires d\'aimants Ø 8 × 1.'},
  {id:'facade',pl:2,n:'Façade',sub:'amovible : 8 aimants la plaquent, 4 pions la centrent',f:[['2a_facade_blue',M,'fond'],['2b_facade_white',M,'traits']],b:[['PLA','bleu','bleu'],['PLA','blanc','blanc']],o:'Face contre le plateau, pions vers le haut',s:['0,2 mm','100 % de remplissage (1,6 mm d\'épaisseur)'],g:40,m:90,q:1,note:'Importe les 2 fichiers ensemble (un seul objet), bleu pour le fond, blanc pour les traits. Le blanc ne sert que dans les 3 premières couches. Tu peux en imprimer d\'autres sans toucher au reste.'},
  {id:'filtre',pl:3,n:'Filtre d\'écran',sub:'le diffuseur blanc et la grille noire, d\'une seule pièce',f:[['3b_screen_diffuser_white',M,'diffuseur'],['3a_screen_grid_black',M,'grille']],b:[['PLA','blanc','blanc'],['PLA','noir mat','mat']],o:'Diffuseur contre le plateau, encoches vers le haut',s:['0,2 mm','diffuseur : 3 couches, 100 %, lignes concentriques','cloisons de 0,84 mm = 2 passes de buse 0,4'],g:50,m:150,q:1,note:'La grille est imprimée directement sur le diffuseur : un seul changement de couleur, rien à aligner, aucune lumière ne passe entre les deux.'},
  {id:'tface',pl:4,n:'Face de télécommande',sub:'bouton lumineux, connecteur au bout',f:[['5a_remote_black',RM,'corps'],['5b_remote_blue',RM,'fond'],['5c_remote_white',RM,'liseré']],b:[['PLA','noir','noir'],['PLA','bleu','bleu'],['PLA','blanc','blanc']],o:'Face contre le plateau',s:STD,g:23,m:70,q:2,note:'Les deux télécommandes sont identiques.'},
@@ -432,21 +436,21 @@ const STEPS=[
  ['Colle les connecteurs de charge','Soude 4 fils à la moitié plate de chaque connecteur (masse / 5 V / 5 V / masse). Passe-les dans le canal du bloc central, puis colle chaque connecteur dans sa poche, face au ras du bloc, tourné vers la baie.','2 moitiés plates du connecteur pogo, colle époxy, fil fin'],
  ['Pose le filtre d\'écran','Corps posé face contre la table : le filtre va au fond du cadre de guidage, côté blanc contre la face, encoches de la grille vers toi.','le filtre d\'écran'],
  ['Pose les 4 panneaux','LEDs vers la grille, dans l\'ordre de chaînage : 1 en bas à droite (vu de face), 2 en bas à gauche, 3 en haut à droite, 4 en haut à gauche.','4 panneaux LED'],
- ['Colle la mousse','Une pastille de 2 mm au bout de chacun des 4 piliers du dos : elle s\'écrase de 0,5 mm à la fermeture et plaque chaque panneau.','4 pastilles de mousse'],
- ['Clipse le Lolin C3 Mini, visse la carte d\'alimentation','C3 Mini : broches vers le dos, prise USB vers le bas ; glisse le haut dans les rainures, puis appuie jusqu\'au clic des crochets. Carte d\'alimentation (soudée avant, voir le câblage) : composants vers toi, module USB-C en bas, 4 vis M2 sur les plots à côté de l\'écran.','le Lolin C3 Mini, la carte d\'alimentation, 4 vis M2 × 6'],
- ['Câble','Voir le tableau plus bas : 2 fils par mini bouton, 3 par bouton arcade, 2 par connecteur, 3 vers le panneau 1 et 3 vers le C3 Mini ; toutes les masses et tous les 5 V se rejoignent sur la carte d\'alimentation. Laisse ~10 cm de mou pour ouvrir. Le câble USB-C se branche sous la carte, longe le plafond de la baie sous le passe-collier, puis descend dans la rainure du bloc de la baie et sort par le dessous, au milieu.','fils Dupont, fil 0,5 mm², câble USB-C, collier'],
+ ['Colle la mousse et monte la béquille','Une pastille de 2 mm au bout de chacun des 4 piliers du dos. Colle 2 aimants Ø 8 × 1 dans le bas de la béquille et 2 en face dans le logement du dos (pôles qui s\'attirent), puis visse les 2 axes M3 × 14 depuis l\'extérieur des charnières (avant de poser la carte d\'alimentation).','4 pastilles de mousse, la béquille, 4 aimants Ø 8 × 1, 2 vis M3 × 14'],
+ ['Clipse le Lolin C3 Mini, visse la carte d\'alimentation','C3 Mini : broches vers le dos, prise USB vers le bas ; glisse le haut dans les rainures, puis appuie jusqu\'au clic des crochets. Carte d\'alimentation (soudée avant, voir le câblage) : composants vers toi, module USB-C en bas (accessible par la fenêtre du dos), 4 vis M2 sur les plots à côté de l\'écran.','le Lolin C3 Mini, la carte d\'alimentation, 4 vis M2 × 6'],
+ ['Câble','Voir le tableau plus bas : 2 fils par mini bouton, 3 par bouton arcade, 2 par connecteur, 3 vers le panneau 1 et 3 vers le C3 Mini ; toutes les masses et tous les 5 V se rejoignent sur la carte d\'alimentation. Laisse ~10 cm de mou pour ouvrir. Au mur, le câble USB-C longe le plafond de la baie sous le passe-collier puis descend par la rainure du bas ; en extérieur, la fenêtre du dos permet de débrancher et brancher directement une batterie externe posée derrière (débranche d\'abord le câble du chargeur mural).','fils Dupont, fil 0,5 mm², câble USB-C, collier'],
  ['Ferme avec 4 vis M3','Le rebord du dos se centre dans le corps. Deux vis au-dessus de la baie, deux au-dessus de l\'écran, sans forcer.','4 vis M3 × 10'],
  ['Pose la façade','Présente-la devant le corps : les 4 pions entrent dans leurs trous, les aimants la plaquent. Pour l\'enlever, tire-la vers toi par le bas.','la façade'],
- ['Accroche au mur','Deux vis à 100 mm d\'écart qui dépassent de 5,8 mm. Engage les têtes dans les ronds des trous de serrure, puis laisse descendre le boîtier de 10 mm.','2 vis murales + chevilles'],
+ ['Accroche au mur (ou déplie la béquille)','Au mur : deux vis à 100 mm d\'écart qui dépassent de 5,8 mm (béquille repliée, affleurante). Sur table / extérieur : tire la béquille jusqu\'à sa butée (56°, l\'écran penche de 30°), pose la batterie externe sur la table derrière (environ 12 cm de place, toute taille) et branche-la par la fenêtre USB-C du dos.','2 vis murales + chevilles (ou batterie externe USB + câble court)'],
  ['Monte les télécommandes','Pour chacune : colle 4 piles de 2 aimants dans le dos. Clipse le bouton dans la face, câble la carte (tableau plus bas), cale la batterie dessous et la carte dessus (double-face ou mousse), colle le connecteur à ressorts au bout. Ferme avec 4 vis M2 tête fraisée.','par télécommande : carte, batterie, bouton, connecteur, câble USB-C coupé, NPN, résistances et condensateurs, 8 aimants, 4 vis M2 × 8 tête fraisée'],
  ['Range-les','Glisse chaque télécommande par le flanc, bouton en façade : celle de droite entre tête en bas. Les aimants du connecteur la retiennent. Pour la sortir : pouce sur la face, index dans l\'encoche du dos, et tire.','–']
 ];
 const BOM=[
- ['Pièces imprimées',[[1,'Corps du boîtier','PLA noir','1–10'],[1,'Façade','PLA bleu et blanc','1, 10'],[1,'Filtre d\'écran (diffuseur + grille)','PLA blanc et noir mat','4'],[1,'Dos','PLA','6–11'],[2,'Face de télécommande','PLA noir, bleu, blanc','12'],[2,'Dos de télécommande','PLA noir','12']]],
+ ['Pièces imprimées',[[1,'Corps du boîtier','PLA noir','1–10'],[1,'Façade','PLA bleu et blanc','1, 10'],[1,'Filtre d\'écran (diffuseur + grille)','PLA blanc et noir mat','4'],[1,'Dos','PLA','6–11'],[1,'Béquille pliable','PLA','6, 11'],[2,'Face de télécommande','PLA noir, bleu, blanc','12'],[2,'Dos de télécommande','PLA noir','12']]],
  ['Boîtier · électronique',[[4,'Panneau WS2812B 8×8 rigide','65 × 65 mm (en stock : 10)','5, 8'],[1,'Lolin C3 Mini','34,3 × 25,4 mm','7, 8'],[2,'Bouton arcade 30 mm lumineux à clipser, blanc','LED 5 V (pas 12 V)','2, 8'],[2,'Bouton poussoir 12 mm, momentané, métal, tête plate','profondeur ≤ 24 mm','2, 8'],[2,'Connecteur magnétique pogo 4 broches 5 V 1 A','paire : la moitié plate ici, celle à ressorts dans la télécommande','3, 8'],[1,'Plaque à trous 40 × 60 mm','carte d\'alimentation, trous de fixation aux coins (entraxe 35 × 55 mm)','7, 8'],[1,'Module USB-C femelle d\'alimentation','2 broches 5 V / GND, résistances de 5,1 kΩ sur CC','8'],[2,'Polyfusible 0,75 A (déclenche à 1,5 A)','un par connecteur : une télécommande tire ~0,6 A en charge','8'],[1,'Résistance 330 Ω + condensateur 1000 µF 10 V','ligne data et 5 V des panneaux, sur la carte','8'],[1,'Chargeur 5 V 3 A + câble USB-C','prises droites, Ø 5 mm max ; 1,7 A pour les LEDs, ~0,6 A par télécommande','8'],[0,'Fils Dupont femelle, fil 0,5 mm²','data, boutons ; 5 V des panneaux','8']]],
- ['Boîtier · quincaillerie',[[24,'Aimant néodyme Ø 8 × 1 mm','16 dans le corps (piles de 2), 8 dans la façade','1'],[0,'Colle cyanoacrylate ou époxy','aimants, connecteurs','1, 3, 12'],[4,'Vis M3 × 10 tête fraisée','autotaraudeuses dans le plastique','9'],[4,'Vis M2 × 6','carte d\'alimentation','7'],[4,'Pastille de mousse ou feutre adhésif','Ø 10 mm, 2 mm d\'épaisseur','6'],[1,'Petit collier de serrage','pour le câble USB','8'],[2,'Vis murale Ø 4 mm max + cheville','tête de 8 mm max','11']]],
+ ['Boîtier · quincaillerie',[[28,'Aimant néodyme Ø 8 × 1 mm','16 dans le corps (piles de 2), 8 dans la façade, 4 pour la béquille','1, 6'],[0,'Colle cyanoacrylate ou époxy','aimants, connecteurs','1, 3, 6, 12'],[4,'Vis M3 × 10 tête fraisée','autotaraudeuses dans le plastique (fermeture du dos)','9'],[2,'Vis M3 × 14','axes de charnière de la béquille','6'],[4,'Vis M2 × 6','carte d\'alimentation','7'],[4,'Pastille de mousse ou feutre adhésif','Ø 10 mm, 2 mm d\'épaisseur','6'],[1,'Petit collier de serrage','pour le câble USB','8'],[2,'Vis murale Ø 4 mm max + cheville','tête de 8 mm max','11']]],
  ['Par télécommande (×2)',[[1,'ESP32 LOLIN32 REV1 TYPE-C','chargeur LiPo intégré (en stock : 4)','12'],[1,'Batterie LiPo 1S 54 × 34,5 mm (603450, ~1000 mAh)','prise JST PH 2.0 : vérifie la polarité','12'],[1,'Bouton arcade 30 mm lumineux, blanc','le même que sur le boîtier','12'],[1,'Câble USB-C court à prise coudée','coupé, relie le connecteur à la carte','12'],[8,'Aimant néodyme Ø 8 × 1 mm','4 piles de 2 dans le dos : 2 côté bouton, 2 côté connecteur, rangées à 24 mm','12'],[4,'Vis M2 × 8 tête fraisée','autotaraudeuses, affleurantes (jeu 0,2 mm dans la baie)','12'],[1,'Transistor NPN (S8050 ou 2N2222)','pilote la LED du bouton','12'],[1,'Résistance 1 kΩ','base du NPN','12'],[1,'Résistance 100 kΩ','rappel de la base à la masse','12'],[3,'Résistance 1 MΩ','ponts batterie et détection de charge','12'],[1,'Résistance 680 kΩ','détection de charge (5 V → GPIO 33)','12'],[2,'Condensateur 100 nF','filtrage ADC sur GPIO 33 et GPIO 35','12']]],
- ['En option',[[2,'Plaquette d\'acier adhésive','sous la table, si le dessous n\'est pas en métal','–']]]
+ ['En option',[[2,'Plaquette d\'acier adhésive','sous la table, si le dessous n\'est pas en métal','–'],[1,'Batterie externe USB (power bank) + câble USB-C court (15 cm)','pour jouer en extérieur sur table, branchée par la fenêtre du dos','11']]]
 ];
 $('#bomt').innerHTML='<thead><tr><th>Qté</th><th>Désignation</th><th>Détail</th><th>Étapes</th></tr></thead><tbody>'
  +BOM.map(([t,rows])=>`<tr><th colspan="4">${t}</th></tr>`+rows.map(r=>`<tr><td>${r[0]?r[0]+'×':''}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')).join('')+'</tbody>';
@@ -628,15 +632,19 @@ const RP={front_black:['#2b2f35',0,0],front_blue:['#1f5fbf',0,0],front_white:['#
  switch:['#dfe5e8',0,-30,{transparent:true,opacity:.8}],bezel:['#f4f4f0',0,-46],cap:[GLOW,0,-58]};
 const rem=[];
 const shellM=[];
+const kickPivot=new T.Group();kickPivot.position.set(0,P.KICK_Y[1],P.KICK_PIVOT_Z);GR.dos.add(kickPivot);
 function explode(k){rem.forEach(g=>g.children[0].children.forEach(m=>{const e=m.userData.ex||[0,0];m.position.set(e[0]*k,0,e[1]*k)}))}
 function setOut(u){$('#out').value=u;rem.forEach(g=>{g.position.x=g.userData.x0+g.userData.s*u*(P.REM_L+30)});
  $('#outv').textContent=u<.02?'rangées':u>.98?'sorties':'en train de glisser'}
-Promise.all(['body','facade_blue','facade_white','back','diffuser','grid','mag_body','mag_plate'].map(n=>getMesh(`mesh/assembly/${n}.json`)).concat(P.remote_parts.map(n=>getMesh(`mesh/remote/${n}.json`))))
-.then(([sb,fb,fw,bk,df,gr,mb,mp,...rms])=>{
+function setKick(u){$('#kick').value=u;const k=u*u*(3-2*u);kickPivot.rotation.x=-k*P.KICK_OPEN*Math.PI/180;
+ $('#kickv').textContent=u<.02?'repliée':u>.98?'dépliée (écran à 30°)':'en train de s\'ouvrir'}
+Promise.all(['body','facade_blue','facade_white','back','kickstand','diffuser','grid','mag_body','mag_plate'].map(n=>getMesh(`mesh/assembly/${n}.json`)).concat(P.remote_parts.map(n=>getMesh(`mesh/remote/${n}.json`))))
+.then(([sb,fb,fw,bk,ks,df,gr,mb,mp,...rms])=>{
  {const o=meshFrom(sb,'#3a3f46');shellM.push(o);GR.coque.add(o)}
  [[fb,'#1f5fbf'],[fw,'#f2f2ee']].forEach(([m,c])=>{const o=meshFrom(m,c);shellM.push(o);GR.facade.add(o)});
  GR.facade.add(meshFrom(mp,METAL()));GR.magB.add(meshFrom(mb,METAL()));
  const b=meshFrom(bk,'#6b7785');shellM.push(b);GR.dos.add(b);
+ const km=meshFrom(ks,'#515c69');km.position.set(0,-P.KICK_Y[1],-P.KICK_PIVOT_Z);shellM.push(km);kickPivot.add(km);
  GR.diffuseur.add(at(meshFrom(df,new T.MeshBasicMaterial({color:'#f4f2ea',transparent:true,opacity:.2,depthWrite:false,side:T.DoubleSide})),0,0,P.LIP_T));
  GR.grille.add(at(meshFrom(gr,'#141414'),0,0,P.LIP_T));
  [1,-1].forEach(s=>{
@@ -663,7 +671,7 @@ function reset(){
  panels.forEach(p=>p.position.z=0);GR.vis.children.forEach(v=>{v.position.z=0;v.rotation.z=0});
  GR.pogo.children.forEach(c=>c.position.x=c.userData.x0);
  [...WIRES,CABLE].forEach(w=>w.geometry.setDrawRange(0,Infinity));
- rem.forEach(g=>{g.visible=true;g.userData.x0=0});explode(0);setOut(0);
+ rem.forEach(g=>{g.visible=true;g.userData.x0=0});explode(0);setOut(0);setKick(0);
  GR.mur.visible=false;GR.fils.visible=GR.cable.visible=false;
 }
 function only(keys){Object.keys(GR).forEach(k=>GR[k].visible=keys.includes(k))}
@@ -671,11 +679,12 @@ function only(keys){Object.keys(GR).forEach(k=>GR[k].visible=keys.includes(k))}
 // ---------- onglet 3D
 let anim=0,t0=0,solo=false,xray=false;
 function setFac(u){$('#fac').value=u;const k=u*u*(3-2*u);GR.facade.position.z=-70*k;$('#facv').textContent=u<.02?'posée':u>.98?'retirée':'en train de sortir'}
-function applyExplore(){reset();setGhost(xray);setFac(+$('#fac').value);
+function applyExplore(){reset();setGhost(xray);setFac(+$('#fac').value);setKick(+$('#kick').value);
  if(solo){only(['tel']);rem[1].visible=false;rem[0].userData.x0=-(P.BAY_X0+P.REM_L/2);setOut(0);explode(+$('#rx').value)}
  else{explode(+$('#rx').value);setOut(+$('#out').value)}}
 $('#out').addEventListener('input',e=>{anim=0;setOut(+e.target.value)});
 $('#fac').addEventListener('input',e=>setFac(+e.target.value));
+$('#kick').addEventListener('input',e=>setKick(+e.target.value));
 $('#anim').addEventListener('click',()=>{if(solo)$('#solo').click();anim=1;t0=performance.now()});
 $('#rx').addEventListener('input',e=>explode(+e.target.value));
 $('#solo').addEventListener('click',e=>{solo=!solo;e.target.setAttribute('aria-pressed',solo);anim=0;
