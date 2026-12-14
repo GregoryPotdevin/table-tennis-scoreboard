@@ -1,43 +1,42 @@
-# Remote battery indicator (optional, not built yet)
+# Remote status light: the illuminated button
 
-Status: proposal, kept for later. Everything below is optional: a remote built without it
-works exactly as today, and the firmware will enable it with a build flag
-(`-D BATTERY_INDICATOR` in `firmware/remote/platformio.ini`).
+Status: hardware part of v1 (see the remote wiring in the [README](../README.md)), firmware not written yet.
 
 ## Goal
 
-Show the battery level of a remote only when it is awake (a button press) or plugged in
-(charging dock), so it costs nothing while it sleeps.
+Show at a glance that a remote is plugged in and charging, and that a press reached the scoreboard. It should cost nothing while the remote sleeps. The 30 mm arcade button already has a white LED inside, so no extra LED is needed.
 
-## Hardware, per remote (Lolin32 Lite)
+## Hardware, per remote (LOLIN32 REV1 TYPE-C)
 
 | Qty | Part | Wiring |
 |---|---|---|
-| 1 | 5 mm RGB LED, common cathode | R → GPIO 25, G → GPIO 26, B → GPIO 27, cathode → GND |
-| 3 | 220 Ω resistor | one per LED colour |
-| 2 | 1 MΩ resistor + 100 nF capacitor | battery divider: VBAT → 1 MΩ → GPIO 35 → 1 MΩ → GND, 100 nF from GPIO 35 to GND |
-| 2 | 1 MΩ resistor + 100 nF capacitor | plug detection: 5 V of the dock connector → 1 MΩ → GPIO 33 → 1 MΩ → GND, 100 nF from GPIO 33 to GND |
+| 1 | NPN transistor (S8050, 2N2222) | LED − → collector, emitter → GND, base ← 1 kΩ ← GPIO 25; 100 kΩ from base to GND |
+| 2 | 1 MΩ resistor + 100 nF capacitor | battery: VBAT → 1 MΩ → GPIO 35 → 1 MΩ → GND, 100 nF from GPIO 35 to GND |
+| 1 + 1 | 680 kΩ and 1 MΩ resistors + 100 nF capacitor | plug detection: 5 V of the connector → 680 kΩ → GPIO 33 → 1 MΩ → GND, 100 nF from GPIO 33 to GND (≈ 3 V when plugged in) |
 
-- The Lolin32 Lite has no battery measurement of its own, hence the divider. 2 × 1 MΩ draws ~2 µA.
-- Only ADC1 pins (GPIO 32–39) can be read while Wi-Fi / ESP-NOW is on: GPIO 35 for the battery.
-- GPIO 33 is an RTC pin: it can wake the board from deep sleep (ext1, any high) when the remote
-  is plugged in, alongside the button wake-up on GPIO 12 (ext0).
-- Not a WS2812 LED: it draws ~1 mA even when off and would drain the battery in deep sleep.
-- Check whether the board already has a charge LED: if so, a hole or light pipe in the remote
-  enclosure is enough for the "charging" part.
-- In the remote enclosure, the LED sits on the front face next to the button, so it can be seen
-  through the front slot of the docking bay (see `enclosure/concepts/docking_bay.py`).
+- The LED anode goes to the battery +, taken at the JST plug. The LED is the 5 V version with a built-in resistor, so it is dimmer at 3.7–4.2 V. If it is too pale, replace its resistor with 47 Ω.
+- The 100 kΩ pull-down keeps the transistor off in deep sleep: the LED draws nothing.
+- The board has no battery measurement of its own, hence the divider. 2 × 1 MΩ draws ~2 µA.
+- Only ADC1 pins (GPIO 32–39) can be read while ESP-NOW is on: GPIO 35 for the battery.
+- GPIO 33 is an RTC pin. It wakes the board from deep sleep (ext1, any high) when the remote is docked, alongside the button wake-up on GPIO 12 (ext0).
 
 ## Behaviour
 
-- On every button press: 1 s flash, green above 60 %, orange 20–60 %, red below 20 %.
-- Plugged in: slow pulse while charging; steady green for a few seconds once full
-  (≥ 4.15 V while on the charger), then off and back to deep sleep.
-- Voltage to level: 4.2 V = 100 %, 3.3 V = 0 %; average a few readings, measured before the
-  radio sends to avoid the voltage dip.
+| Situation | LED |
+|---|---|
+| docked, charging | breathes slowly (2 s period) |
+| docked, full (≥ 4.15 V) | steady |
+| taken out of the bay | on for 5 s, a hello message to the scoreboard, then deep sleep |
+| press, delivered | one flash |
+| press, not delivered | three quick flashes |
+| press, battery below 20 % | two slow blinks after the flash |
+
+- A docked remote stays awake: it runs from the case's 5 V and can still be used.
+- Voltage to level: 4.2 V = 100 %, 3.3 V = 0 %. Average a few readings, taken before the radio sends, to avoid the voltage dip.
+- The charger holds 4.2 V in its last phase, so "full" really means "almost full" (~90 %).
 
 ## Scoreboard side (optional, no extra hardware)
 
-- Each ESP-NOW message of a remote also carries its battery level (one more byte).
+- Each ESP-NOW message of a remote also carries its battery level (one more byte; the scoreboard reads only the first two today, so old and new remotes mix).
 - Below 20 %: a small blinking battery icon in a corner of the matrix, on the side of that remote.
-- When the remotes are put back in the dock: show both levels for a few seconds.
+- When the remotes are put back in the bay: show both levels for a few seconds.
