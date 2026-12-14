@@ -63,7 +63,9 @@ USB_REAR_W = 20.0                # rear opening width (= the kickstand's pull no
 PB = (40.0, 60.0, 1.6)  # width, height, thickness
 PB_POST = 5.0           # posts: room for the solder joints under the board
 PB_PARTS = 16.0         # tallest part on top (1000 uF 10 V: Ø10 x 13)
-PB_HOLE = 2.0           # corner holes, centre 2.5 mm from the edges (M2 x 6 screws)
+PB_HOLE = 3.2           # corner holes, centre 2.5 mm from the edges, drilled out to 3.2 mm (M3 x 8 screws)
+PB_SCREW = 8.0          # M3 x 8 pan head, self-tapping into the posts
+PB_PILOT = 2.5          # its pilot, down into the back plate (1.2 mm of plate left)
 VENTS = 9               # slots in the back plate, above the board
 # fold-out kickstand: U-frame flush in the back plate (wall mounting unchanged), hinged on two M3 x 14
 # screws from the outside in, hard stop at 56 deg (screen leans back 30 deg on a table), held shut by 2 magnet pairs
@@ -310,9 +312,9 @@ def back():
         feats.append(box(sx * me.KEY_X - 8, sx * me.KEY_X + 8, KEY_Y - 8, KEY_Y + me.KEY_TRAVEL + 10, zi - 4, zi))
     # Lolin C3 Mini cradle, centred behind the screen
     feats += me.esp32_cradle(zi, ESP_Y_USB)
-    # power board posts (M2 x 6 screws through 1.6 mm PCB = 4.4 mm into a 5.5 mm pilot)
+    # power board posts (M3 x 8 screws through 1.6 mm PCB = 6.4 mm into a 6.8 mm pilot)
     for x, y in PB_HOLES:
-        feats.append(cyl(x, y, PB_Z1, zi, 5.0))
+        feats.append(cyl(x, y, PB_Z1, zi, 7.0))
     # kickstand inner backing shelf (keeps the case enclosed behind the upper leg slots, 13.8 mm bridge)
     # and two pairs of M3 hinge lugs straddling each kickstand knuckle
     kx0, kx1 = KICK_X
@@ -325,7 +327,7 @@ def back():
         feats.append(box(sx * (kn1 + 0.4), sx * (kn1 + 4.0), ky1 - 3.2, ky1 + 3.5, KICK_PIVOT_Z - 3.5, zi))
     d = union([d] + feats)
     for x, y in PB_HOLES:
-        d = d - cyl(x, y, PB_Z1 - 1, zi + 0.5, 1.6)
+        d = d - cyl(x, y, PB_Z1 - 1, zi + 1.8, PB_PILOT)
     # USB-C tunnel up the bay block (open towards the body: the module drops in from the front), its
     # pocket at the top, the wires' channel up to the ceiling, and the rear opening below the crossbar
     tx, tz0, tz1 = USB_TUN
