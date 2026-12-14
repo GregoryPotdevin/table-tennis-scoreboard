@@ -133,6 +133,35 @@ def main():
         check("charging connectors: wires in the channel", cs.CENTRE / 2 - cs.CONN_DEPTH > 0,
               f"connector {cs.CONN_DEPTH} mm deep, wires go up the channel")
 
+    # removable façade plate
+    plate = cs.facade()
+    mb, mp = cs.magnets()
+    overlap(plate, shell, "façade plate (pins in their holes) / body", tol=0.01)
+    overlap(mb, shell, "façade magnets / body (seats)", tol=0.01)
+    overlap(mp, plate, "façade magnets / plate (pockets)", tol=0.01)
+    seats = me.union([cyl(x, y, 0, cs.FMAG_BODY_T + cs.FMAG_RECESS, cs.FMAG_D) for x, y in cs.FMAG_POS])
+    solid = (seats ^ cs.outline(0, cs.FACE)).volume() / seats.volume()
+    check("body magnet seats inside the face", solid > 0.999 and cs.FMAG_BODY_T + cs.FMAG_RECESS < cs.FACE,
+          f"{solid * 100:.1f} % in the face, {cs.FACE - cs.FMAG_BODY_T - cs.FMAG_RECESS:.1f} mm ledge behind")
+    pk = me.union([cyl(x, y, -cs.FMAG_PLATE_T - cs.FMAG_RECESS, 0, cs.FMAG_D) for x, y in cs.FMAG_POS])
+    solid = (pk ^ (cs.outline(-cs.FACADE_T, 0) - cs.facade_window())).volume() / pk.volume()
+    skin = cs.FACADE_T - cs.FMAG_PLATE_T - cs.FMAG_RECESS
+    check("plate magnet pockets inside the plate", solid > 0.999 and skin >= 0.4,
+          f"{solid * 100:.1f} % in the plate, {skin:.1f} mm skin in front")
+    holes = me.union([cyl(x, y, 0, cs.PIN_L + 0.2, cs.PIN_D + 0.4) for x, y in cs.PIN_POS])
+    solid = (holes ^ cs.outline(0, cs.FACE)).volume() / holes.volume()
+    check("pin holes inside the face", solid > 0.999, f"{solid * 100:.1f} %")
+    for sx in (-1, 1):
+        btn_r = rm.internals()["bezel"] + rm.internals()["cap"]
+        v = max((cs.place(btn_r, sx, out) ^ plate).volume() for out in np.arange(0, cs.REM_L + 10, 5))
+        check(f"remote {'left' if sx > 0 else 'right'} button / façade slot", v < 0.01, f"max overlap {v:.2f} mm3")
+    proud = -(cs.REM_Z0 - rm.BEZEL_T - rm.CAP) - cs.FACADE_T
+    check("remote buttons stand proud of the façade", proud >= 3, f"{proud:.1f} mm to grab")
+    clear = cs.FWX - (cs.FW0 + cs.FACADE_T * np.tan(np.radians(67)))
+    check("façade window clear of a 67° sight line", clear >= -1e-6, f"{clear:+.2f} mm")
+    check("room for the labels above the screen", cs.LABEL_BAND >= 5, f"{cs.LABEL_BAND:.1f} mm")
+    overlap(cs.buttons(), plate, "top buttons / façade", tol=0.01)
+
     # remote itself
     rok, rrows = rm.checks()
     for s, n, d in rrows:
@@ -146,7 +175,7 @@ def main():
           f"-> screw sticks out {me.BACK_T + WALL_HEAD_T + 0.3:.1f} mm from the wall")
 
     w = max(len(r[1]) for r in rows)
-    print(f"Case: {cs.W} x {cs.H} x {cs.D + cs.BACK_T} mm")
+    print(f"Case: {cs.W} x {cs.H} x {cs.D + cs.BACK_T + cs.FACADE_T:.1f} mm (façade included)")
     for status, name, detail in rows:
         print(f"{status}  {name:{w}s}  {detail}")
     print("\nAll checks passed." if ok else "\nSome checks FAILED.")

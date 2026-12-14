@@ -167,12 +167,15 @@ h2.sub{font-size:24px;margin:24px 0 10px}
      <input id="out" type="range" min="0" max="1" step="0.01" value="0" aria-label="Sortir les télécommandes">
      <div class="row"><button class="chip" id="anim">Animer</button></div>
      <p>Elles se glissent par les côtés, sous l'écran, et s'y rechargent.</p></div>
+    <div><h3>Façade : <span id="facv">posée</span></h3>
+     <input id="fac" type="range" min="0" max="1" step="0.01" value="0" aria-label="Retirer la façade">
+     <p>Amovible : 8 paires d'aimants la plaquent, 4 pions la centrent et portent son poids.</p></div>
     <div><h3>Télécommande</h3><div class="row"><button class="chip" id="solo" aria-pressed="false">Voir seule</button></div>
      <input id="rx" type="range" min="0" max="1" step="0.01" value="0" aria-label="Éclater la télécommande">
      <p>Le curseur l'éclate : coque, bouton lumineux, carte, batterie, connecteur, aimants.</p></div>
     <div><h3>Vues</h3><div class="row">
      <button class="chip" data-v="face">Face</button><button class="chip" data-v="34">3/4</button><button class="chip" data-v="haut">Dessus</button><button class="chip" data-v="dos">Dos</button></div></div>
-    <div><h3>Affichage</h3><div class="row"><button class="chip" id="xray" aria-pressed="false">Coque transparente</button></div></div>
+    <div><h3>Affichage</h3><div class="row"><button class="chip" id="xray" aria-pressed="false">Boîtier transparent</button></div></div>
    </div>
   </div>
   <div class="facts" id="facts"></div>
@@ -198,7 +201,7 @@ h2.sub{font-size:24px;margin:24px 0 10px}
    <p class="warn"><b>Avant de commencer.</b> Les cotes des boutons, du connecteur, de la carte et de la batterie sont encore supposées (onglet Infos). Mesure les tiennes avant de tout imprimer : un bouton doit se clipser dans son trou de 30 mm, un panneau entrer dans le cadre.</p>
    <h2 class="sub">Nomenclature</h2>
    <div class="scroll"><table class="bomt" id="bomt"></table></div>
-   <h2 class="sub">Les 12 étapes</h2>
+   <h2 class="sub">Les 13 étapes</h2>
    <ol class="steps" id="steps"></ol>
    <h2 class="sub">Câblage du boîtier</h2>
    <div class="scroll"><table class="wire"><thead><tr><th>Quoi</th><th>Lolin C3 Mini</th><th>Comment</th></tr></thead><tbody>
@@ -255,6 +258,7 @@ h2.sub{font-size:24px;margin:24px 0 10px}
    <tr><td><code>BATT</code></td><td>35 × 30 × 5 mm</td><td>Batterie LiPo plate</td></tr>
    <tr><td><code>MAG_D</code>, <code>MAG_T</code></td><td>Ø 8 × 2 mm</td><td>Aimants du dos (4)</td></tr>
    <tr><td><code>MAG_POS</code></td><td>36 × 22 mm</td><td>Écartement des aimants (entraxe en longueur × en hauteur) : à caler sur ce qui les tient sous ta table</td></tr>
+   <tr><td><code>FMAG_D</code>, <code>FMAG_BODY_T</code>, <code>FMAG_PLATE_T</code></td><td>Ø 8 mm, 2 mm, 1 mm</td><td>Aimants de la façade : dans le corps (face de 2,4 mm) et dans la façade (1,6 mm, garder ≥ 0,4 mm de peau devant)</td></tr>
    <tr><td><code>LED_PITCH</code></td><td>8,125 mm</td><td>Côté d'un panneau ÷ 8 (panneau de 65 mm)</td></tr>
   </tbody>
  </table></div>
@@ -276,8 +280,14 @@ h2.sub{font-size:24px;margin:24px 0 10px}
 </div></section>
 
 <section class="band"><div class="wrap">
+ <h2>La façade amovible</h2>
+ <p>Toute la structure est dans le corps noir : la lèvre devant le diffuseur, le cadre, la baie. La façade bleu et blanc n'est qu'un habillage de 1,6 mm : aucune lumière ne peut passer entre les deux. Elle est tenue par 8 paires d'aimants réparties sur tout le tour (~0,8 kg chacune, ~6 kg en tout pour une plaque de 40 g), et ses 4 pions de Ø 4 mm la centrent et portent son poids. Pour l'enlever, tire-la vers toi par le bas. Tu peux en imprimer d'autres (couleurs, texte) sans toucher au reste.</p>
+ <p><b>Polarité</b> : colle tous les aimants du corps avec le même pôle vers l'avant, et tous ceux de la façade avec le pôle opposé vers l'arrière, 0,1 mm en retrait pour que la colle ne fasse pas basculer la plaque.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
  <h2>Angle de vue</h2>
- <p>Le tableau est vu de biais, à ~67° pour un mur à 1 m. La façade garde une lèvre de 1 mm devant le diffuseur, chanfreinée à 45° : elle ne cache rien à 67°. Le diffuseur fait 3 couches de 0,2 mm en PLA blanc ; si on devine les LEDs, passe à 4 couches (<code>DIFF_T = 0.8</code>).</p>
+ <p>Le tableau est vu de biais, à ~67° pour un mur à 1 m. Le corps garde une lèvre de 1 mm devant le diffuseur, chanfreinée à 45°. La fenêtre de la façade est chanfreinée à 67° sur les côtés : un joueur au bord de la table voit toute la dernière colonne de LEDs. En haut et en bas, 45°. Le diffuseur fait 3 couches de 0,2 mm en PLA blanc ; si on devine les LEDs, passe à 4 couches (<code>DIFF_T = 0.8</code>).</p>
 </div></section>
 
 <section class="band" id="suite"><div class="wrap">
@@ -349,19 +359,21 @@ refresh();window.TT={G};
 // ------------------------------------------------------------ pièces à imprimer
 const SPOOL={noir:'#1d1f22',bleu:'#1f5fbf',blanc:'#f4f4f0',mat:'#151515'};
 const COL3D={noir:'#3a3f46',bleu:'#1f5fbf',blanc:'#f2f2ee',mat:'#26292d'};
-const PLATES=['Plateau 1 · coque','Plateau 2 · dos','Plateau 3 · grille et diffuseur','Plateau 4 · télécommandes','Option · sans AMS'];
-const PLATE_SUB=['AMS : noir, bleu, blanc','','AMS : noir mat et blanc','AMS : noir, bleu, blanc · 2 faces et 2 dos','à la place des versions multicolores'];
+const PLATES=['Plateau 1 · corps','Plateau 2 · dos','Plateau 3 · façade','Plateau 4 · filtre d\'écran','Plateau 5 · télécommandes','Option · sans AMS'];
+const PLATE_SUB=['une seule couleur','','AMS : bleu, blanc','AMS : blanc puis noir mat, une seule pièce','AMS : noir, bleu, blanc · 2 faces et 2 dos','à la place des versions multicolores'];
 const STD=['0,2 mm','3 parois','15 % de remplissage'];
 const M='stl/multicolour/',RM='stl/remote/multicolour/';
 const ITEMS=[
- {id:'coque',pl:0,n:'Coque multicolore',sub:'façade, baie des télécommandes, boutons sur le dessus',f:[['1a_case_black',M,'corps'],['1b_case_blue',M,'fond'],['1c_case_white',M,'traits']],b:[['PLA','noir','noir'],['PLA','bleu','bleu'],['PLA','blanc','blanc']],o:'Face avant contre le plateau',s:STD,g:140,m:330,q:1,note:'Importe les 3 fichiers ensemble, accepte « un seul objet à plusieurs pièces », puis donne sa couleur à chacun. Le bleu et le blanc ne font que les 3 premières couches : peu de changements de couleur.'},
+ {id:'corps',pl:0,n:'Corps du boîtier',sub:'écran, baie des télécommandes, boutons sur le dessus, logements des aimants',f:[['1_case_body','stl/']],b:[['PLA','noir','noir']],o:'Face avant contre le plateau',s:STD,g:125,m:280,q:1,note:'Plus aucun changement de couleur : toute la déco est sur la façade.'},
  {id:'dos',pl:1,n:'Dos',sub:'piliers presseurs, berceau du Lolin C3 Mini, trous de serrure, fond de la baie',f:[['4_case_back','stl/']],b:[['PLA','au choix','noir']],o:'Face côté mur contre le plateau',s:STD,g:111,m:240,q:1},
- {id:'grille',pl:2,n:'Grille',sub:'une cellule par LED',f:[['2_grid','stl/']],b:[['PLA','noir mat','mat']],o:'Encoches vers le haut',s:['0,2 mm','cloisons de 0,84 mm = 2 passes de buse 0,4'],g:37,m:120,q:1},
- {id:'diff',pl:2,n:'Diffuseur',sub:'0,6 mm',f:[['3_diffuser_white','stl/']],b:[['PLA','blanc','blanc']],o:'À plat',s:['3 couches de 0,2 mm','100 % de remplissage','lignes concentriques'],g:13,m:35,q:1,note:'Sur le même plateau que la grille : l\'AMS donne le blanc au diffuseur et le noir à la grille.'},
- {id:'tface',pl:3,n:'Face de télécommande',sub:'bouton lumineux, connecteur au bout',f:[['5a_remote_black',RM,'corps'],['5b_remote_blue',RM,'fond'],['5c_remote_white',RM,'liseré']],b:[['PLA','noir','noir'],['PLA','bleu','bleu'],['PLA','blanc','blanc']],o:'Face contre le plateau',s:STD,g:23,m:70,q:2,note:'Les deux télécommandes sont identiques.'},
- {id:'tdos',pl:3,n:'Dos de télécommande',sub:'4 aimants sous 0,8 mm de plastique',f:[['6_remote_back','stl/remote/']],b:[['PLA','noir','noir']],o:'Face extérieure contre le plateau, logements des aimants vers le haut',s:STD,g:10,m:25,q:2},
- {id:'coque1',pl:4,n:'Coque une couleur',sub:'sans la déco de façade',f:[['1_case_shell','stl/']],b:[['PLA','foncé','noir']],o:'Face avant contre le plateau',s:STD,g:125,m:280,q:0},
- {id:'tface1',pl:4,n:'Face de télécommande une couleur',sub:'',f:[['5_remote_front','stl/remote/']],b:[['PLA','foncé','noir']],o:'Face contre le plateau',s:STD,g:21,m:60,q:0}
+ {id:'facade',pl:2,n:'Façade',sub:'amovible : 8 aimants la plaquent, 4 pions la centrent',f:[['2a_facade_blue',M,'fond'],['2b_facade_white',M,'traits']],b:[['PLA','bleu','bleu'],['PLA','blanc','blanc']],o:'Face contre le plateau, pions vers le haut',s:['0,2 mm','100 % de remplissage (1,6 mm d\'épaisseur)'],g:40,m:90,q:1,note:'Importe les 2 fichiers ensemble (un seul objet), bleu pour le fond, blanc pour les traits. Le blanc ne sert que dans les 3 premières couches. Tu peux en imprimer d\'autres sans toucher au reste.'},
+ {id:'filtre',pl:3,n:'Filtre d\'écran',sub:'le diffuseur blanc et la grille noire, d\'une seule pièce',f:[['3b_screen_diffuser_white',M,'diffuseur'],['3a_screen_grid_black',M,'grille']],b:[['PLA','blanc','blanc'],['PLA','noir mat','mat']],o:'Diffuseur contre le plateau, encoches vers le haut',s:['0,2 mm','diffuseur : 3 couches, 100 %, lignes concentriques','cloisons de 0,84 mm = 2 passes de buse 0,4'],g:50,m:150,q:1,note:'La grille est imprimée directement sur le diffuseur : un seul changement de couleur, rien à aligner, aucune lumière ne passe entre les deux.'},
+ {id:'tface',pl:4,n:'Face de télécommande',sub:'bouton lumineux, connecteur au bout',f:[['5a_remote_black',RM,'corps'],['5b_remote_blue',RM,'fond'],['5c_remote_white',RM,'liseré']],b:[['PLA','noir','noir'],['PLA','bleu','bleu'],['PLA','blanc','blanc']],o:'Face contre le plateau',s:STD,g:23,m:70,q:2,note:'Les deux télécommandes sont identiques.'},
+ {id:'tdos',pl:4,n:'Dos de télécommande',sub:'4 aimants sous 0,8 mm de plastique',f:[['6_remote_back','stl/remote/']],b:[['PLA','noir','noir']],o:'Face extérieure contre le plateau, logements des aimants vers le haut',s:STD,g:10,m:25,q:2},
+ {id:'facade1',pl:5,n:'Façade une couleur',sub:'sans les traits blancs',f:[['2_facade','stl/']],b:[['PLA','au choix','bleu']],o:'Face contre le plateau, pions vers le haut',s:['0,2 mm','100 % de remplissage'],g:40,m:85,q:0},
+ {id:'grille',pl:5,n:'Grille seule',sub:'à poser sur le diffuseur',f:[['3_grid','stl/']],b:[['PLA','noir mat','mat']],o:'Encoches vers le haut',s:['0,2 mm'],g:37,m:120,q:0},
+ {id:'diff',pl:5,n:'Diffuseur seul',sub:'0,6 mm',f:[['3_diffuser_white','stl/']],b:[['PLA','blanc','blanc']],o:'À plat',s:['3 couches de 0,2 mm','100 %','lignes concentriques'],g:13,m:35,q:0},
+ {id:'tface1',pl:5,n:'Face de télécommande une couleur',sub:'',f:[['5_remote_front','stl/remote/']],b:[['PLA','foncé','noir']],o:'Face contre le plateau',s:STD,g:21,m:60,q:0}
 ];
 const dur=m=>m>=60?`${Math.floor(m/60)} h${m%60?' '+String(m%60).padStart(2,'0'):''}`:`${m} min`;
 let CNT={};try{CNT=JSON.parse(localStorage.getItem('ttsb-v1-imprime')||'{}')||{}}catch(e){CNT={}}
@@ -390,24 +402,25 @@ updCnt();
 
 // ------------------------------------------------------------ montage : textes et nomenclature
 const STEPS=[
+ ['Colle les aimants de la façade','8 aimants Ø 8 × 2 dans les logements de la face avant du corps, 8 aimants Ø 8 × 1 dans ceux du dos de la façade, 0,1 mm en retrait. Polarité : tous ceux du corps le même pôle vers l\'avant, tous ceux de la façade le pôle opposé vers l\'arrière. Vérifie avec un aimant libre avant que la colle prenne.','16 aimants, colle cyanoacrylate ou époxy'],
  ['Monte les boutons du dessus','Clipse les deux boutons arcade lumineux par le haut, dans leurs trous de 30 mm : la collerette cache la pointe du trou. Visse les deux mini boutons avec leur écrou : « undo » à gauche, « reset » à droite (vu de face).','2 boutons arcade 30 mm, 2 boutons 12 mm'],
  ['Colle les connecteurs de charge','Soude 4 fils à la moitié plate de chaque connecteur (masse / 5 V / 5 V / masse). Passe-les dans le canal du bloc central, puis colle chaque connecteur dans sa poche, face au ras du bloc, tourné vers la baie.','2 moitiés plates du connecteur pogo, colle époxy, fil fin'],
- ['Pose le diffuseur','Coque posée face contre la table : le diffuseur blanc va au fond du cadre de guidage.','le diffuseur'],
- ['Pose la grille','Encoches tournées vers toi, donc vers les LEDs. Elle se loge dans le cadre, sur le diffuseur.','la grille'],
+ ['Pose le filtre d\'écran','Corps posé face contre la table : le filtre va au fond du cadre de guidage, côté blanc contre la face, encoches de la grille vers toi.','le filtre d\'écran'],
  ['Pose les 4 panneaux','LEDs vers la grille, dans l\'ordre de chaînage : 1 en bas à droite (vu de face), 2 en bas à gauche, 3 en haut à droite, 4 en haut à gauche.','4 panneaux LED'],
  ['Colle la mousse','Une pastille de 2 mm au bout de chacun des 4 piliers du dos : elle s\'écrase de 0,5 mm à la fermeture et plaque chaque panneau.','4 pastilles de mousse'],
  ['Clipse le Lolin C3 Mini','Broches vers le dos, prise USB vers le bas : glisse le haut dans les rainures, puis appuie jusqu\'au clic des crochets.','le Lolin C3 Mini'],
  ['Câble','Voir les tableaux de câblage plus bas : panneaux (GPIO 4), boutons (GPIO 5, 6, 7, 10), connecteurs par leurs polyfusibles. Le câble USB entre par l\'encoche du flanc gauche ; serre-le au passe-collier.','fils Dupont, 330 Ω, 1000 µF, 2 polyfusibles, câble USB-C, collier'],
- ['Ferme avec 4 vis M3','Le rebord du dos se centre dans la coque. Deux vis au-dessus de la baie, deux au-dessus de l\'écran, sans forcer.','4 vis M3 × 10'],
+ ['Ferme avec 4 vis M3','Le rebord du dos se centre dans le corps. Deux vis au-dessus de la baie, deux au-dessus de l\'écran, sans forcer.','4 vis M3 × 10'],
+ ['Pose la façade','Présente-la devant le corps : les 4 pions entrent dans leurs trous, les aimants la plaquent. Pour l\'enlever, tire-la vers toi par le bas.','la façade'],
  ['Accroche au mur','Deux vis à 100 mm d\'écart qui dépassent de 5,8 mm. Engage les têtes dans les ronds des trous de serrure, puis laisse descendre le boîtier de 10 mm.','2 vis murales + chevilles'],
  ['Monte les télécommandes','Pour chacune : colle les 4 aimants dans le dos. Clipse le bouton dans la face, câble la carte (tableau plus bas), pose la batterie dessous et la carte dessus, colle le connecteur à ressorts au bout. Ferme avec 4 vis M2.','par télécommande : carte, batterie, bouton, connecteur, câble USB-C coupé, NPN et résistances, 4 aimants, 4 vis M2 × 8'],
  ['Range-les','Glisse chaque télécommande par le flanc, bouton en façade : celle de droite entre tête en bas. Les aimants du connecteur la retiennent. Pour la sortir : pouce sur la face, index dans l\'encoche du dos, et tire.','–']
 ];
 const BOM=[
- ['Pièces imprimées',[[1,'Coque multicolore','PLA noir, bleu, blanc','1–5, 9'],[1,'Dos','PLA','6–10'],[1,'Grille','PLA noir mat','4'],[1,'Diffuseur','PLA blanc, 0,6 mm','3'],[2,'Face de télécommande','PLA noir, bleu, blanc','11'],[2,'Dos de télécommande','PLA noir','11']]],
- ['Boîtier · électronique',[[4,'Panneau WS2812B 8×8 rigide','65 × 65 mm (en stock : 10)','5, 8'],[1,'Lolin C3 Mini','34,3 × 25,4 mm','7, 8'],[2,'Bouton arcade 30 mm lumineux à clipser, blanc','LED 5 V (pas 12 V)','1, 8'],[2,'Bouton poussoir 12 mm, momentané, métal, tête plate','profondeur ≤ 24 mm','1, 8'],[2,'Connecteur magnétique pogo 4 broches 5 V 1 A','paire : la moitié plate ici, celle à ressorts dans la télécommande','2, 8'],[2,'Polyfusible 0,5 A','un par connecteur','8'],[1,'Résistance 330 Ω + condensateur 1000 µF 10 V','ligne data et 5 V des panneaux','8'],[1,'Câble USB-C + chargeur 5 V 3 A','2 A pour les LEDs, 0,5 A par télécommande','8'],[0,'Fils Dupont femelle, fil 0,5 mm²','data, boutons ; 5 V des panneaux','8']]],
- ['Boîtier · quincaillerie',[[4,'Vis M3 × 10 tête fraisée','autotaraudeuses dans le plastique','9'],[4,'Pastille de mousse ou feutre adhésif','Ø 10 mm, 2 mm d\'épaisseur','6'],[1,'Petit collier de serrage','pour le câble USB','8'],[2,'Vis murale Ø 4 mm max + cheville','tête de 8 mm max','10']]],
- ['Par télécommande (×2)',[[1,'ESP32 LOLIN32 REV1 TYPE-C','chargeur LiPo intégré (en stock : 4)','11'],[1,'Batterie LiPo 1S 503035, ~500 mAh','prise JST PH 2.0 : vérifie la polarité','11'],[1,'Bouton arcade 30 mm lumineux, blanc','le même que sur le boîtier','11'],[1,'Câble USB-C court à prise coudée','coupé, relie le connecteur à la carte','11'],[4,'Aimant néodyme Ø 8 × 2 mm','collés dans le dos','11'],[4,'Vis M2 × 8','autotaraudeuses','11'],[1,'Transistor NPN S8050 ou 2N2222 + 1 kΩ + 100 kΩ','pilote la LED du bouton','11'],[3,'Résistance 1 MΩ, + 1 × 680 kΩ et 2 × 100 nF','mesure de la batterie, détection de charge','11']]],
+ ['Pièces imprimées',[[1,'Corps du boîtier','PLA noir','1–10'],[1,'Façade','PLA bleu et blanc','1, 10'],[1,'Filtre d\'écran (diffuseur + grille)','PLA blanc et noir mat','4'],[1,'Dos','PLA','6–11'],[2,'Face de télécommande','PLA noir, bleu, blanc','12'],[2,'Dos de télécommande','PLA noir','12']]],
+ ['Boîtier · électronique',[[4,'Panneau WS2812B 8×8 rigide','65 × 65 mm (en stock : 10)','5, 8'],[1,'Lolin C3 Mini','34,3 × 25,4 mm','7, 8'],[2,'Bouton arcade 30 mm lumineux à clipser, blanc','LED 5 V (pas 12 V)','2, 8'],[2,'Bouton poussoir 12 mm, momentané, métal, tête plate','profondeur ≤ 24 mm','2, 8'],[2,'Connecteur magnétique pogo 4 broches 5 V 1 A','paire : la moitié plate ici, celle à ressorts dans la télécommande','3, 8'],[2,'Polyfusible 0,5 A','un par connecteur','8'],[1,'Résistance 330 Ω + condensateur 1000 µF 10 V','ligne data et 5 V des panneaux','8'],[1,'Câble USB-C + chargeur 5 V 3 A','2 A pour les LEDs, 0,5 A par télécommande','8'],[0,'Fils Dupont femelle, fil 0,5 mm²','data, boutons ; 5 V des panneaux','8']]],
+ ['Boîtier · quincaillerie',[[8,'Aimant néodyme Ø 8 × 2 mm','dans le corps (les mêmes que les télécommandes)','1'],[8,'Aimant néodyme Ø 8 × 1 mm','dans la façade','1'],[4,'Vis M3 × 10 tête fraisée','autotaraudeuses dans le plastique','9'],[4,'Pastille de mousse ou feutre adhésif','Ø 10 mm, 2 mm d\'épaisseur','6'],[1,'Petit collier de serrage','pour le câble USB','8'],[2,'Vis murale Ø 4 mm max + cheville','tête de 8 mm max','11']]],
+ ['Par télécommande (×2)',[[1,'ESP32 LOLIN32 REV1 TYPE-C','chargeur LiPo intégré (en stock : 4)','12'],[1,'Batterie LiPo 1S 503035, ~500 mAh','prise JST PH 2.0 : vérifie la polarité','12'],[1,'Bouton arcade 30 mm lumineux, blanc','le même que sur le boîtier','12'],[1,'Câble USB-C court à prise coudée','coupé, relie le connecteur à la carte','12'],[4,'Aimant néodyme Ø 8 × 2 mm','collés dans le dos','12'],[4,'Vis M2 × 8','autotaraudeuses','12'],[1,'Transistor NPN S8050 ou 2N2222 + 1 kΩ + 100 kΩ','pilote la LED du bouton','12'],[3,'Résistance 1 MΩ, + 1 × 680 kΩ et 2 × 100 nF','mesure de la batterie, détection de charge','12']]],
  ['En option',[[2,'Plaquette d\'acier adhésive','sous la table, si le dessous n\'est pas en métal','–']]]
 ];
 $('#bomt').innerHTML='<thead><tr><th>Qté</th><th>Désignation</th><th>Détail</th><th>Étapes</th></tr></thead><tbody>'
@@ -448,7 +461,7 @@ const load=$('#load');
 if(!window.THREE){load.textContent='La visionneuse 3D n\'a pas pu se charger.';document.querySelectorAll('.tl').forEach(t=>t.textContent='Visionneuse 3D indisponible');showTab()}
 else getMesh('mesh/dims.json').then(P=>{
 const T=THREE;
-$('#facts').innerHTML=`<div><b>${fr(P.W)} × ${fr(P.H)} × ${fr(P.D+P.BACK_T)}</b><span>mm hors tout</span></div><div><b>${fr(P.REM_L)} × ${fr(P.REM_H)} × ${fr(P.REM_T)}</b><span>mm, une télécommande</span></div><div><b>4</b><span>plateaux</span></div><div><b>0</b><span>support d'impression</span></div>`;
+$('#facts').innerHTML=`<div><b>${fr(P.W)} × ${fr(P.H)} × ${fr(P.D+P.BACK_T+P.FACADE_T)}</b><span>mm hors tout</span></div><div><b>${fr(P.REM_L)} × ${fr(P.REM_H)} × ${fr(P.REM_T)}</b><span>mm, une télécommande</span></div><div><b>5</b><span>plateaux</span></div><div><b>1</b><span>façade amovible, aimantée</span></div><div><b>0</b><span>support d'impression</span></div>`;
 const mat=(c,o={})=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.7,metalness:.05,side:T.DoubleSide},o));
 const meshFrom=(m,c,o)=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(m.v,3));g.setIndex(m.i);const g2=g.toNonIndexed();g2.computeVertexNormals();return new T.Mesh(g2,c.isMaterial?c:mat(c,o||{}))};
 const at=(o,x,y,z)=>{o.position.set(x,y,z);return o};
@@ -464,7 +477,7 @@ const cam=new T.PerspectiveCamera(35,1,2,5000);const ctl=new T.OrbitControls(cam
 const root=new T.Group();root.position.set(0,-P.H/2,-P.D/2);sc.add(root);const ROOT=root.position.clone();
 const boitier=new T.Group();root.add(boitier);
 const GR={};
-['coque','boutons','pogo','diffuseur','grille','panneaux','mousse','dos','esp','vis','fils','cable','tel'].forEach(k=>{GR[k]=new T.Group();boitier.add(GR[k])});
+['coque','magB','facade','boutons','pogo','diffuseur','grille','panneaux','mousse','dos','esp','vis','fils','cable','tel'].forEach(k=>{GR[k]=new T.Group();boitier.add(GR[k])});
 GR.mur=new T.Group();root.add(GR.mur);
 const zP=P.LIP_T+P.STACK,E=P.SCREEN,PAS=P.PITCH;
 // panneaux dans l'ordre de chaînage : [première colonne, première ligne] vues de face
@@ -538,9 +551,11 @@ const shellM=[];
 function explode(k){rem.forEach(g=>g.children[0].children.forEach(m=>{const e=m.userData.ex||[0,0];m.position.set(e[0]*k,0,e[1]*k)}))}
 function setOut(u){$('#out').value=u;rem.forEach(g=>{g.position.x=g.userData.x0+g.userData.s*u*(P.REM_L+30)});
  $('#outv').textContent=u<.02?'rangées':u>.98?'sorties':'en train de glisser'}
-Promise.all(['shell_black','shell_blue','shell_white','back','diffuser','grid'].map(n=>getMesh(`mesh/assembly/${n}.json`)).concat(P.remote_parts.map(n=>getMesh(`mesh/remote/${n}.json`))))
-.then(([sb,sf,sw,bk,df,gr,...rms])=>{
- [[sb,'#3a3f46'],[sf,'#1f5fbf'],[sw,'#f2f2ee']].forEach(([m,c])=>{const o=meshFrom(m,c);shellM.push(o);GR.coque.add(o)});
+Promise.all(['body','facade_blue','facade_white','back','diffuser','grid','mag_body','mag_plate'].map(n=>getMesh(`mesh/assembly/${n}.json`)).concat(P.remote_parts.map(n=>getMesh(`mesh/remote/${n}.json`))))
+.then(([sb,fb,fw,bk,df,gr,mb,mp,...rms])=>{
+ {const o=meshFrom(sb,'#3a3f46');shellM.push(o);GR.coque.add(o)}
+ [[fb,'#1f5fbf'],[fw,'#f2f2ee']].forEach(([m,c])=>{const o=meshFrom(m,c);shellM.push(o);GR.facade.add(o)});
+ GR.facade.add(meshFrom(mp,METAL()));GR.magB.add(meshFrom(mb,METAL()));
  const b=meshFrom(bk,'#6b7785');shellM.push(b);GR.dos.add(b);
  GR.diffuseur.add(at(meshFrom(df,new T.MeshBasicMaterial({color:'#f4f2ea',transparent:true,opacity:.2,depthWrite:false,side:T.DoubleSide})),0,0,P.LIP_T));
  GR.grille.add(at(meshFrom(gr,'#141414'),0,0,P.LIP_T));
@@ -575,10 +590,12 @@ function only(keys){Object.keys(GR).forEach(k=>GR[k].visible=keys.includes(k))}
 
 // ---------- onglet 3D
 let anim=0,t0=0,solo=false,xray=false;
-function applyExplore(){reset();setGhost(xray);
+function setFac(u){$('#fac').value=u;const k=u*u*(3-2*u);GR.facade.position.z=-70*k;$('#facv').textContent=u<.02?'posée':u>.98?'retirée':'en train de sortir'}
+function applyExplore(){reset();setGhost(xray);setFac(+$('#fac').value);
  if(solo){only(['tel']);rem[1].visible=false;rem[0].userData.x0=-(P.BAY_X0+P.REM_L/2);setOut(0);explode(+$('#rx').value)}
  else{explode(+$('#rx').value);setOut(+$('#out').value)}}
 $('#out').addEventListener('input',e=>{anim=0;setOut(+e.target.value)});
+$('#fac').addEventListener('input',e=>setFac(+e.target.value));
 $('#anim').addEventListener('click',()=>{if(solo)$('#solo').click();anim=1;t0=performance.now()});
 $('#rx').addEventListener('input',e=>explode(+e.target.value));
 $('#solo').addEventListener('click',e=>{solo=!solo;e.target.setAttribute('aria-pressed',solo);anim=0;
@@ -587,12 +604,13 @@ $('#solo').addEventListener('click',e=>{solo=!solo;e.target.setAttribute('aria-p
 $('#xray').addEventListener('click',e=>{xray=!xray;e.target.setAttribute('aria-pressed',xray);setGhost(xray)});
 
 // ---------- notice animée (onglet Montage)
-const CASE=['coque','boutons','pogo','diffuseur','grille','panneaux'],BACK=['dos','esp','mousse'];
+const CASE=['coque','magB','boutons','pogo','diffuseur','grille','panneaux'],BACK=['dos','esp','mousse'],ALL=[...CASE,...BACK,'vis','facade'];
+const filt=u=>{GR.diffuseur.position.z=GR.grille.position.z=70*(1-ease(u))};
 const ANIM=[
- {show:['coque','boutons'],cam:[[-260,P.H+230,-280],[0,P.H-30,20]],f:u=>{GR.boutons.position.y=70*(1-ease(clamp(u*1.5)))}},
- {show:['coque','boutons','pogo'],cam:[[230,170,330],[0,35,20]],f:u=>{GR.pogo.children.forEach(c=>c.position.x=c.userData.x0+c.userData.s*90*(1-ease(clamp(u*1.4))))}},
- {show:['coque','boutons','pogo','diffuseur'],cam:[[170,P.YC+260,280],[0,P.YC,0]],f:u=>{GR.diffuseur.position.z=70*(1-ease(u))}},
- {show:['coque','boutons','pogo','diffuseur','grille'],cam:[[170,P.YC+260,280],[0,P.YC,0]],f:u=>{GR.grille.position.z=70*(1-ease(u))}},
+ {show:['coque','magB','facade'],cam:[[-300,P.H*.95,-430],[0,P.H/2,-50]],f:u=>{GR.facade.position.z=-110;GR.magB.position.z=-60*(1-ease(clamp(u*1.4)))}},
+ {show:['coque','magB','boutons'],cam:[[-260,P.H+230,-280],[0,P.H-30,20]],f:u=>{GR.boutons.position.y=70*(1-ease(clamp(u*1.5)))}},
+ {show:['coque','magB','boutons','pogo'],cam:[[230,170,330],[0,35,20]],f:u=>{GR.pogo.children.forEach(c=>c.position.x=c.userData.x0+c.userData.s*90*(1-ease(clamp(u*1.4))))}},
+ {show:['coque','magB','boutons','pogo','diffuseur','grille'],cam:[[170,P.YC+260,280],[0,P.YC,0]],f:filt},
  {show:CASE,cam:[[170,P.YC+260,280],[0,P.YC,0]],f:u=>{panels.forEach((p,k)=>p.position.z=70*(1-ease(clamp(u*1.8-k*.25))))}},
  {show:['dos','mousse'],cam:[[-280,P.YC+210,-320],[0,P.YC-20,30]],f:u=>{GR.mousse.position.z=-40*(1-ease(u))}},
  {show:['dos','mousse','esp'],cam:[[-190,P.YC+110,-200],[0,P.YC-10,30]],f:u=>{GR.esp.position.z=-40*(1-ease(u));GR.esp.position.y=8*(1-ease(clamp(u*2)))}},
@@ -600,9 +618,10 @@ const ANIM=[
    [...WIRES,CABLE].forEach((w,i)=>w.geometry.setDrawRange(0,Math.floor(w.userData.n*ease(clamp(u*1.4-i*.05))/6)*6))}},
  {show:[...CASE,...BACK,'vis'],cam:[[260,280,380],[0,P.H/2,30]],f:u=>{const k=1-ease(clamp(u*1.7));BACK.forEach(g=>GR[g].position.z=OPEN*k);
    const s=clamp(u*2.4-1.3);GR.vis.children.forEach(v=>{v.position.z=25*(1-ease(s));v.rotation.z=(1-s)*14})}},
- {show:[...CASE,...BACK,'vis','mur','tel'],cam:[[-440,260,-320],[0,P.H/2,40]],f:u=>{boitier.position.z=-70*(1-ease(clamp(u*1.7)));boitier.position.y=10*(1-ease(clamp(u*2.5-1.5)))}},
+ {show:[...ALL,'tel'],cam:[[-330,P.H*.8,-420],[0,P.H/2,-20]],f:u=>{GR.facade.position.z=-80*(1-ease(clamp(u*1.4)))}},
+ {show:[...ALL,'mur','tel'],cam:[[-440,260,-320],[0,P.H/2,40]],f:u=>{boitier.position.z=-70*(1-ease(clamp(u*1.7)));boitier.position.y=10*(1-ease(clamp(u*2.5-1.5)))}},
  {show:['tel'],solo:1,cam:SOLO,f:u=>explode(1-ease(clamp(u*1.3)))},
- {show:[...CASE,...BACK,'vis','tel'],cam:[[P.W*1.5,P.H*.9,-P.W*1.7],[0,P.H*.35,20]],f:u=>setOut(1-ease(clamp(u*1.3)))}
+ {show:[...ALL,'tel'],cam:[[P.W*1.5,P.H*.9,-P.W*1.7],[0,P.H*.35,20]],f:u=>setOut(1-ease(clamp(u*1.3)))}
 ];
 let stepI=0,stepT=0;
 function setStep(i){

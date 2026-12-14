@@ -7,9 +7,10 @@ from the sides and charge on magnetic connectors.
 Same frame as matrix_enclosure.py: x horizontal (+x is on the LEFT seen from the front),
 y up from the bottom, z depth (0 = front face). The remotes are in remote.py.
 
-Printed parts: the front shell (face down; black body + blue façade + white lines on an AMS,
-or single colour) and the back plate (wall side down). The grid and the diffuser come from
-matrix_enclosure.py. export.py writes the STL files, fit_check.py checks the assembly.
+Printed parts: the body of the shell (face down, one colour), a removable façade plate in front of
+it (face down; blue + white lines on an AMS), held by magnet pairs and centred by pins, and the back
+plate (wall side down). The grid and the diffuser come from matrix_enclosure.py (one two-colour
+object on an AMS). export.py writes the STL files, fit_check.py checks the assembly.
 """
 import numpy as np
 
@@ -34,6 +35,15 @@ MINI_X = 30.0           # mini buttons this far from the centre, above the scree
 MINI_Z = 21.0           # their depth (behind the panels)
 LABELS = {1: "undo", -1: "reset"}   # side (+x = left seen from the front) -> label in the white inlay
 LABEL_SIZE = 6.0        # font size (bold), ~4.5 mm tall
+# removable façade plate in front of the body (z from -FACADE_T to 0)
+FACADE_T = 1.6          # 0.6 mm inlay (blue + white lines) + 1 mm blue
+FACADE_CHAMFER = (67.0, 45.0)   # window chamfer: wide on the sides (players), 45° top and bottom
+FMAG_D = 8.0            # magnet pairs: one flush with the body front, one flush with the plate back
+FMAG_BODY_T = 2.0       # body magnet thickness (in a 2.4 mm face: a ledge at the back holds it)
+FMAG_PLATE_T = 1.0      # plate magnet thickness (leaves FACADE_T - FMAG_PLATE_T - 0.1 of skin in front)
+FMAG_CLEAR = 0.2        # on the diameter
+FMAG_RECESS = 0.1       # glue the magnets this far below the surface, so the plate sits flat
+PIN_D, PIN_L = 4.0, 1.4 # centring pins on the back of the plate (they carry its weight)
 # USB cable: notch in the left wall (seen from the front), above the bay
 USB_NOTCH = (12.0, 26.0, 14.0)      # from y = CEIL_TOP + 12 to + 26, 14 mm deep from the back edge
 VENTS = 9               # slots in the back plate, above the board
@@ -65,6 +75,13 @@ BOSS_POS = [(sx * BOSS_X, CEIL_TOP + me.BOSS_D / 2 + 0.5) for sx in (-1, 1)] + \
 PILLARS = [(sx * me.SCREEN / 4, YC + sy * me.SCREEN / 4) for sx in (-1, 1) for sy in (-1, 1)]
 Z_PANEL_BACK = me.LIP_T + me.STACK
 PILLAR_GAP = D - Z_PANEL_BACK
+FMAG_POS = [(sx * (W / 2 - 12), y) for sx in (-1, 1) for y in (75.0, 172.0)] + \
+           [(sx * 50.0, H - 5.1) for sx in (-1, 1)] + [(sx * 40.0, BAY_MID) for sx in (-1, 1)]
+PIN_POS = [(sx * (W / 2 - 12), 125.0) for sx in (-1, 1)] + [(sx * 60.0, BAY_MID) for sx in (-1, 1)]
+OPEN = me.WINDOW / 2 + me.LIP_T * np.tan(np.radians(me.CHAMFER_ANGLE))   # body window at the front, half
+FW0 = OPEN + 0.3                            # façade window at its back face, half
+FWX = FW0 + FACADE_T * np.tan(np.radians(FACADE_CHAMFER[0]))   # ... at its front face
+FWY = FW0 + FACADE_T * np.tan(np.radians(FACADE_CHAMFER[1]))
 KEY_Y = H - 40.0                            # wall keyholes
 ESP_Y_USB = YC - me.ESP_L / 2               # board centred behind the screen, USB towards the bottom
 
@@ -119,7 +136,37 @@ def shell():
     # USB cable notch in the left wall, from the back edge
     y0, y1, dz = USB_NOTCH
     c = c - box(W / 2 - WALL - 1, W / 2 + 1, CEIL_TOP + y0, CEIL_TOP + y1, D - dz, D + 1)
+    # façade: magnet seats (a ledge behind holds the magnet) and pin holes
+    for x, y in FMAG_POS:
+        c = c - cyl(x, y, -0.01, FMAG_BODY_T + FMAG_RECESS, FMAG_D + FMAG_CLEAR) - cyl(x, y, 0, FACE + 0.01, FMAG_D - 2)
+    for x, y in PIN_POS:
+        c = c - cyl(x, y, -0.01, PIN_L + 0.2, PIN_D + 0.4)
     return c
+
+
+def facade_window():
+    return Manifold.hull_points(np.array(
+        [[sx * FW0, YC + sy * FW0, 0.01] for sx in (-1, 1) for sy in (-1, 1)] +
+        [[sx * FWX, YC + sy * FWY, -FACADE_T - 0.01] for sx in (-1, 1) for sy in (-1, 1)]))
+
+
+def facade():
+    """the removable plate in front of the body, z from -FACADE_T to 0, pins towards +z"""
+    p = outline(-FACADE_T, 0) - facade_window()
+    for sx in (-1, 1):   # the same slot as the body for the remotes' buttons
+        p = p - box(sx * (REM_BX - SLOT_H / 2), sx * (W / 2 + 1), BAY_MID - SLOT_H / 2, BAY_MID + SLOT_H / 2,
+                    -FACADE_T - 1, 1)
+    for x, y in FMAG_POS:
+        p = p - cyl(x, y, -FMAG_PLATE_T - FMAG_RECESS, 0.01, FMAG_D + FMAG_CLEAR)
+    for x, y in PIN_POS:
+        p = p + cyl(x, y, 0, PIN_L, PIN_D)
+    return p
+
+
+def magnets():
+    """the magnets of the façade: (in the body, in the plate)"""
+    return (union([cyl(x, y, FMAG_RECESS, FMAG_RECESS + FMAG_BODY_T, FMAG_D) for x, y in FMAG_POS]),
+            union([cyl(x, y, -FMAG_RECESS - FMAG_PLATE_T, -FMAG_RECESS, FMAG_D) for x, y in FMAG_POS]))
 
 
 def text_cs(txt, x, ytop, size=LABEL_SIZE):
@@ -136,16 +183,16 @@ def text_cs(txt, x, ytop, size=LABEL_SIZE):
 
 
 def deco_white():
-    """white inlay of the façade: edge, frame around the screen, centre line, button labels"""
+    """white inlay of the façade plate: edge, frame around the screen, centre line, button labels"""
     t = me.DECO_LINE
     def ring(w, h, r, th):
         return rrect(w, h, r) - rrect(w - 2 * th, h - 2 * th, max(r - th, 0.3))
     edge = ring(W - 3.0, H - 3.0, me.CORNER_R - 1.5, 2.0).translate((0, H / 2))
-    half = POCKET / 2 + 1.5
-    frame = ring(2 * half + t, 2 * half + t, 0.5, t).translate((0, YC))
-    line = CrossSection.square((t, YC - half - 3.5 + 0.2)).translate((-t / 2, 3.5 - 0.1))
+    hx, hy = FWX + 0.5 + t, FWY + 0.5 + t      # frame just outside the window of the plate
+    frame = (rrect(2 * hx, 2 * hy, 0.5) - rrect(2 * hx - 2 * t, 2 * hy - 2 * t, 0.3)).translate((0, YC))
+    line = CrossSection.square((t, YC - hy - 3.5 + 0.2)).translate((-t / 2, 3.5 - 0.1))
     # labels in the band above the screen, right under the mini buttons
-    band0, band1 = YC + half + t / 2, H - 3.5
+    band0, band1 = YC + hy, H - 3.5
     labels = [text_cs(txt, sx * MINI_X, (band0 + band1) / 2 + 2.3) for sx, txt in LABELS.items()]
     return union_cs([edge, frame, line] + labels)
 
@@ -157,11 +204,13 @@ def union_cs(lst):
     return res
 
 
-def facade_colours(c):
-    """splits the shell into: black body, blue façade inlay, white lines inlay"""
-    layer = c ^ box(-W, W, -1, H + 1, -1, me.DECO_T)
-    white = layer ^ deco_white().extrude(me.DECO_T + 2).translate((0, 0, -1))
-    return c - layer, layer - white, white
+def facade_colours(p):
+    """splits the façade plate into: blue, white lines inlay (the first DECO_T at its front)"""
+    white = p ^ deco_white().extrude(me.DECO_T + 1).translate((0, 0, -FACADE_T - 1))
+    return p - white, white
+
+
+LABEL_BAND = H - 3.5 - (YC + FWY + 0.5 + me.DECO_LINE)   # room for the labels above the screen
 
 
 # ------------------------------------------------------------------ BACK PLATE
@@ -250,7 +299,8 @@ def dims():
                 PITCH=me.LED_PITCH, SCREEN=me.SCREEN, STACK=me.STACK, GRID_H=me.GRID_H, DIFF_T=me.DIFF_T,
                 PILLARS=PILLARS, BOSS_POS=BOSS_POS, KEY_X=me.KEY_X, KEY_Y=KEY_Y, KEY_TRAVEL=me.KEY_TRAVEL,
                 ESP_Y=ESP_Y_USB, ESP_L=me.ESP_L, ESP_W=me.ESP_W, ESP_HEIGHT=me.ESP_HEIGHT,
-                CEIL_TOP=CEIL_TOP, USB_NOTCH=USB_NOTCH, FOAM=me.FOAM)
+                CEIL_TOP=CEIL_TOP, USB_NOTCH=USB_NOTCH, FOAM=me.FOAM,
+                FACADE_T=FACADE_T, FMAG_POS=FMAG_POS, PIN_POS=PIN_POS)
 
 
 if __name__ == "__main__":

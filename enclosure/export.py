@@ -46,11 +46,15 @@ def write_json_mesh(m, path):
 
 def print_parts():
     """every printed file, laid flat in its print orientation"""
-    shell = cs.shell()
-    out = {"1_case_shell": me.lay_flat(shell)}                                       # face down
-    names = ("multicolour/1a_case_black", "multicolour/1b_case_blue", "multicolour/1c_case_white")
-    out.update(zip(names, lay_flat_group(list(cs.facade_colours(shell)))))          # AMS, face down
-    out["2_grid"] = me.lay_flat(me.grid())                                          # notches up
+    out = {"1_case_body": me.lay_flat(cs.shell())}                                  # face down, one colour
+    plate = cs.facade()
+    out["2_facade"] = me.lay_flat(plate)                                             # face down, pins up
+    names = ("multicolour/2a_facade_blue", "multicolour/2b_facade_white")
+    out.update(zip(names, lay_flat_group(list(cs.facade_colours(plate)))))           # AMS
+    # screen filter: the black grid printed straight onto the white diffuser, notches up (AMS)
+    names = ("multicolour/3a_screen_grid_black", "multicolour/3b_screen_diffuser_white")
+    out.update(zip(names, lay_flat_group([me.grid().translate((0, 0, me.DIFF_T)), me.diffuser()])))
+    out["3_grid"] = me.lay_flat(me.grid())                                           # without AMS: two parts
     out["3_diffuser_white"] = me.lay_flat(me.diffuser())
     out["4_case_back"] = me.lay_flat(cs.back(), flip=True)                          # wall side down
     front = rm.front_shell()
@@ -65,10 +69,12 @@ def print_parts():
 def assembly_meshes():
     """meshes in the assembly frame for the viewer (the grid and the diffuser start at z = 0:
     the page moves them back by LIP_T); the remote parts in the remote's own frame"""
-    black, blue, white = cs.facade_colours(cs.shell())
+    blue, white = cs.facade_colours(cs.facade())
+    mag_body, mag_plate = cs.magnets()
     rb, rf, rw = rm.facade_colours(rm.front_shell())
     return {
-        "assembly/shell_black": black, "assembly/shell_blue": blue, "assembly/shell_white": white,
+        "assembly/body": cs.shell(), "assembly/facade_blue": blue, "assembly/facade_white": white,
+        "assembly/mag_body": mag_body, "assembly/mag_plate": mag_plate,
         "assembly/back": cs.back(),
         "assembly/diffuser": me.diffuser().translate((0, cs.YC, 0)),
         "assembly/grid": me.grid().translate((0, cs.YC, me.DIFF_T)),
@@ -88,7 +94,7 @@ def main():
         b = t.bounds
         print(f"{name:38s} {b[1][0]-b[0][0]:6.1f} x {b[1][1]-b[0][1]:6.1f} x {b[1][2]-b[0][2]:5.1f} mm"
               f"  {t.volume/1000:6.1f} cm3")
-    print(f"Case: {cs.W:.1f} x {cs.H:.1f} x {cs.D + cs.BACK_T:.1f} mm, remote: {rm.L} x {rm.H} x {rm.T} mm")
+    print(f"Case: {cs.W:.1f} x {cs.H:.1f} x {cs.D + cs.BACK_T + cs.FACADE_T:.1f} mm, remote: {rm.L} x {rm.H} x {rm.T} mm")
     if site:
         for sub in ("print", "assembly", "remote"):
             os.makedirs(os.path.join(site, "mesh", sub), exist_ok=True)

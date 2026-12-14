@@ -11,18 +11,18 @@ A home-made wall scoreboard:
 
 ## Printed parts (`enclosure/stl/`)
 
-The case is 223 × 194.6 × 45 mm. A remote is 102 × 44 × 31 mm. Every part prints without supports (tuned for a Bambu Lab P2S). Weights and times are estimates from the volumes: trust your slicer.
+The case is 223 × 194.6 × 46.6 mm: a black body that holds everything, and a 1.6 mm blue and white façade held on by magnets, that you can take off and reprint without touching the rest. A remote is 102 × 44 × 31 mm. Every part prints without supports (tuned for a Bambu Lab P2S). Weights and times are estimates from the volumes: trust your slicer.
 
 | Plate | File | Material | On the bed | ≈ Weight / time |
 |---|---|---|---|---|
-| 1 | `multicolour/1a_case_black`, `1b_case_blue`, `1c_case_white` | PLA black, blue, white (AMS), one object | front face down | 140 g / 5 h 30 |
+| 1 | `1_case_body` | black PLA, no colour change | front face down | 125 g / 4 h 40 |
 | 2 | `4_case_back` | PLA | wall side down | 111 g / 4 h |
-| 3 | `2_grid` | matte black PLA | notches up | 37 g / 2 h |
-| 3 | `3_diffuser_white` | white PLA: 3 layers of 0.2 mm, 100 % infill, concentric | flat | 13 g / 35 min |
-| 4 | `remote/multicolour/5a…5c_remote_*` ×2 | PLA black, blue, white (AMS) | face down | 23 g / 1 h 10 each |
-| 4 | `remote/6_remote_back` ×2 | PLA | outer face down, magnet pockets up | 10 g / 25 min each |
+| 3 | `multicolour/2a_facade_blue`, `2b_facade_white` | PLA blue, white (AMS), one object, 100 % infill | front face down, pins up | 40 g / 1 h 30 |
+| 4 | `multicolour/3b_screen_diffuser_white`, `3a_screen_grid_black` | PLA white then matte black (AMS), one object: the grid prints on the diffuser | diffuser down, notches up | 50 g / 2 h 30 |
+| 5 | `remote/multicolour/5a…5c_remote_*` ×2 | PLA black, blue, white (AMS) | face down | 23 g / 1 h 10 each |
+| 5 | `remote/6_remote_back` ×2 | PLA | outer face down, magnet pockets up | 10 g / 25 min each |
 
-Without an AMS, print `1_case_shell` and `remote/5_remote_front` (one colour) instead of the multicolour files.
+Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `3_diffuser_white` (3 layers of 0.2 mm, 100 %, concentric) plus `3_grid` (matte black) as two parts.
 
 ## Bill of materials
 
@@ -38,6 +38,9 @@ Without an AMS, print `1_case_shell` and `remote/5_remote_front` (one colour) in
 | 2 | 0.5 A resettable fuse (PTC) | one per connector |
 | 1 | 330 Ω resistor, 1000 µF 10 V capacitor | LED data line, LED 5 V |
 | 1 | USB-C cable and 5 V 3 A charger | 2 A for the LEDs, 0.5 A per remote |
+| 8 | neodymium magnets Ø8 × 2 mm | glued into the body (the same as the remotes) |
+| 8 | neodymium magnets Ø8 × 1 mm | glued into the façade |
+| – | cyanoacrylate or epoxy glue | magnets, connectors |
 | 4 | M3 × 10 countersunk screws | self-tapping into the bosses |
 | 4 | adhesive foam pads Ø10 × 2 mm | on the pillars, they press the panels |
 | 1 | small cable tie | USB cable strain relief |
@@ -60,53 +63,28 @@ Without an AMS, print `1_case_shell` and `remote/5_remote_front` (one colour) in
 
 ## Assembly
 
-1. **Top buttons.** Snap the two arcade buttons into the top edge. Screw in the mini buttons: undo on the left, reset on the right (seen from the front).
-2. **Charging connectors.** Solder 4 wires to the flat half of each connector, wired GND / 5 V / 5 V / GND. Run them up the channel of the central block. Glue the connector into its pocket, flush, facing the bay.
-3. **Diffuser.** Shell face down: the diffuser goes to the bottom of the guide frame.
-4. **Grid.** Notches towards you (towards the LEDs).
+1. **Façade magnets.** Glue 8 Ø8 × 2 magnets into the seats on the front of the body and 8 Ø8 × 1 into the pockets behind the façade, 0.1 mm below the surface. All body magnets with the same pole facing forward, all façade magnets with the opposite pole facing back: check with a loose magnet before the glue sets.
+2. **Top buttons.** Snap the two arcade buttons into the top edge. Screw in the mini buttons: undo on the left, reset on the right (seen from the front).
+3. **Charging connectors.** Solder 4 wires to the flat half of each connector, wired GND / 5 V / 5 V / GND. Run them up the channel of the central block. Glue the connector into its pocket, flush, facing the bay.
+4. **Screen filter.** Body face down: the filter goes to the bottom of the guide frame, white side against the face, grid notches towards you.
 5. **Panels.** LEDs towards the grid. Chain order, seen from the front: 1 bottom right, 2 bottom left, 3 top right, 4 top left.
 6. **Foam.** Stick a pad on each of the 4 pillars of the back.
 7. **Board.** Snap the Lolin C3 Mini into the back: pins towards the back, USB towards the bottom.
 8. **Wiring.** See the table below. The USB cable enters through the notch in the left side, above the bay; tie it to the anchor.
 9. **Close.** Four M3 screws: two above the bay, two above the screen.
-10. **Wall.** Two screws 100 mm apart, level, standing **5.8 mm** out of the wall. Hook the keyholes and let the case slide down 10 mm: the screws end 30 mm below the top edge. Leave ~13 cm free on each side to slide the remotes out.
-11. **Remotes.** For each one:
+10. **Façade.** Offer it up to the body: the 4 pins find their holes and the magnets pull it flat. To remove it, pull it towards you from the bottom edge.
+11. **Wall.** Two screws 100 mm apart, level, standing **5.8 mm** out of the wall. Hook the keyholes and let the case slide down 10 mm: the screws end 30 mm below the top edge. Leave ~13 cm free on each side to slide the remotes out.
+12. **Remotes.** For each one:
     - glue the 4 magnets into the back;
     - snap the button into the face;
     - wire the board (table below), battery below the board;
     - glue the spring connector at the inner end;
     - close with 4 M2 screws.
-12. **Store them.** Slide each remote in from the side, button facing out. The right one goes in upside down, which the symmetric connector allows. To take one out: thumb on the face, finger in the groove of the back, pull.
+13. **Store them.** Slide each remote in from the side, button facing out. The right one goes in upside down, which the symmetric connector allows. To take one out: thumb on the face, finger in the groove of the back, pull.
 
-### Case wiring (Lolin C3 Mini)
+### Removable façade
 
-| What | Pin | How |
-|---|---|---|
-| LED data | GPIO 4 | through 330 Ω to DIN of panel 1, then DOUT → DIN. Each panel starts at its bottom-right LED (seen from the front), rows right to left. If yours differ, adapt `panel()` and `xy()` in `firmware/scoreboard/src/scoreboard.cpp` |
-| LED power | 5V, GND | to every panel; 1000 µF across 5 V / GND at panel 1 |
-| left arcade button | GPIO 5 | to GND; its LED: + to 5 V, − to GND (always on) |
-| right arcade button | GPIO 6 | to GND; LED as above |
-| undo | GPIO 7 | to GND |
-| reset | GPIO 10 | to GND, hold 2 s |
-| charging connectors | 5V, GND | 5 V → 0.5 A fuse → the two middle pins; GND → the two outer pins |
-
-### Remote wiring (LOLIN32)
-
-| What | Pin | How |
-|---|---|---|
-| button contact | GPIO 12 | to GND (wakes the board) |
-| button LED | GPIO 25 | LED + to battery +. LED − to the NPN collector, emitter to GND. Base ← 1 kΩ ← GPIO 25; 100 kΩ from base to GND |
-| plug detection | GPIO 33 | connector 5 V → 680 kΩ → GPIO 33 → 1 MΩ → GND, 100 nF across |
-| battery level | GPIO 35 | battery + → 1 MΩ → GPIO 35 → 1 MΩ → GND, 100 nF across |
-| charging | USB-C | connector GND / 5 V / 5 V / GND → cut USB-C cable (red 5 V, black GND) plugged into the board |
-
-A "5 V" LED has its resistor built in and is dimmer at 3.7–4.2 V. Try it on the battery before closing; if it is too pale, replace its resistor with 47 Ω.
-
-Button LED behaviour (remote firmware, coming next):
-- docked and charging: the LED breathes;
-- docked and full: steady;
-- taken out: on for 5 s, then the remote sleeps;
-- each press: one flash when the scoreboard got it, three quick flashes when it did not.
+All the structure is in the black body: the 1 mm lip in front of the diffuser, the guide frame, the bay. The façade is only a 1.6 mm skin, so no light can leak between the two. 8 magnet pairs spread around the edge hold it flat (~0.8 kg each, ~6 kg for a 40 g plate); 4 Ø4 pins centre it and carry its weight. Its window is chamfered at 67° on the sides, so a player at the end of the table still sees the last LED column, and the white labels are 5.6 mm tall.
 
 > **Power**: 256 LEDs at full white can draw ~15 A. The firmware limits them with `FastLED.setMaxPowerInVoltsAndMilliamps(5, 2000)`.
 
@@ -120,7 +98,7 @@ The sizes of the bought parts are assumed: measure yours.
   - battery: `BATT`;
   - magnets: `MAG_D`, `MAG_T`, and their spacing `MAG_POS`.
 - `enclosure/matrix_enclosure.py`: LED pitch, screen stack, ESP32 board, wall keyholes.
-- `enclosure/case.py`: the case itself.
+- `enclosure/case.py`: the case itself; façade magnets `FMAG_D`, `FMAG_BODY_T`, `FMAG_PLATE_T`, their positions `FMAG_POS`, the pins `PIN_D`, `PIN_POS`, the plate thickness `FACADE_T`.
 
 ```sh
 pip install manifold3d trimesh numpy matplotlib
