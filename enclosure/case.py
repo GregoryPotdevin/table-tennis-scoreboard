@@ -44,15 +44,19 @@ FMAG_PLATE_T = 0.95     # plate: one Ø8 x 1 magnet (0.95 mm measured) (leaves F
 FMAG_CLEAR = 0.2        # on the diameter
 FMAG_RECESS = 0.1       # glue the magnets this far below the surface, so the plate sits flat
 PIN_D, PIN_L = 4.0, 1.4 # centring pins on the back of the plate (they carry its weight)
-# USB-C input: a small 2-pin power module (5.1 kOhm on CC) in the central block between the remotes,
-# its socket flush with the bottom face, near the front: plug in from below with the case on the wall,
-# or on a table (a right-angle plug clears the table). Slid in from the front (the façade hides it),
-# two wires go up the connectors' channel to the power board. Measure yours: sizes vary.
+# USB-C input: a small 2-pin power module (5.1 kOhm on CC) glued at the top of a tunnel in the back
+# plate's bay block, in the middle, socket facing down. The tunnel is open under the case and, below the
+# kickstand's crossbar, at the back (it extends the kickstand's pull notch): a straight plug goes in
+# entirely. On the wall the cable leaves downwards; on a table (kickstand out) it leaves backwards
+# through the rear opening, to a power bank lying between the case and the crossbar.
+# Two wires go up through a notch in the bay ceiling to the power board. Measure yours: sizes vary.
 USB_PCB = (12.0, 12.0, 1.6)      # module board: width (x), length (y), thickness
 USB_REC = (8.94, 3.26)           # USB-C receptacle (standard), mounted on the board's back face
-USB_OVER = 1.0                   # receptacle sticks out past the board's edge (= ledge under the board)
-USB_Z0 = 1.0                     # board's front face (behind the body's front face, under the façade)
+USB_OVER = 1.0                   # receptacle sticks out past the board's edge
+USB_MOUTH = 30.0                 # height of the socket's mouth above the bottom face
+PLUG = (12.4, 6.6, 22.0)         # straight plug overmold: width, thickness, length with strain relief
 USB_CLR = 0.25
+USB_REAR_W = 20.0                # rear opening width (= the kickstand's pull notch)
 # power board: a 40 x 60 perfboard on 4 posts of the back, beside the screen on the USB side. It takes the
 # 5 V in (USB-C power module, 5.1 kOhm on CC) and spreads it: panels, Lolin C3 Mini (5V pin), fuses to the
 # charging connectors. It also carries the 1000 uF capacitor and the 330 Ohm data resistor.
@@ -117,7 +121,9 @@ PB_X0 = W / 2 - WALL - 1.0 - PB[0]          # power board, along the left wall (
 PB_Y0 = CEIL_TOP + 48.2                     # power board, beside the screen
 PB_Z1 = D - PB_POST                         # its back face (solder side, towards the wall)
 PB_HOLES = [(PB_X0 + dx, PB_Y0 + dy) for dx in (2.5, PB[0] - 2.5) for dy in (2.5, PB[1] - 2.5)]
+USB_Z0 = BLOCK_Z + 0.1                          # board's front face, just behind the bay block's face
 USB_ZR = USB_Z0 + USB_PCB[2] + USB_REC[1] / 2   # receptacle axis depth
+USB_TUN = (PLUG[0] / 2 + 0.4, USB_ZR - PLUG[1] / 2 - 0.4, USB_ZR + PLUG[1] / 2 + 0.4)  # tunnel: |x|, z0, z1
 
 
 def outline(z0, z1, inset=0.0):
@@ -175,15 +181,10 @@ def shell():
                     zc - CONN[1] / 2 - 0.1, zc + CONN[1] / 2 + 0.1)
     # wire channel from the connectors up through the ceiling
     c = c - box(-CENTRE / 2 + CONN_DEPTH, CENTRE / 2 - CONN_DEPTH, BAY_MID - 2, CEIL_TOP + 1, zc - 5, zc + 5)
-    # USB-C module: pocket open at the front (slid in before the façade), socket opening in the bottom face,
-    # and a channel from its pads up to the connectors' wire channel
-    pw, pl, pt = USB_PCB
-    zb = USB_Z0 + pt + USB_REC[1] + USB_CLR             # back of the receptacle
-    c = c - box(-pw / 2 - USB_CLR, pw / 2 + USB_CLR, USB_OVER, USB_OVER + pl + USB_CLR, -1, zb)
-    c = c - rrect(USB_REC[0] + 2 * USB_CLR, USB_REC[1] + 2 * USB_CLR, 0.45 * USB_REC[1] + USB_CLR) \
-        .extrude(USB_OVER + 2).rotate((-90, 0, 0)).translate((0, -1, USB_ZR))
-    c = c - box(-USB_REC[0] / 2 - USB_CLR, USB_REC[0] / 2 + USB_CLR, -1, USB_OVER + 0.01, -1, USB_ZR)
-    c = c - box(-2, 2, USB_OVER + pl - 3, BAY_MID, USB_Z0 + 1, zc + 5)
+    # USB-C tunnel: opening in the bottom wall (open at the back edge), notch in the bay ceiling for the wires
+    tx, tz0, tz1 = USB_TUN
+    c = c - box(-tx, tx, -1, WALL + 0.5, tz0, D + 1)
+    c = c - box(-3.0, 3.0, CEIL - 0.5, CEIL_TOP + 1, USB_Z0 - 0.5, D + 1)
     # façade: magnet seats (a ledge behind holds the magnet) and pin holes
     for x, y in FMAG_POS:
         c = c - cyl(x, y, -0.01, FMAG_BODY_T + FMAG_RECESS, FMAG_D + FMAG_CLEAR) - cyl(x, y, 0, FACE + 0.01, FMAG_D - 2)
@@ -325,6 +326,15 @@ def back():
     d = union([d] + feats)
     for x, y in PB_HOLES:
         d = d - cyl(x, y, PB_Z1 - 1, zi + 0.5, 1.6)
+    # USB-C tunnel up the bay block (open towards the body: the module drops in from the front), its
+    # pocket at the top, the wires' channel up to the ceiling, and the rear opening below the crossbar
+    tx, tz0, tz1 = USB_TUN
+    pw, pl, pt = USB_PCB
+    d = d - box(-tx, tx, -1, USB_MOUTH, BLOCK_Z - 1, tz1)
+    d = d - box(-pw / 2 - USB_CLR, pw / 2 + USB_CLR, USB_MOUTH - 0.5, USB_MOUTH + USB_OVER + pl + USB_CLR,
+                BLOCK_Z - 1, USB_Z0 + pt + USB_REC[1] + USB_CLR)
+    d = d - box(-3.0, 3.0, USB_MOUTH, CEIL + 1, BLOCK_Z - 1, USB_Z0 + pt + 1.5)
+    d = d - box(-USB_REAR_W / 2, USB_REAR_W / 2, -1, KICK_Y[0] + KICK_BAR + KICK_CLR, tz0, D + BACK_T + 1)
     # kickstand flush recess in the back plate (z = D .. D + BACK_T)
     d = d - box(-kx1 - KICK_CLR, kx1 + KICK_CLR, ky0 - KICK_CLR, ky0 + KICK_BAR + KICK_CLR, zi, D + BACK_T + 1)
     # fingernail pull notch just below the bottom crossbar
@@ -435,7 +445,8 @@ def dims():
                 CEIL=CEIL, CEIL_TOP=CEIL_TOP, FOAM=me.FOAM,
                 FACADE_T=FACADE_T, FMAG_POS=FMAG_POS, PIN_POS=PIN_POS,
                 PB=PB, PB_X0=PB_X0, PB_Y0=PB_Y0, PB_Z1=PB_Z1, PB_PARTS=PB_PARTS,
-                USB_PCB=USB_PCB, USB_REC=USB_REC, USB_OVER=USB_OVER, USB_Z0=USB_Z0, USB_ZR=USB_ZR,
+                USB_PCB=USB_PCB, USB_REC=USB_REC, USB_OVER=USB_OVER, USB_Z0=USB_Z0, USB_ZR=USB_ZR, USB_MOUTH=USB_MOUTH,
+                PLUG=PLUG, USB_TUN=USB_TUN,
                 KICK_Y=KICK_Y, KICK_PIVOT_Z=KICK_PIVOT_Z, KICK_OPEN=KICK_OPEN)
 
 
