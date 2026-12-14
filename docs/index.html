@@ -148,6 +148,13 @@ h2.sub{font-size:24px;margin:24px 0 10px}
 .wire td:nth-child(2){font-weight:600;white-space:nowrap}
 .led td:first-child{white-space:nowrap}
 .dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:#fff6d8;box-shadow:0 0 6px #fff3c0;vertical-align:-1px;margin-right:6px}
+
+.buygrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+.buyview{position:sticky;top:76px;height:300px;min-height:0}
+.buyview .bcap{position:absolute;left:10px;right:10px;bottom:8px;font-size:13px;color:#22413a;background:rgba(255,255,255,.78);border-radius:8px;padding:5px 8px;pointer-events:none}
+#buyt tbody tr[data-i]{cursor:pointer}
+#buyt tbody tr.hl td{background:rgba(255,138,58,.12)}
+@media (max-width:860px){.buygrid{grid-template-columns:1fr}.buyview{grid-row:1;top:100px;height:190px;z-index:3}}
 </style>
 </head>
 <body>
@@ -251,7 +258,10 @@ h2.sub{font-size:24px;margin:24px 0 10px}
   <button class="chip" data-f="all" aria-pressed="true">Tout</button><button class="chip" data-f="todo" aria-pressed="false">À commander</button><button class="chip" data-f="wait" aria-pressed="false">En attente</button><button class="chip" data-f="done" aria-pressed="false">Reçu</button>
   <button class="chip" id="buycopy">Copier ce qui reste à commander</button><span id="buymsg" class="mute" role="status"></span>
  </div>
- <div class="scroll"><table class="buy" id="buyt"></table></div>
+ <div class="buygrid">
+  <div class="scroll"><table class="buy" id="buyt"></table></div>
+  <div class="view buyview" id="bview"><span class="bcap" id="bcap">Survole ou touche une ligne : la pièce s'allume ici.</span></div>
+ </div>
 </div></div>
 
 <!-- ============================================================ INFOS -->
@@ -455,10 +465,12 @@ const BOM=[
 $('#bomt').innerHTML='<thead><tr><th>Qté</th><th>Désignation</th><th>Détail</th><th>Étapes</th></tr></thead><tbody>'
  +BOM.map(([t,rows])=>`<tr><th colspan="4">${t}</th></tr>`+rows.map(r=>`<tr><td>${r[0]?r[0]+'×':''}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')).join('')+'</tbody>';
 // ------------------------------------------------------------ liste d'achats
+let buySel=-1,buyRows=[],buyPick=()=>{};
 {const FIL=['Filament',[['≈ 300 g','PLA noir','corps, dos, télécommandes','–'],['≈ 50 g','PLA bleu','façade, faces des télécommandes','–'],['≈ 30 g','PLA blanc','traits, diffuseur','–'],['≈ 40 g','PLA noir mat','grille','–']]];
  const G=[...BOM.filter(g=>g[0]!=='Pièces imprimées'),FIL];
  const rows=G.flatMap(([t,rs])=>rs.map(r=>{const x2=/×2/.test(t),q=typeof r[0]==='number'?(r[0]?r[0]*(x2?2:1):''):r[0];
    return {g:t.replace(' (×2)',' (les 2)'),q,n:r[1],d:r[2],k:t+'|'+r[1]}}));
+ buyRows=rows;
  let st={};try{st=JSON.parse(localStorage.getItem('ttsb-v1-achats')||'null')||null}catch(e){}
  if(!st){st={};rows.forEach(r=>{if(/en stock/.test(r.d))st[r.k]={c:1,r:1}})}
  const save=()=>{try{localStorage.setItem('ttsb-v1-achats',JSON.stringify(st))}catch(e){}};
@@ -468,11 +480,15 @@ $('#bomt').innerHTML='<thead><tr><th>Qté</th><th>Désignation</th><th>Détail</
   $('#buyt').innerHTML='<thead><tr><th>Qté</th><th>Article</th><th>Commandé</th><th>Reçu</th></tr></thead><tbody>'+rows.map((r,i)=>{
    if(filt!=='all'&&state(r)!==filt)return '';const v=st[r.k]||{};
    const h=r.g!==last?`<tr><th colspan="4">${r.g}</th></tr>`:'';last=r.g;
-   return h+`<tr class="${state(r)}"><td>${r.q===''?'–':r.q+(typeof r.q==='number'?'×':'')}</td><td><b>${r.n}</b><small>${r.d}</small></td>`+
+   return h+`<tr data-i="${i}" class="${state(r)}${i===buySel?' hl':''}"><td>${r.q===''?'–':r.q+(typeof r.q==='number'?'×':'')}</td><td><b>${r.n}</b><small>${r.d}</small></td>`+
     `<td><input type="checkbox" data-i="${i}" data-w="c" aria-label="${r.n} commandé" ${v.c?'checked':''}></td><td><input type="checkbox" data-i="${i}" data-w="r" aria-label="${r.n} reçu" ${v.r?'checked':''}></td></tr>`}).join('')+'</tbody>';
   const n=rows.length,d=rows.filter(r=>state(r)==='done').length,w=rows.filter(r=>state(r)==='wait').length;
   $('#buyn').textContent=`${d} / ${n}`;$('#buybar').style.width=(100*d/n)+'%';
   $('#buyc').textContent=`${w} en attente · ${n-d-w} à commander`}
+ const pick=i=>{if(i===buySel)return;buySel=i;document.querySelectorAll('#buyt tr.hl').forEach(t=>t.classList.remove('hl'));
+  const tr=document.querySelector(`#buyt tr[data-i="${i}"]`);if(tr)tr.classList.add('hl');buyPick(rows[i])};
+ $('#buyt').addEventListener('mouseover',e=>{const tr=e.target.closest('tr[data-i]');if(tr)pick(+tr.dataset.i)});
+ $('#buyt').addEventListener('click',e=>{if(e.target.closest('input'))return;const tr=e.target.closest('tr[data-i]');if(tr)pick(+tr.dataset.i)});
  $('#buyt').addEventListener('change',e=>{const c=e.target;if(!c.dataset.w)return;const r=rows[+c.dataset.i],v=st[r.k]=st[r.k]||{};
   v[c.dataset.w]=c.checked?1:0;if(c.dataset.w==='r'&&c.checked)v.c=1;if(c.dataset.w==='c'&&!c.checked)v.r=0;save();draw()});
  document.querySelectorAll('#buyf [data-f]').forEach(b=>b.addEventListener('click',()=>{filt=b.dataset.f;
@@ -521,6 +537,7 @@ $('#facts').innerHTML=`<div><b>${fr(P.W)} × ${fr(P.H)} × ${fr(P.D+P.BACK_T+P.F
 const mat=(c,o={})=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.7,metalness:.05,side:T.DoubleSide},o));
 const meshFrom=(m,c,o)=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(m.v,3));g.setIndex(m.i);const g2=g.toNonIndexed();g2.computeVertexNormals();return new T.Mesh(g2,c.isMaterial?c:mat(c,o||{}))};
 const at=(o,x,y,z)=>{o.position.set(x,y,z);return o};
+const tag=(o,k)=>{o.userData.k=k;return o};   // nom de la pièce, pour la mettre en avant dans la liste d'achats
 const cylZ=(r1,h,seg=32)=>{const g=new T.CylinderGeometry(r1,r1,h,seg);g.rotateX(Math.PI/2);return g};
 const lights=s=>{s.add(new T.HemisphereLight(0xffffff,0x334440,0.8));const a=new T.DirectionalLight(0xffffff,0.7);a.position.set(-150,250,-300);s.add(a);const b=new T.DirectionalLight(0xffffff,0.45);b.position.set(200,150,300);s.add(b)};
 const GLOW=()=>mat('#fbfaf4',{emissive:'#fff1c8',emissiveIntensity:.45,roughness:.3});
@@ -558,40 +575,41 @@ refresh();
  a.add(at(new T.Mesh(cylZ(12,5,40),GLOW()),0,0,-5.5));
  a.add(at(new T.Mesh(cylZ(16.5,12,40),mat('#e8ecee',{transparent:true,opacity:.8})),0,0,P.WALL+6));
  a.add(at(new T.Mesh(cylZ(13.5,26,32),mat('#dfe5e8',{transparent:true,opacity:.75})),0,0,P.WALL+13));
- GR.boutons.add(a);
+ GR.boutons.add(tag(a,'arcade'));
  const m=new T.Group();m.rotation.x=Math.PI/2;m.position.set(s*P.MINI_X,P.H,P.MINI_Z);
  m.add(at(new T.Mesh(cylZ(7,1.5,32),METAL()),0,0,-.75));
  m.add(at(new T.Mesh(cylZ(8,2,6),METAL('#b8bcc2')),0,0,P.WALL+1));
  m.add(at(new T.Mesh(cylZ(6,22),METAL('#8a9096')),0,0,P.WALL+11));
- GR.boutons.add(m);
+ GR.boutons.add(tag(m,'mini'));
  // moitié plate du connecteur de charge, dans le bloc central
  const zc=P.REM_Z0+15.1,c=new T.Group();c.userData={s,x0:s*(P.CENTRE/2-3)};c.position.x=c.userData.x0;
  c.add(at(new T.Mesh(new T.BoxGeometry(6,4.5,26),mat('#202326',{metalness:.3,roughness:.4})),0,P.BAY_MID,zc));
  [-3.75,-1.25,1.25,3.75].forEach(dz=>c.add(at(new T.Mesh(new T.BoxGeometry(.4,1.4,1.4),METAL('#d4af37')),s*3.05,P.BAY_MID,zc+dz)));
- GR.pogo.add(c);
+ GR.pogo.add(tag(c,'pogo'));
 });
 // mousse au bout des piliers, Lolin C3 Mini, vis M3
-P.PILLARS.forEach(([x,y])=>GR.mousse.add(at(new T.Mesh(cylZ(5,P.FOAM,24),mat('#d9a441')),x,y,zP+P.FOAM/2)));
+P.PILLARS.forEach(([x,y])=>GR.mousse.add(tag(at(new T.Mesh(cylZ(5,P.FOAM,24),mat('#d9a441')),x,y,zP+P.FOAM/2),'foam')));
 const zE=P.D-P.ESP_HEIGHT;
 {const g=GR.esp,yc=P.ESP_Y+P.ESP_L/2;
  g.add(at(new T.Mesh(new T.BoxGeometry(P.ESP_W,P.ESP_L,1.2),mat('#1f5fbf')),0,yc,zE-.6));
  g.add(at(new T.Mesh(new T.BoxGeometry(6,6,1),mat('#222')),0,yc+5,zE-1.7));
  g.add(at(new T.Mesh(new T.BoxGeometry(9,7,3.2),METAL()),0,P.ESP_Y+3.5,zE-2.8));
- [-1,1].forEach(s=>g.add(at(new T.Mesh(new T.BoxGeometry(2.5,20.3,16.5),mat('#222')),s*11.4,yc,zE+8.25)));}
+ [-1,1].forEach(s=>g.add(at(new T.Mesh(new T.BoxGeometry(2.5,20.3,16.5),mat('#222')),s*11.4,yc,zE+8.25)));
+ g.children.forEach(m=>tag(m,'c3'));}
 P.BOSS_POS.forEach(([x,y])=>{const g=new T.Group();g.position.set(x,y,0);
  g.add(at(new T.Mesh(cylZ(1.5,10,12),METAL('#b8bcc2')),0,0,P.D+P.BACK_T-5));
- g.add(at(new T.Mesh(new T.CylinderGeometry(3.3,1.6,1.8,16).rotateX(-Math.PI/2),METAL('#b8bcc2')),0,0,P.D+P.BACK_T-.9));GR.vis.add(g)});
+ g.add(at(new T.Mesh(new T.CylinderGeometry(3.3,1.6,1.8,16).rotateX(-Math.PI/2),METAL('#b8bcc2')),0,0,P.D+P.BACK_T-.9));GR.vis.add(tag(g,'m3'))});
 // mur et vis murales
 {const w=at(new T.Mesh(new T.BoxGeometry(640,420,16),mat('#d8d2c4',{roughness:.95})),0,P.H/2,P.D+P.BACK_T+8);GR.mur.add(w);
  [-1,1].forEach(s=>{const y=P.KEY_Y+P.KEY_TRAVEL,z0=P.D+P.BACK_T-5.8;
-  GR.mur.add(at(new T.Mesh(cylZ(2,6),METAL('#b8bcc2')),s*P.KEY_X,y,z0+3));
-  GR.mur.add(at(new T.Mesh(cylZ(4,2.4,20),METAL('#b8bcc2')),s*P.KEY_X,y,z0+1.2))})}
+  GR.mur.add(tag(at(new T.Mesh(cylZ(2,6),METAL('#b8bcc2')),s*P.KEY_X,y,z0+3),'wallscrew'));
+  GR.mur.add(tag(at(new T.Mesh(cylZ(4,2.4,20),METAL('#b8bcc2')),s*P.KEY_X,y,z0+1.2),'wallscrew'))})}
 // fils et câble, dos ouvert (tubes qui « poussent » pendant l'animation)
 const OPEN=90;
 function tube(pts,c,rad,grp){const cu=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p)));const geo=new T.TubeGeometry(cu,80,rad,8);const m=new T.Mesh(geo,mat(c,{roughness:.5}));m.userData.n=geo.index.count;grp.add(m);return m}
 const zW=zE+16+OPEN,yE=P.ESP_Y+P.ESP_L/2,zc=P.REM_Z0+15.1,zB=P.PB_Z1-P.PB[2]-1+OPEN;
 // module USB-C d'entrée : en haut du tunnel du bloc de la baie (dans le dos), prise vers le bas
-{const [w,l,t]=P.USB_PCB,[rw,rh]=P.USB_REC,ym=P.USB_MOUTH,L=7.35,g=new T.Group();
+{const n0=GR.dos.children.length,[w,l,t]=P.USB_PCB,[rw,rh]=P.USB_REC,ym=P.USB_MOUTH,L=7.35,g=new T.Group();
  // contour en stade (rayon = demi-épaisseur), extrudé le long de la prise
  const stad=(W,H,r)=>{const s=new T.Shape(),a=W/2-r,b=H/2;s.moveTo(-a,-b);s.lineTo(a,-b);s.absarc(a,b-r,r,-Math.PI/2,Math.PI/2,false);
   s.lineTo(-a,b);s.absarc(-a,b-r,r,Math.PI/2,3*Math.PI/2,false);return s};
@@ -611,14 +629,22 @@ const zW=zE+16+OPEN,yE=P.ESP_Y+P.ESP_L/2,zc=P.REM_Z0+15.1,zB=P.PB_Z1-P.PB[2]-1+O
  GR.dos.add(at(new T.Mesh(new T.BoxGeometry(w,l,t),mat('#1f6b45',{roughness:.5})),0,ym+P.USB_OVER+l/2,P.USB_Z0+t/2));
  [[-3,'#e03b2f'],[3,'#1b1b1b']].forEach(([x,c])=>{GR.dos.add(at(new T.Mesh(new T.BoxGeometry(3.4,2.6,.1),METAL('#d9b25a')),x,ym+P.USB_OVER+l-2,P.USB_Z0+t+.05));
   GR.dos.add(at(new T.Mesh(new T.BoxGeometry(1.6,1.2,1.2),METAL('#c8c8c8')),x,ym+P.USB_OVER+l-2,P.USB_Z0+t+.6))});
- [-1,1].forEach(sd=>GR.dos.add(at(new T.Mesh(new T.BoxGeometry(1.6,.8,.5),mat('#222')),sd*4.6,ym+P.USB_OVER+l-5.5,P.USB_Z0+t+.25)));}
+ [-1,1].forEach(sd=>GR.dos.add(at(new T.Mesh(new T.BoxGeometry(1.6,.8,.5),mat('#222')),sd*4.6,ym+P.USB_OVER+l-5.5,P.USB_Z0+t+.25)));
+ GR.dos.children.slice(n0).forEach(m=>tag(m,'usb'));}
 // carte d'alimentation (sur le dos) : plaque à trous, condensateur, résistance, 2 polyfusibles
 {const g=GR.esp,X=P.PB_X0,Y=P.PB_Y0,Z=P.PB_Z1-P.PB[2]/2;
- g.add(at(new T.Mesh(new T.BoxGeometry(P.PB[0],P.PB[1],P.PB[2]),mat('#2e7d4f')),X+P.PB[0]/2,Y+P.PB[1]/2,Z));
- g.add(at(new T.Mesh(cylZ(5,13,24),mat('#1d3f8a')),X+12,Y+44,Z-.8-6.5));
- g.add(at(new T.Mesh(new T.BoxGeometry(6,2.2,2.2),mat('#c9a66b')),X+12,Y+26,Z-2));
- [0,1].forEach(k=>g.add(at(new T.Mesh(cylZ(3.5,2,20),mat('#e2b616')),X+28,Y+20+k*10,Z-6)));
- [[X+30,'#e03b2f'],[X+35,'#1b1b1b']].forEach(([x,c])=>g.add(at(new T.Mesh(new T.BoxGeometry(2.5,40,1),mat(c)),x,Y+34,Z-1.3)));}
+ g.add(tag(at(new T.Mesh(new T.BoxGeometry(P.PB[0],P.PB[1],P.PB[2]),mat('#2e7d4f')),X+P.PB[0]/2,Y+P.PB[1]/2,Z),'pb'));
+ g.add(tag(at(new T.Mesh(cylZ(5,13,24),mat('#1d3f8a')),X+12,Y+44,Z-.8-6.5),'rc'));
+ g.add(tag(at(new T.Mesh(new T.BoxGeometry(6,2.2,2.2),mat('#c9a66b')),X+12,Y+26,Z-2),'rc'));
+ [0,1].forEach(k=>g.add(tag(at(new T.Mesh(cylZ(3.5,2,20),mat('#e2b616')),X+28,Y+20+k*10,Z-6),'fuse')));
+ [[X+30,'#e03b2f'],[X+35,'#1b1b1b']].forEach(([x,c])=>g.add(tag(at(new T.Mesh(new T.BoxGeometry(2.5,40,1),mat(c)),x,Y+34,Z-1.3),'pb')));
+ // 4 vis M2 × 6 : tête côté composants, dans les plots du dos
+ [2.5,P.PB[0]-2.5].forEach(dx=>[2.5,P.PB[1]-2.5].forEach(dy=>{const v=new T.Group();v.position.set(X+dx,Y+dy,0);
+  v.add(at(new T.Mesh(cylZ(1.9,1.3,20),METAL('#b8bcc2')),0,0,Z-P.PB[2]/2-.65));v.add(at(new T.Mesh(cylZ(1,6,12),METAL('#b8bcc2')),0,0,Z-P.PB[2]/2+3));g.add(tag(v,'m2'))}));}
+// 2 axes de charnière M3 × 14 de la béquille, vissés depuis l'extérieur des chapes
+{const [k0,k1]=P.KICK_KNUCKLE;[-1,1].forEach(s=>{const v=new T.Group(),cx=new T.CylinderGeometry(1.5,1.5,14,16).rotateZ(Math.PI/2),hd=new T.CylinderGeometry(2.75,2.75,1.8,24).rotateZ(Math.PI/2);
+ v.add(at(new T.Mesh(cx,METAL('#b8bcc2')),s*(k1+4-7),0,0));v.add(at(new T.Mesh(hd,METAL('#b8bcc2')),s*(k1+4+.9),0,0));
+ v.position.set(0,P.KICK_Y[1],P.KICK_PIVOT_Z);GR.dos.add(tag(v,'m314'))})}
 // un fil : du composant dans le corps (z vers l'avant) à la carte sur le dos ouvert, avec une boucle de service
 const pb=(dx,dy)=>[P.PB_X0+dx,P.PB_Y0+dy,zB],ep=(s,dy)=>[s*11.4,yE+dy,zW];
 function wire(c,a,b,r=.8){const m=[(a[0]+b[0])/2,(a[1]+b[1])/2,62];return tube([a,[a[0],a[1],a[2]+10],m,[b[0],b[1],b[2]-12],b],c,r,GR.fils)}
@@ -645,6 +671,7 @@ const WIRES=[
 [[[-6,P.YC-PC],[6,P.YC-PC]],[[E/2-6,P.YC-4],[-E/2+6,P.YC+4]],[[-6,P.YC+PC],[6,P.YC+PC]]].forEach(([a,b])=>
  [GRN,RED,BLK].forEach((c,k)=>WIRES.push(tube([[a[0],a[1]+k*3,zP+1],[(a[0]+b[0])/2,(a[1]+b[1])/2+k*3,zP+7],[b[0],b[1]+k*3,zP+1]],c,.8,GR.fils))));
 // câble d'alimentation : prise droite enfoncée dans le tunnel, sous le boîtier, au milieu
+GR.cable.userData.k='charger';GR.fils.userData.k='wires';GR.panneaux.userData.k='panel';GR.magB.userData.k='mag';
 const CABLE=tube([[0,-140,P.USB_ZR],[0,-60,P.USB_ZR],[0,P.USB_MOUTH-P.PLUG[2],P.USB_ZR]],'#2a2d31',2,GR.cable);
 GR.cable.add(at(new T.Mesh(new T.BoxGeometry(P.PLUG[0],P.PLUG[2],P.PLUG[1]),mat('#2a2d31')),0,P.USB_MOUTH-P.PLUG[2]/2,P.USB_ZR));
 
@@ -662,17 +689,17 @@ function setKick(u){$('#kick').value=u;const k=u*u*(3-2*u);kickPivot.rotation.x=
  $('#kickv').textContent=u<.02?'repliée':u>.98?'dépliée (écran à 30°)':'en train de s\'ouvrir'}
 Promise.all(['body','facade_blue','facade_white','back','kickstand','diffuser','grid','mag_body','mag_plate'].map(n=>getMesh(`mesh/assembly/${n}.json`)).concat(P.remote_parts.map(n=>getMesh(`mesh/remote/${n}.json`))))
 .then(([sb,fb,fw,bk,ks,df,gr,mb,mp,...rms])=>{
- {const o=meshFrom(sb,'#3a3f46');shellM.push(o);GR.coque.add(o)}
- [[fb,'#1f5fbf'],[fw,'#f2f2ee']].forEach(([m,c])=>{const o=meshFrom(m,c);shellM.push(o);GR.facade.add(o)});
- GR.facade.add(meshFrom(mp,METAL()));GR.magB.add(meshFrom(mb,METAL()));
- const b=meshFrom(bk,'#6b7785');shellM.push(b);GR.dos.add(b);
- const km=meshFrom(ks,'#515c69');km.position.set(0,-P.KICK_Y[1],-P.KICK_PIVOT_Z);shellM.push(km);kickPivot.add(km);
- GR.diffuseur.add(at(meshFrom(df,new T.MeshBasicMaterial({color:'#f4f2ea',transparent:true,opacity:.2,depthWrite:false,side:T.DoubleSide})),0,0,P.LIP_T));
- GR.grille.add(at(meshFrom(gr,'#141414'),0,0,P.LIP_T));
+ {const o=meshFrom(sb,'#3a3f46');shellM.push(o);GR.coque.add(tag(o,'coque'))}
+ [[fb,'#1f5fbf','fac_b'],[fw,'#f2f2ee','fac_w']].forEach(([m,c,k])=>{const o=meshFrom(m,c);shellM.push(o);GR.facade.add(tag(o,k))});
+ GR.facade.add(tag(meshFrom(mp,METAL()),'mag'));GR.magB.add(meshFrom(mb,METAL()));
+ const b=meshFrom(bk,'#6b7785');shellM.push(b);GR.dos.add(tag(b,'dos'));
+ const km=meshFrom(ks,'#515c69');km.position.set(0,-P.KICK_Y[1],-P.KICK_PIVOT_Z);shellM.push(km);kickPivot.add(tag(km,'kick'));
+ GR.diffuseur.add(tag(at(meshFrom(df,new T.MeshBasicMaterial({color:'#f4f2ea',transparent:true,opacity:.2,depthWrite:false,side:T.DoubleSide})),0,0,P.LIP_T),'diff'));
+ GR.grille.add(tag(at(meshFrom(gr,'#141414'),0,0,P.LIP_T),'grid'));
  [1,-1].forEach(s=>{
   const g=new T.Group(),loc=new T.Group();loc.position.set(P.BAY_X0,P.REM_Y0,P.REM_Z0);g.add(loc);
   P.remote_parts.forEach((n,i)=>{const [c,dx,dz,o]=RP[n]||['#888',0,0];
-   const m=meshFrom(rms[i],typeof c==='function'?c():c,o||{});m.userData.ex=[dx,dz];loc.add(m)});
+   const m=meshFrom(rms[i],typeof c==='function'?c():c,o||{});m.userData.ex=[dx,dz];loc.add(tag(m,'r_'+n))});
   if(s<0){g.rotation.z=Math.PI;g.position.y=2*P.BAY_MID}
   g.userData={s,x0:0};rem.push(g);GR.tel.add(g)});
  load.remove();showTab();
@@ -749,13 +776,41 @@ $('#mprev').addEventListener('click',()=>setStep(stepI-1));
 $('#mnext').addEventListener('click',()=>setStep(stepI+1));
 $('#mplay').addEventListener('click',()=>setStep(stepI));
 
+// ---------- liste d'achats : la pièce de la ligne survolée, en couleur dans le boîtier en transparence
+function buyKeys(r){const n=r.n,rem=/télécommande/.test(r.g);
+ const M=[[/noir mat/,['grid']],[/PLA noir/,['coque','dos','kick','r_front_black','r_back']],[/PLA bleu/,['fac_b','r_front_blue']],[/PLA blanc/,['fac_w','diff','r_front_white']],
+  [/Panneau/,['panel']],[/Lolin C3/,['c3']],[/Bouton arcade/,rem?['r_switch','r_bezel','r_cap']:['arcade']],[/poussoir/,['mini']],[/pogo/,['pogo','r_connector']],
+  [/Plaque à trous/,['pb']],[/Module USB-C/,['usb']],[/Polyfusible/,['fuse']],[/330/,['rc']],[/Chargeur|Batterie externe/,['charger']],[/Dupont/,['wires']],
+  [/Aimant/,rem?['r_magnets']:['mag']],[/M3 × 10/,['m3']],[/M3 × 14/,['m314']],[/M2 × 6/,['m2']],[/M2 × 8/,['r_back']],[/Pastille/,['foam']],[/murale/,['wallscrew']],
+  [/LOLIN32|NPN|Résistance|Condensateur/,['r_board']],[/LiPo/,['r_battery']],[/Câble USB-C court/,['r_usb_plug']]];
+ const f=M.find(([re])=>re.test(n));return f?f[1]:[]}
+const BACKK=['c3','pb','fuse','rc','m2','foam','m314','dos','kick','wallscrew'],UNDER=['usb','charger'];
+const keyOf=o=>{for(let x=o;x;x=x.parent)if(x.userData&&x.userData.k)return x.userData.k;return ''};
+let hlOn=false;buyPick=r=>{if(mode==='buy')hl(r)};
+function hlRestore(){if(!hlOn)return;hlOn=false;[boitier,GR.mur].forEach(g=>g.traverse(m=>{if(m.isMesh&&m.userData.b0){if(m.material!==ghost)m.material.dispose();m.material=m.userData.b0;delete m.userData.b0}}))}
+function hl(r){hlRestore();reset();setGhost(false);
+ const keys=r?buyKeys(r):[];$('#bcap').textContent=r?(r.n+(keys.length?'':' (pas dessinée)')):'Survole ou touche une ligne : la pièce s\'allume ici.';
+ GR.cable.visible=keys.includes('charger');GR.fils.visible=keys.includes('wires');GR.mur.visible=keys.includes('wallscrew');
+ if(!keys.length){view34();return}
+ hlOn=true;const box=new T.Box3(),bb=new T.Box3();
+ if(!keys.some(k=>['grid','diff','panel'].includes(k)))GR.grille.visible=GR.diffuseur.visible=false;   // la grille en transparence brouille tout
+ [boitier,GR.mur].forEach(g=>g.traverse(m=>{if(!m.isMesh)return;const k=keyOf(m);
+  if(keys.includes(k)){if(m.visible){bb.setFromObject(m);box.union(bb)}if(m.material.emissive){m.userData.b0=m.material;const h=m.material.clone();h.emissive=new T.Color('#ff7a2a');h.emissiveIntensity=.35;m.material=h}}
+  else{m.userData.b0=m.material;m.material=ghost}}));
+ if(box.isEmpty()){view34();return}
+ const c=box.getCenter(new T.Vector3()),sz=box.getSize(new T.Vector3()).length(),d=Math.max(sz*2.3,150);
+ const dir=keys.some(k=>UNDER.includes(k))?new T.Vector3(.35,-.75,.55):keys.some(k=>BACKK.includes(k))?new T.Vector3(.45,.35,1):new T.Vector3(.55,.35,-.75);
+ if(keys.includes('charger'))c.y=Math.max(c.y,ROOT.y+10);
+ cam.fov=35;cam.updateProjectionMatrix();cam.position.copy(c).addScaledVector(dir.normalize(),d);ctl.target.copy(c);ctl.update()}
 // ---------- un seul rendu WebGL pour le boîtier, déplacé dans l'onglet actif
 let host=null,mode='idle';const rob=new ResizeObserver(size);
 function attach(h){if(host===h)return;if(host)rob.unobserve(host);host=h;h.prepend(r.domElement);rob.observe(h);size()}
 function size(){if(!host)return;const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
 onTab=t=>{if(!rem.length)return;
+ if(t!=='achats')hlRestore();
  if(t==='vue3d'){mode='explore';attach($('#view'));applyExplore();if(solo)camAt(...SOLO);else view34()}
  else if(t==='montage'){mode='montage';attach($('#mview'));setStep(stepI)}
+ else if(t==='achats'){mode='buy';attach($('#bview'));hl(buySel>=0?buyRows[buySel]:null)}
  else{mode='idle';if(t==='fichiers')cards.start()}};
 
 // ---------- vues 3D des pièces à imprimer : un rendu partagé, dessiné dans le canevas de chaque carte
