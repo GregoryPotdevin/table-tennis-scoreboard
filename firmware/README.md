@@ -21,7 +21,7 @@ cd firmware/scoreboard && pio run -t upload
   2 points (every point from 10–10), players change ends each set, and in the deciding set when one of
   them reaches 5 points. Every point is remembered (up to 255) so undo can replay the match without it.
 - Screen layout in `include/led_screen.h`: sets as 2×2 squares in each player's colour, points 7 LEDs tall
-  with no leading zero (5×7 font up to 9, 3×7 from 10), service as a bar under the server's points. After a
+  with no leading zero (4×7 font up to 9, 3×7 from 10), service as a bar under the server's points. After a
   set its score stays up for 3 s with the winner's points blinking; at the end the loser's points dim.
 - Press both buttons (or both remotes) together to start a new match.
 - Optional code, off by default: an iDotMatrix 32×32 display over BLE (`DISABLE_BLE`) and an IR remote

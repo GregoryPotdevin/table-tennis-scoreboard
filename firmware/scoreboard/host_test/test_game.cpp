@@ -102,12 +102,12 @@ int main() {
     sc = screen(e);
     std::printf("7-5, set 3:\n%s\n", sc.c_str());
     CHECK(sc.substr(1 * 17, 16) == "RR............BB");  // sets in each player's colour
-    CHECK(sc.substr(5 * 17, 16) == ".RRRRR....BBBBB.");  // single digits mirrored
+    CHECK(sc.substr(5 * 17, 16) == "..RRRR....BBBB..");  // single digits centred, mirrored
     CHECK(sc.substr(14 * 17, 16).find("BBBB") == 10);   // 12 points: player 1 serves, right
 
     // blink of the set's winner, and the dimmed loser at the end
     sc = screen(e, 2, 0, true);
-    CHECK(sc.substr(5 * 17, 16) == "..........BBBBB.");
+    CHECK(sc.substr(5 * 17, 16) == "..........BBBB..");
     sc = screen(g);  // g: match back to 10-6 in set 5 after undo
     g.addPoint(0);
     sc = screen(g);

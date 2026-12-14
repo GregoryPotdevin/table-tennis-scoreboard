@@ -4,7 +4,7 @@
 // What the 16x16 LED matrix shows:
 //   rows 1-2   sets won: one 2x2 square per set, in the player's colour
 //              (players change ends, so white squares would not say whose they are)
-//   rows 5-11  points, 7 LEDs tall, no leading zero: 0-9 in the 5x7 font centred in
+//   rows 5-11  points, 7 LEDs tall, no leading zero: 0-9 in the 4x7 font centred in
 //              their half, 10 and up in the 3x7 font; the two sides mirror each other
 //   row 14     service: a 4-LED bar under the server's points, in their colour
 // The end of a set keeps its score up a moment, the winner's points blinking.
@@ -23,7 +23,7 @@ inline void drawLedNumber(FrameBuffer<16> &b, Side side, Color c, int n) {
     const int y = 5;
     n %= 100;
     if (n < 10) {
-        b.drawFontBuffer(Position(side == SIDE_LEFT ? 1 : 10, y), c, numbers5x7[n], 5, 7);
+        b.drawFontBuffer(Position(side == SIDE_LEFT ? 2 : 10, y), c, numbers4x7[n], 4, 7);
     } else {
         int x = side == SIDE_LEFT ? 0 : 9;
         b.drawFontBuffer(Position(x, y), c, numbers3x7[n / 10], 3, 7);
