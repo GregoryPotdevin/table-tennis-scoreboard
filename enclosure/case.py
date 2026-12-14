@@ -78,6 +78,8 @@ REM_Z0 = FACE + 0.2                         # front face of a docked remote
 BLOCK_Z = REM_Z0 + REM_T + 0.2              # front of the bay block of the back
 REM_BX = CENTRE / 2 + CLR + rm.BTN_X        # x of a docked remote's button
 SLOT_H = rm.BEZEL + 1.5
+SLOT_EDGE = 1.2                             # white edge around the façade slots, track width
+BADGE_R = 10.5                              # charging badge on the centre line, under the screen
 BOSS_X = W / 2 - WALL - me.BOSS_D / 2 + 0.5
 # screw bosses: two above the bay, two above the screen (out of the way of the arcade nuts)
 BOSS_POS = [(sx * BOSS_X, CEIL_TOP + me.BOSS_D / 2 + 0.5) for sx in (-1, 1)] + \
@@ -167,12 +169,25 @@ def facade_window():
         [[sx * FWX, YC + sy * FWY, -FACADE_T - 0.01] for sx in (-1, 1) for sy in (-1, 1)]))
 
 
+def slot_cs(sx, grow=0.0):
+    """2D outline of the façade slot on side sx: a half circle around the docked button, open to the side"""
+    r = SLOT_H / 2 + grow
+    c = CrossSection.circle(r, 2 * Q).translate((REM_BX, BAY_MID))
+    c = c + CrossSection.square((W / 2 + 2 - REM_BX, 2 * r)).translate((REM_BX, BAY_MID - r))
+    return c if sx > 0 else c.mirror((1, 0))
+
+
+def bolt_cs(x, y, s=0.85):
+    """lightning bolt, mirrored like the labels: the face is seen from -z"""
+    pts = np.array([(1.8, 7), (-3.6, -0.6), (-0.2, -0.6), (-1.8, -7), (3.6, 0.6), (0.2, 0.6)]) * s
+    return CrossSection([pts]).mirror((1, 0)).translate((x, y))
+
+
 def facade():
     """the removable plate in front of the body, z from -FACADE_T to 0, pins towards +z"""
     p = outline(-FACADE_T, 0) - facade_window()
-    for sx in (-1, 1):   # the same slot as the body for the remotes' buttons
-        p = p - box(sx * (REM_BX - SLOT_H / 2), sx * (W / 2 + 1), BAY_MID - SLOT_H / 2, BAY_MID + SLOT_H / 2,
-                    -FACADE_T - 1, 1)
+    for sx in (-1, 1):   # the remotes' button slot, its inner end rounded around the docked button
+        p = p - slot_cs(sx).extrude(FACADE_T + 2).translate((0, 0, -FACADE_T - 1))
     for x, y in FMAG_POS:
         p = p - cyl(x, y, -FMAG_PLATE_T - FMAG_RECESS, 0.01, FMAG_D + FMAG_CLEAR)
     for x, y in PIN_POS:
@@ -211,7 +226,17 @@ def deco_white():
     # labels in the band above the screen, right under the mini buttons
     band0, band1 = YC + hy, H - 3.5
     labels = [text_cs(txt, sx * MINI_X, (band0 + band1) / 2 + 2.3) for sx, txt in LABELS.items()]
-    return union_cs([edge, frame, line] + labels)
+    # charging circuit in the bay band: a white edge around each slot, a bolt in a ring on the centre line,
+    # a track from the ring to each slot
+    disc = CrossSection.circle(BADGE_R, 2 * Q).translate((0, BAY_MID))
+    badge = disc - CrossSection.circle(BADGE_R - SLOT_EDGE, 2 * Q).translate((0, BAY_MID))
+    deco = [edge, frame, line - disc, badge, bolt_cs(0, BAY_MID)] + labels
+    for sx in (-1, 1):
+        x0, x1 = BADGE_R - 0.2, REM_BX - SLOT_H / 2 - 2.6
+        track = CrossSection.square((x1 - x0, SLOT_EDGE)).translate((x0, BAY_MID - SLOT_EDGE / 2))
+        track = track + CrossSection.circle(1.8, Q).translate((x1, BAY_MID))
+        deco += [track if sx > 0 else track.mirror((1, 0)), slot_cs(sx, SLOT_EDGE) - slot_cs(sx)]
+    return union_cs(deco)
 
 
 def union_cs(lst):

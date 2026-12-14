@@ -94,6 +94,8 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 
 All the structure is in the black body: the 1 mm lip in front of the diffuser, the guide frame, the bay. The façade is only a 1.6 mm skin, so no light can leak between the two. 8 magnet pairs spread around the edge hold it flat (~0.5 kg each, ~4 kg for a 40 g plate); 4 Ø4 pins centre it and carry its weight. Its window is chamfered at 67° on the sides, so a player at the end of the table still sees the last LED column, and the white labels are 5.6 mm tall.
 
+Under the screen, the white inlay draws a charging circuit: a lightning bolt in a ring on the centre line, a track to each slot, and a white edge around the slots, whose inner end is rounded around the docked button. An empty slot still looks finished.
+
 ### Case wiring
 
 Everything goes through the **power board**, a 40 × 60 mm perfboard screwed on 4 posts of the back beside the screen. It carries the USB-C input module, a 5 V rail and a GND rail, the 1000 µF capacitor, the 330 Ω data resistor and the two fuses, so the current for the LEDs and the remotes does not go through the Lolin C3 Mini.
