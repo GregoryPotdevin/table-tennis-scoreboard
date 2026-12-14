@@ -39,6 +39,7 @@ MINI_POS = "top"        # "face" (under the arcade buttons) or "top" (on the top
 MINI_TOP_Z = 21.0       # "top": depth of the buttons in the top edge
 LABELS = {1: "undo", -1: "reset"}   # side (+x = left seen from the front) -> label in the white inlay
 LABEL_SIZE = 6.0        # font size (bold), ~4.5 mm tall
+LABEL_ARROW = False     # small arrow pointing up to the button (the text alone, right under it, is cleaner)
 # where the arcade buttons go: "face" (beside the screen) or "top" (on the top edge, above the same spot)
 ARC_POS = os.environ.get("ARC_POS", "top")
 ARC_EXTRA_D = 3.0       # "top": the case gets this much deeper, the Ø38 nut stands in the depth
@@ -180,10 +181,13 @@ def labels(mini):
             out.append(text_cs(txt, x, MINI_Y - 9.5))
         elif ARC_POS == "top":       # one line in the band above the screen, under the button
             band0, band1 = YC + POCKET / 2 + 1.5 + me.DECO_LINE / 2, H - 3.5     # white frame .. white edge
-            out.append(label_line(txt, sx * MINI_X, (band0 + band1) / 2 + 2.3))
-        else:
+            mid = (band0 + band1) / 2 + 2.3
+            out.append(label_line(txt, sx * MINI_X, mid) if LABEL_ARROW else text_cs(txt, sx * MINI_X, mid))
+        elif LABEL_ARROW:
             tip = H - 6.5
             out += [arrow_cs(x, tip), text_cs(txt, x, tip - 8.5)]
+        else:
+            out.append(text_cs(txt, x, H - 6.5))
     res = out[0]
     for cs in out[1:]:
         res = res + cs
