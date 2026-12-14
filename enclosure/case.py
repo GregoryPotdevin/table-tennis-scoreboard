@@ -138,7 +138,7 @@ def shell():
     for sx in (-1, 1):
         # top edge: arcade (flat-topped teardrop, the bridge hides under the bezel) and mini buttons
         c = c - ycyl(sx * ARC_X, ARC_Z, H - WALL - 1, H + 1, ARC_HOLE, teardrop=True, cap=rm.BEZEL / 2 - 0.5)
-        c = c - ycyl(sx * MINI_X, MINI_Z, H - WALL - 1, H + 1, MINI_HOLE, teardrop=True)
+        c = c - ycyl(sx * MINI_X, MINI_Z, H - WALL - 1, H + 1, MINI_HOLE, teardrop=True, cap=6.5)
         # side openings of the bay: open towards the back, so nothing to bridge when printing face down
         c = c - box(sx * (W / 2 - WALL - 1), sx * (W / 2 + 1), WALL, CEIL, FACE, D + 1)
         # front slot for the remote's button collar, from the side to the docked position
@@ -255,14 +255,16 @@ def back():
         feats.append(box(sx * me.KEY_X - 8, sx * me.KEY_X + 8, KEY_Y - 8, KEY_Y + me.KEY_TRAVEL + 10, zi - 4, zi))
     # Lolin C3 Mini cradle, centred behind the screen
     feats += me.esp32_cradle(zi, ESP_Y_USB)
-    # power board posts (M2 pilot holes)
+    # power board posts (M2 x 6 screws through 1.6 mm PCB = 4.4 mm into a 5.5 mm pilot)
     for x, y in PB_HOLES:
-        feats.append(cyl(x, y, PB_Z1, zi, 5.0) - cyl(x, y, PB_Z1 - 1, zi - 1.5, 1.6))
-    # cable tie anchor next to the USB notch
-    ya = CABLE_Y - 2.5
+        feats.append(cyl(x, y, PB_Z1, zi, 5.0))
+    # cable tie anchor under the horizontal cable run (slot along y so the tie wraps around the cable)
     xa = 20.0
-    feats.append(box(xa - 4, xa + 4, ya, ya + 5, zi - 5, zi) - box(xa - 5, xa + 5, ya + 1, ya + 4, zi - 2.2, zi + 0.01))
+    feats.append(box(xa - 2.5, xa + 2.5, CABLE_Y - 4, CABLE_Y + 4, zi - 5, zi) -
+                 box(xa - 1.5, xa + 1.5, CABLE_Y - 5, CABLE_Y + 5, zi - 2.2, zi + 0.01))
     d = union([d] + feats)
+    for x, y in PB_HOLES:
+        d = d - cyl(x, y, PB_Z1 - 1, zi + 0.5, 1.6)
     # USB cable groove down the bay block, open towards the bay
     d = d - box(-CABLE_W / 2, CABLE_W / 2, -1, CEIL + 1, BLOCK_Z - 1, CABLE_Z[1])
     # countersunk M3 screw holes (head towards the wall)
@@ -320,7 +322,7 @@ def dims():
                 PITCH=me.LED_PITCH, SCREEN=me.SCREEN, STACK=me.STACK, GRID_H=me.GRID_H, DIFF_T=me.DIFF_T,
                 PILLARS=PILLARS, BOSS_POS=BOSS_POS, KEY_X=me.KEY_X, KEY_Y=KEY_Y, KEY_TRAVEL=me.KEY_TRAVEL,
                 ESP_Y=ESP_Y_USB, ESP_L=me.ESP_L, ESP_W=me.ESP_W, ESP_HEIGHT=me.ESP_HEIGHT,
-                CEIL_TOP=CEIL_TOP, CABLE_W=CABLE_W, CABLE_Z=CABLE_Z, CABLE_Y=CABLE_Y, FOAM=me.FOAM,
+                CEIL=CEIL, CEIL_TOP=CEIL_TOP, CABLE_W=CABLE_W, CABLE_Z=CABLE_Z, CABLE_Y=CABLE_Y, FOAM=me.FOAM,
                 FACADE_T=FACADE_T, FMAG_POS=FMAG_POS, PIN_POS=PIN_POS,
                 PB=PB, PB_X0=PB_X0, PB_Y0=PB_Y0, PB_Z1=PB_Z1, PB_PARTS=PB_PARTS, USBC_X=USBC_X, USBC_Z=USBC_Z)
 

@@ -192,6 +192,10 @@ def main():
     # screws
     engage = M3_LEN - me.BACK_T
     check("M3 screws engage the bosses", 5 <= engage <= 15, f"{engage:.1f} mm in a 16 mm pilot")
+    pb_engage = 6.0 - cs.PB[2]
+    pb_pilot = (cs.D + 0.5) - cs.PB_Z1
+    check("M2 x 6 power board screws clear pilot bottom", pb_engage < pb_pilot and cs.D + 0.5 < cs.D + me.BACK_T - 1.5,
+          f"{pb_engage:.1f} mm in a {pb_pilot:.1f} mm pilot ({me.BACK_T - 0.5:.1f} mm back wall left)")
     check("wall screw head fits the keyhole pocket", WALL_HEAD_T < 3.0 and WALL_HEAD_D < me.KEY_HEAD,
           f"head {WALL_HEAD_D} x {WALL_HEAD_T} mm, pocket {me.KEY_HEAD} x 3 mm "
           f"-> screw sticks out {me.BACK_T + WALL_HEAD_T + 0.3:.1f} mm from the wall")

@@ -27,26 +27,36 @@ using namespace remote;
 #define LED_CH 0
 // #define DEBUG
 
-// The scoreboard's MAC address (print it with DEBUG on the scoreboard, or WiFi.macAddress()).
+// The scoreboard's MAC address (printed on serial at scoreboard start-up).
 uint8_t scoreboardMac[] = {0xA0, 0x85, 0xE3, 0x4D, 0xD6, 0xDC};
 
 esp_now_peer_info_t peerInfo;
 
-// state shared with the send callback (Wi-Fi task)
-volatile bool sendDone = false;
-volatile bool sendOk = false;
+// state shared with the send callback (Wi-Fi task): match each press by sequence number
+// so an earlier sendHello() or a quick release packet cannot overwrite the press result
+uint32_t queuedSeq = 0;
+volatile uint32_t sentSeq = 0;
+volatile uint32_t pressSeq = 0;
+volatile bool pressDone = false;
+volatile bool pressOk = false;
 bool awaitingPress = false;   // a press was sent, its result decides the flash
 
+const uint32_t DEBOUNCE_MS = 30;
 uint8_t battPct = 100;
 uint32_t battMv = 4200;
-bool docked = false, pressed = false;
-uint32_t lastActivity = 0, undockedAt = 0, blinkAt = 0, lastSend = 0, lastBattRead = 0;
+bool docked = false, pressed = false, lastRawPressed = false;
+uint32_t lastActivity = 0, undockedAt = 0, blinkAt = 0, lastSend = 0, lastBattRead = 0, lastBtnChange = 0;
 bool undockShown = false;
 Blink blink = Blink::None;
 
 void onSent(const uint8_t *mac, esp_now_send_status_t status) {
-    sendOk = status == ESP_NOW_SEND_SUCCESS;
-    sendDone = true;
+    (void)mac;
+    uint32_t seq = sentSeq + 1;
+    sentSeq = seq;
+    if (seq == pressSeq) {
+        pressOk = status == ESP_NOW_SEND_SUCCESS;
+        pressDone = true;
+    }
 }
 
 void setupEspNow() {
@@ -75,20 +85,27 @@ void readBattery() {
 // newPress: the first message of a press; the flash shows whether it was delivered
 void sendButton(bool isPressed, bool newPress) {
     ButtonMsg m{MSG_BUTTON_STATE, (uint8_t)isPressed, battPct};
+    uint32_t nextSeq = queuedSeq + 1;
     if (newPress) {
-        sendDone = false;
+        pressDone = false;
+        pressSeq = nextSeq;
         awaitingPress = true;
     }
-    if (esp_now_send(scoreboardMac, (uint8_t *)&m, sizeof(m)) != ESP_OK && newPress) {
-        sendOk = false;   // not even queued: no callback will come
-        sendDone = true;
+    if (esp_now_send(scoreboardMac, (uint8_t *)&m, sizeof(m)) == ESP_OK) {
+        queuedSeq = nextSeq;
+    } else if (newPress) {
+        pressSeq = 0;
+        pressOk = false;   // not even queued: no callback will come
+        pressDone = true;
     }
     lastSend = millis();
 }
 
 void sendHello() {
     HelloMsg m{MSG_HELLO, battPct};
-    esp_now_send(scoreboardMac, (uint8_t *)&m, sizeof(m));
+    if (esp_now_send(scoreboardMac, (uint8_t *)&m, sizeof(m)) == ESP_OK) {
+        queuedSeq++;
+    }
 }
 
 void setLed(uint8_t level) { ledcWrite(LED_CH, level); }
@@ -111,9 +128,9 @@ void goToSleep() {
 void setup() {
 #ifdef DEBUG
     Serial.begin(115200);
-    Serial.print("MAC ");
-    Serial.println(WiFi.macAddress());
 #endif
+    // Release GPIO 27 from the RTC IO mux after ext0 deep-sleep wake-up before digitalRead()
+    rtc_gpio_deinit(GPIO_NUM_27);
     pinMode(PIN_BUTTON, INPUT_PULLUP);
     analogSetPinAttenuation(PIN_DOCK, ADC_11db);
     analogSetPinAttenuation(PIN_BATT, ADC_11db);
@@ -124,7 +141,13 @@ void setup() {
     readBattery();   // before the radio starts: no voltage dip
     docked = isDocked(readMv(PIN_DOCK));
     setupEspNow();
+#ifdef DEBUG
+    Serial.print("MAC ");
+    Serial.println(WiFi.macAddress());
+#endif
     lastActivity = millis();
+    lastRawPressed = digitalRead(PIN_BUTTON) == LOW;
+    lastBtnChange = lastActivity;
 
     // Waking up takes a few hundred ms: a short tap is often over before loop() reads the
     // pin. The wake-up by the button is itself the press; loop() then sends the real state.
@@ -152,8 +175,13 @@ void loop() {
     // battery, every 10 s, between sends
     if (now - lastBattRead > 10000 && now - lastSend > 50) readBattery();
 
-    // button: send on each change, and every 250 ms while held
-    bool p = digitalRead(PIN_BUTTON) == LOW;
+    // button (debounced): send on each change, and every 250 ms while held
+    bool rawP = digitalRead(PIN_BUTTON) == LOW;
+    if (rawP != lastRawPressed) {
+        lastRawPressed = rawP;
+        lastBtnChange = now;
+    }
+    bool p = (now - lastBtnChange >= DEBOUNCE_MS) ? rawP : pressed;
     if (p != pressed || (p && now - lastSend >= 250)) {
         sendButton(p, p && !pressed);
         lastActivity = now;
@@ -161,13 +189,14 @@ void loop() {
     pressed = p;
 
     // result of the press -> flash pattern
-    if (awaitingPress && sendDone) {
+    if (awaitingPress && pressDone) {
         awaitingPress = false;
-        blink = sendOk ? Blink::Delivered : Blink::NotDelivered;
+        blink = pressOk ? Blink::Delivered : Blink::NotDelivered;
         blinkAt = now;
     }
     bool low = battPct < BATT_LOW_PCT && !docked;
     bool blinkRunning = blink != Blink::None && now - blinkAt < blinkLength(blink, low);
+    if (!blinkRunning) blink = Blink::None;
 
     LedInput in{now, docked, docked && battMv >= BATT_DONE_MV, undockShown, blink, blinkAt, low};
     setLed(ledLevel(in));

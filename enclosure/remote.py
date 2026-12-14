@@ -2,10 +2,10 @@
 """
 Remote: a bar that slides into the bay under the screen, where it charges.
 
-Inside: Lolin32 Lite (USB-C), 1S LiPo under the board, a 30 mm illuminated arcade button
-(snap-in, 5 V LED) at the outer end, the spring side of the 4-pin magnetic charging connector
-at the inner end, four stacks of two magnets in the back, on a 24 mm square, to stick it to the two metal plates
-under the table.
+Inside: ESP32 LOLIN32 (USB-C; measure yours: Lite is ~50 mm, REV1 can be ~58 mm), 1S LiPo under
+the board, a 30 mm illuminated arcade button (snap-in, 5 V LED) at the outer end, the spring side
+of the 4-pin magnetic charging connector at the inner end, four stacks of two magnets in the back,
+on a 24 mm square, to stick it to the two metal plates under the table.
 
 Local frame: x along the remote from its inner end (connector, x = 0) to its outer end,
 y from its bottom to its top, z from the front face (z = 0) to the magnet face (z = T).
@@ -25,7 +25,7 @@ BTN_BODY = (27.0, 26.0)                # body + microswitch + spade terminals + 
 # magnetic pogo connector, 4 pins, flange with 2 holes ("5V 1A 4P with hole"): spring side here
 CONN = (4.5, 26.0)                     # face, y x z (flange included)
 CONN_DEPTH = 6.0
-BOARD = (50.0, 25.4)                   # Lolin32 Lite, USB-C
+BOARD = (50.0, 25.4)                   # ESP32 LOLIN32 USB-C (assumed 50 mm like Lite; REV1 can be ~58 mm: measure!)
 BOARD_X0 = 16.0                        # its USB-C end; a right-angle USB-C plug before it
 BOARD_Z = (6.0, 13.0)                  # envelope of the board and its parts
 BATT = (35.0, 30.0, 5.0)               # 503035 LiPo, ~500 mAh, under the board
