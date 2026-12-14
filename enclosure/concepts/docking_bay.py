@@ -16,14 +16,13 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import matrix_enclosure as me                                     # noqa: E402
+import remote as rm                                               # noqa: E402
 from matrix_enclosure import box, cyl, rrect, union, CrossSection   # noqa: E402
 
 # ------------------------------------------------------------------ PARAMETERS
-# remote (placeholder: replace with the real one)
-REM_L, REM_H, REM_T = 100.0, 40.0, 28.0   # length, height, thickness (front face -> magnet face)
-REM_BTN = 24.0          # arcade button of the remote
-REM_BEZEL = 28.0        # its collar, which slides through the front slot
-REM_CAP = 8.0           # how far the button stands out of the remote
+# remote: see remote.py
+REM_L, REM_H, REM_T = rm.L, rm.H, rm.T
+REM_BEZEL = rm.BEZEL    # collar of its button, which slides through the front slot
 CLR = 0.5               # clearance around a remote in the bay
 CENTRE = 16.0           # central block holding the two charging connectors
 CONN = (4.0, 15.0)      # connector face y x z (Adafruit 5360), CONN_DEPTH deep
@@ -50,7 +49,7 @@ MINI_Y = YC - MINI_DY
 BAY_MID = WALL + BAY_H / 2
 REM_Z0 = FACE + 0.2                       # front face of a docked remote
 BLOCK_Z = REM_Z0 + REM_T + 0.2            # front of the bay block of the back
-REM_BX = CENTRE / 2 + CLR + REM_L / 2     # x of a docked remote's centre (and of its button)
+REM_BX = CENTRE / 2 + CLR + rm.BTN_X      # x of a docked remote's button
 SLOT_H = REM_BEZEL + 1.5
 BOSS_POS = [(sx * (W / 2 - WALL - me.BOSS_D / 2 + 0.5), y) for sx in (-1, 1)
             for y in (CEIL_TOP + me.BOSS_D / 2 + 0.5, H - WALL - me.BOSS_D / 2 + 0.5)]
@@ -156,13 +155,17 @@ def back():
     return d
 
 
+def place(m, sx=1, out=0.0):
+    """remote-frame part -> docked on side sx (the left one upside down), pulled out by `out` mm"""
+    m = m.translate((CENTRE / 2 + CLR + out, WALL + CLR, REM_Z0))
+    return m if sx > 0 else m.rotate((0, 0, 180)).translate((0, 2 * BAY_MID, 0))
+
+
+ENVELOPE = rm.envelope()
+
+
 def remote(sx=1, out=0.0):
-    """placeholder remote, docked on side sx, pulled out by `out` mm"""
-    x0 = CENTRE / 2 + CLR + out
-    r = box(x0, x0 + REM_L, WALL + CLR, WALL + CLR + REM_H, REM_Z0, REM_Z0 + REM_T)
-    r = r + cyl(x0 + REM_L / 2, BAY_MID, REM_Z0 - 2.5, REM_Z0, REM_BEZEL)
-    r = r + cyl(x0 + REM_L / 2, BAY_MID, REM_Z0 - REM_CAP, REM_Z0, REM_BTN)
-    return r if sx > 0 else r.mirror((1, 0, 0))
+    return place(ENVELOPE, sx, out)
 
 
 # ------------------------------------------------------------------ CHECKS
@@ -215,12 +218,19 @@ def main():
         os.makedirs(out, exist_ok=True)
         black, blue, white = facade_colours(S)
         parts = {"shell_black": black, "shell_blue": blue, "shell_white": white, "back": B,
-                 "grid": me.grid().translate((0, YC, me.LIP_T + me.DIFF_T)), "remote": remote(1)}
+                 "grid": me.grid().translate((0, YC, me.LIP_T + me.DIFF_T))}
         for k, m in parts.items():
             write_json(m, os.path.join(out, k + ".json"))
+        # the remote, in its own frame (the page places it): printed parts then purchased parts
+        os.makedirs(os.path.join(out, "remote"), exist_ok=True)
+        rb, rf, rw = rm.facade_colours(rm.front_shell())
+        rparts = {"front_black": rb, "front_blue": rf, "front_white": rw, "back": rm.back(), **rm.internals()}
+        for k, m in rparts.items():
+            write_json(m, os.path.join(out, "remote", k + ".json"))
         dims = dict(W=W, H=H, D=D, BACK_T=BACK_T, YC=YC, BTN_X=BTN_X, MINI_Y=MINI_Y, BAY_MID=BAY_MID,
                     CENTRE=CENTRE, CLR=CLR, REM_L=REM_L, REM_H=REM_H, REM_T=REM_T, REM_Z0=REM_Z0,
-                    WALL=WALL, LIP_T=me.LIP_T, old_W=me.W, old_H=me.H)
+                    WALL=WALL, LIP_T=me.LIP_T, old_W=me.W, old_H=me.H, BAY_X0=CENTRE / 2 + CLR, REM_Y0=WALL + CLR,
+                    R_BTN_X=rm.BTN_X, R_LED_X=rm.LED_X, R_T=rm.T, remote_parts=list(rparts))
         with open(os.path.join(out, "dims.json"), "w") as f:
             json.dump(dims, f)
         print(f"meshes written to {out}")
