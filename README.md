@@ -38,8 +38,7 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 | 2 | 0.5 A resettable fuse (PTC) | one per connector |
 | 1 | 330 Ω resistor, 1000 µF 10 V capacitor | LED data line, LED 5 V |
 | 1 | USB-C cable and 5 V 3 A charger | 2 A for the LEDs, 0.5 A per remote |
-| 8 | neodymium magnets Ø8 × 2 mm | glued into the body (the same as the remotes) |
-| 8 | neodymium magnets Ø8 × 1 mm | glued into the façade |
+| 24 | neodymium magnets Ø8 × 1 mm (0.95 mm measured) | 16 in the body (stacks of 2), 8 in the façade |
 | – | cyanoacrylate or epoxy glue | magnets, connectors |
 | 4 | M3 × 10 countersunk screws | self-tapping into the bosses |
 | 4 | adhesive foam pads Ø10 × 2 mm | on the pillars, they press the panels |
@@ -56,14 +55,14 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 | 1 | 30 mm illuminated snap-in arcade button, white, 5 V LED | the same as on the case |
 | 1 | spring half of the pogo connector | |
 | 1 | short USB-C cable with an angled plug, cut | connector → board, no soldering on the charger |
-| 4 | neodymium magnets Ø8 × 2 mm | glued into the back |
+| 4 | neodymium magnets Ø8 × 1 mm | two stacks of 2 in the back, 24 mm apart |
 | 4 | M2 × 8 self-tapping screws | |
 | 1 | NPN transistor (S8050 or 2N2222), 1 kΩ and 100 kΩ resistors | drives the button LED |
 | 3 + 1 | 1 MΩ resistors + one 680 kΩ, two 100 nF capacitors | battery level, plug detection |
 
 ## Assembly
 
-1. **Façade magnets.** Glue 8 Ø8 × 2 magnets into the seats on the front of the body and 8 Ø8 × 1 into the pockets behind the façade, 0.1 mm below the surface. All body magnets with the same pole facing forward, all façade magnets with the opposite pole facing back: check with a loose magnet before the glue sets.
+1. **Façade magnets.** Glue a stack of two Ø8 × 1 magnets into each seat on the front of the body and a single one into each pocket behind the façade, 0.1 mm below the surface. All body magnets with the same pole facing forward, all façade magnets with the opposite pole facing back: check with a loose magnet before the glue sets.
 2. **Top buttons.** Snap the two arcade buttons into the top edge. Screw in the mini buttons: undo on the left, reset on the right (seen from the front).
 3. **Charging connectors.** Solder 4 wires to the flat half of each connector, wired GND / 5 V / 5 V / GND. Run them up the channel of the central block. Glue the connector into its pocket, flush, facing the bay.
 4. **Screen filter.** Body face down: the filter goes to the bottom of the guide frame, white side against the face, grid notches towards you.
@@ -75,7 +74,7 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 10. **Façade.** Offer it up to the body: the 4 pins find their holes and the magnets pull it flat. To remove it, pull it towards you from the bottom edge.
 11. **Wall.** Two screws 100 mm apart, level, standing **5.8 mm** out of the wall. Hook the keyholes and let the case slide down 10 mm: the screws end 30 mm below the top edge. Leave ~13 cm free on each side to slide the remotes out.
 12. **Remotes.** For each one:
-    - glue the 4 magnets into the back;
+    - glue two stacks of 2 magnets into the back;
     - snap the button into the face;
     - wire the board (table below), battery below the board;
     - glue the spring connector at the inner end;
@@ -84,7 +83,7 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 
 ### Removable façade
 
-All the structure is in the black body: the 1 mm lip in front of the diffuser, the guide frame, the bay. The façade is only a 1.6 mm skin, so no light can leak between the two. 8 magnet pairs spread around the edge hold it flat (~0.8 kg each, ~6 kg for a 40 g plate); 4 Ø4 pins centre it and carry its weight. Its window is chamfered at 67° on the sides, so a player at the end of the table still sees the last LED column, and the white labels are 5.6 mm tall.
+All the structure is in the black body: the 1 mm lip in front of the diffuser, the guide frame, the bay. The façade is only a 1.6 mm skin, so no light can leak between the two. 8 magnet pairs spread around the edge hold it flat (~0.5 kg each, ~4 kg for a 40 g plate); 4 Ø4 pins centre it and carry its weight. Its window is chamfered at 67° on the sides, so a player at the end of the table still sees the last LED column, and the white labels are 5.6 mm tall.
 
 > **Power**: 256 LEDs at full white can draw ~15 A. The firmware limits them with `FastLED.setMaxPowerInVoltsAndMilliamps(5, 2000)`.
 
@@ -96,7 +95,7 @@ The sizes of the bought parts are assumed: measure yours.
   - pogo connector: `CONN`;
   - board: `BOARD`;
   - battery: `BATT`;
-  - magnets: `MAG_D`, `MAG_T`, and their spacing `MAG_POS`.
+  - magnets: `MAG_D`, `MAG_T` (a stack of two, 1.9 mm), and the 24 mm between the two stacks `MAG_GAP`, set for the two metal plates under the table.
 - `enclosure/matrix_enclosure.py`: LED pitch, screen stack, ESP32 board, wall keyholes.
 - `enclosure/case.py`: the case itself; façade magnets `FMAG_D`, `FMAG_BODY_T`, `FMAG_PLATE_T`, their positions `FMAG_POS`, the pins `PIN_D`, `PIN_POS`, the plate thickness `FACADE_T`.
 

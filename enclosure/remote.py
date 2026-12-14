@@ -4,7 +4,8 @@ Remote: a bar that slides into the bay under the screen, where it charges.
 
 Inside: Lolin32 Lite (USB-C), 1S LiPo under the board, a 30 mm illuminated arcade button
 (snap-in, 5 V LED) at the outer end, the spring side of the 4-pin magnetic charging connector
-at the inner end, four magnets in the back to stick it under the table.
+at the inner end, two stacks of two magnets in the back, 24 mm apart, to stick it to the two metal plates under
+the table.
 
 Local frame: x along the remote from its inner end (connector, x = 0) to its outer end,
 y from its bottom to its top, z from the front face (z = 0) to the magnet face (z = T).
@@ -30,15 +31,16 @@ BOARD_Z = (6.0, 13.0)                  # envelope of the board and its parts
 BATT = (35.0, 30.0, 5.0)               # 503035 LiPo, ~500 mAh, under the board
 BATT_X0 = 20.0
 BATT_Z0 = 14.5
-WALL, FACE, BACK = 2.0, 2.0, 2.8       # back: 2 mm magnets + 0.8 mm skin
-MAG_D, MAG_T = 8.0, 2.0
+WALL, FACE, BACK = 2.0, 2.0, 2.8       # back: a 1.9 mm magnet stack + 0.8 mm skin
+MAG_D, MAG_T = 8.0, 1.9               # two Ø8 x 1 magnets stacked: 1.9 mm measured
+MAG_GAP = 24.0                         # centre to centre: the two metal plates under the table
 EDGE_R = 1.5                           # radius of the four long edges
 L = round(BOARD_X0 + BOARD[0] + 2 + BTN_CLIPS[0] / 2 + BTN_CLIPS[0] / 2 + 1, 0)   # board, then the button
 H = 44.0                               # the Ø33 collar slides in the front slot of the bay, 4+ mm lips
 T = round(FACE + BTN_BODY[1] + BACK + 0.2, 0)
 BTN_X = L - WALL - BTN_CLIPS[0] / 2 - 0.5   # button centre, at the outer end: it shows in the front slot
 CONN_Z = (FACE + T - BACK) / 2              # connector centre, between the face and the back
-MAG_POS = [(x, y) for x in (22.0, 58.0) for y in (H / 2 - 11, H / 2 + 11)]   # four magnets
+MAG_POS = [(L / 2 + s * MAG_GAP / 2, H / 2) for s in (-1, 1)]   # two stacks along the remote, centred
 SCREW_PILOT, SCREW_CLEAR, BOSS_D = 1.7, 2.4, 5.0   # M2 x 8 screws
 BOSSES = [(x, y) for x in (4.5, L - 3.5) for y in (5.0, H - 5.0)]
 RING = (0.5, 2.5)                      # white edge on the face, inset from the outline
