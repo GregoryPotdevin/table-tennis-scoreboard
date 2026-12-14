@@ -67,13 +67,13 @@ Each side of the case can hold a remote: its magnets stick to two steel discs hi
 
 | Where | Qty | Part |
 |---|---|---|
-| both | 2 | 2-pin magnetic pogo connector pair, 5 V ≥ 1 A (≈ 4 × 11 mm face: measure yours, `DOCK_CONN`) |
+| both | 2 | magnetic pogo connector pair, 3 pins at 2.54 mm: [Adafruit 5360](https://www.adafruit.com/product/5360) (≈ 15 × 4 × 5.5 mm: measure yours, `DOCK_CONN`) |
 | case | 4 | steel discs or washers Ø12 × 1.5 mm, glued from the inside |
 | case | 2 | 0.5 A resettable fuse (PTC polyfuse), one per dock, so a short on the contacts is harmless |
 | remote | 1 | short micro-USB cable, cut: plugs into the Lolin32 Lite, no soldering on the board |
 | remote | 1 | protected 1S LiPo with a JST PH 2.0 plug (check the polarity!), e.g. 500 mAh |
 
-The flat (female) side of the connector goes into the case, the spring pins into the remote. Mount both docks with the + pin towards the front. The magnets of the connector only fit one way round, so the polarity cannot be swapped. Leaving the remotes docked all the time is fine: the charger stops at 4.2 V.
+The flat side of the connector goes into the case, the spring pins into the remote. Wire the three contacts GND / 5 V / GND on both sides: the connector then works either way round and 5 V always meets 5 V. Leaving the remotes docked all the time is fine: the charger stops at 4.2 V.
 
 ## Firmware (`firmware/`)
 

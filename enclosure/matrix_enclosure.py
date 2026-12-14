@@ -86,10 +86,11 @@ ESP_CLEAR    = 0.4
 ESP_HEIGHT   = 20.0       # under the board: header 2.5 + Dupont housing 14 + 3 to bend the wires
 ESP_Y_USB    = 48.0       # position (y) of the USB-side edge
 
-# Charging docks for the remotes (one per side wall): a female 2-pin magnetic pogo connector,
+# Charging docks for the remotes (one per side wall): a magnetic pogo connector (3 pins wired
+# GND / 5 V / GND, so it works both ways round),
 # flush with the outside, and two steel discs that the magnets of the remote stick to.
 CHARGE_DOCKS = False      # export.py writes both versions; this is the default of shell()
-DOCK_CONN    = (4.0, 11.0) # connector face, y x z (pins front/back), measure yours
+DOCK_CONN    = (4.0, 15.0) # connector face y x z: Adafruit 5360 (3 pins, 2.54 mm) ~15 x 4 x 5.5, measure yours
 DOCK_Z       = 22.5        # centre of the dock in depth (middle of the 45 mm side)
 DOCK_STEEL_D = 12.0        # steel discs/washers glued in from the inside
 DOCK_STEEL_T = 1.5
