@@ -44,7 +44,7 @@ void Scoreboard::setup() {
     FastLED.setBrightness(BRIGHTNESS);
     // 256 LEDs at full white draw ~15 A: FastLED dims the frame if it would
     // draw more than the 5 V supply can give (adjust to your power supply).
-    FastLED.setMaxPowerInVoltsAndMilliamps(5, 2000);
+    FastLED.setMaxPowerInVoltsAndMilliamps(5, 1700);  // + 2 charging remotes (~0.6 A each) < 3 A
     clearLeds();
     FastLED.show();
 

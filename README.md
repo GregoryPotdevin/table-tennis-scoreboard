@@ -39,7 +39,7 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 | 1 | USB-C female power module, 2 pins | 5 V / GND, 5.1 kΩ on CC |
 | 2 | 0.75 A resettable fuse (PTC, trips at 1.5 A) | one per connector: a charging remote draws ~0.6 A |
 | 1 | 330 Ω resistor, 1000 µF 10 V capacitor | LED data line, LED 5 V |
-| 1 | 5 V 3 A charger and USB-C cable with an angled plug | 2 A for the LEDs, ~0.6 A per remote |
+| 1 | 5 V 3 A charger and USB-C cable | straight plugs, Ø 5 mm max; 1.7 A for the LEDs, ~0.6 A per charging remote |
 | 24 | neodymium magnets Ø8 × 1 mm (0.95 mm measured) | 16 in the body (stacks of 2), 8 in the façade |
 | – | cyanoacrylate or epoxy glue | magnets, connectors |
 | 4 | M2 × 6 screws | power board |
@@ -58,7 +58,7 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 | 1 | 30 mm illuminated snap-in arcade button, white, 5 V LED | the same as on the case |
 | 1 | spring half of the pogo connector | |
 | 1 | short USB-C cable with an angled plug, cut | connector → board, no soldering on the charger |
-| 4 | neodymium magnets Ø8 × 1 mm | two stacks of 2 in the back, 24 mm apart |
+| 8 | neodymium magnets Ø8 × 1 mm | four stacks of 2 in the back, on a 24 mm square |
 | 4 | M2 × 8 self-tapping screws | |
 | 1 | NPN transistor (S8050 or 2N2222), 1 kΩ and 100 kΩ resistors | drives the button LED |
 | 3 + 1 | 1 MΩ resistors + one 680 kΩ, two 100 nF capacitors | battery level, plug detection |
@@ -72,12 +72,12 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 5. **Panels.** LEDs towards the grid. Chain order, seen from the front: 1 bottom right, 2 bottom left, 3 top right, 4 top left.
 6. **Foam.** Stick a pad on each of the 4 pillars of the back.
 7. **Boards.** Snap the Lolin C3 Mini into the back: pins towards the back, USB towards the bottom. Screw the power board (soldered beforehand, see below) onto its 4 posts beside the screen, parts towards you, USB-C module at the bottom.
-8. **Wiring.** See the table below. Leave ~10 cm of slack on every wire from the body to the back. Plug the angled USB-C cable into the module from below: it leaves straight through the notch in the left side; tie it to the anchor.
+8. **Wiring.** See the table below. Leave ~10 cm of slack on every wire from the body to the back. Plug the USB-C cable into the module from below, run it along the bay ceiling under the tie anchor, then lay it in the groove of the bay block: it leaves at the bottom, in the middle, between the two remotes.
 9. **Close.** Four M3 screws: two above the bay, two above the screen.
 10. **Façade.** Offer it up to the body: the 4 pins find their holes and the magnets pull it flat. To remove it, pull it towards you from the bottom edge.
 11. **Wall.** Two screws 100 mm apart, level, standing **5.8 mm** out of the wall. Hook the keyholes and let the case slide down 10 mm: the screws end 30 mm below the top edge. Leave ~13 cm free on each side to slide the remotes out.
 12. **Remotes.** For each one:
-    - glue two stacks of 2 magnets into the back;
+    - glue four stacks of 2 magnets into the back;
     - snap the button into the face;
     - wire the board (table below), battery below the board;
     - glue the spring connector at the inner end;
@@ -90,11 +90,11 @@ All the structure is in the black body: the 1 mm lip in front of the diffuser, t
 
 ### Case wiring
 
-Everything goes through the **power board**, a 40 × 60 mm perfboard screwed on 4 posts of the back beside the screen, above the cable notch. It carries the USB-C input module, a 5 V rail and a GND rail, the 1000 µF capacitor, the 330 Ω data resistor and the two fuses, so the current for the LEDs and the remotes does not go through the Lolin C3 Mini.
+Everything goes through the **power board**, a 40 × 60 mm perfboard screwed on 4 posts of the back beside the screen. It carries the USB-C input module, a 5 V rail and a GND rail, the 1000 µF capacitor, the 330 Ω data resistor and the two fuses, so the current for the LEDs and the remotes does not go through the Lolin C3 Mini.
 
 | What | Wires | Connection |
 |---|---|---|
-| power | cable | 5 V 3 A charger, USB-C cable with an angled plug into the module, out through the notch |
+| power | cable | 5 V 3 A charger, USB-C cable into the module from below; it leaves at the bottom of the case, in the middle |
 | Lolin C3 Mini | 3 | 5V ← 5 V rail · GND ← GND rail · GPIO 4 → 330 Ω on the power board |
 | panel 1 (bottom right, seen from the front) | 3 | DIN ← 330 Ω · 5V, GND ← rails, 0.5 mm² wire. 1000 µF across the rails |
 | panels 2, 3, 4 | 3 each | from the previous one: DOUT → DIN, 5V, GND. Each panel starts at its bottom-right LED (seen from the front), rows right to left; otherwise adapt `panel()` and `xy()` in `firmware/scoreboard/src/scoreboard.cpp` |
@@ -124,7 +124,7 @@ Button LED behaviour (remote firmware, coming next):
 - taken out: on for 5 s, then the remote sleeps;
 - each press: one flash when the scoreboard got it, three quick flashes when it did not.
 
-> **Power**: 256 LEDs at full white can draw ~15 A. The firmware limits them with `FastLED.setMaxPowerInVoltsAndMilliamps(5, 2000)`.
+> **Power**: 256 LEDs at full white can draw ~15 A. The firmware limits them to 1.7 A with `FastLED.setMaxPowerInVoltsAndMilliamps(5, 1700)`: with both remotes charging (~0.6 A each) the total stays under the charger's 3 A.
 
 ## Changing the model
 
@@ -134,7 +134,7 @@ The sizes of the bought parts are assumed: measure yours.
   - pogo connector: `CONN`;
   - board: `BOARD`;
   - battery: `BATT`;
-  - magnets: `MAG_D`, `MAG_T` (a stack of two, 1.9 mm), and the 24 mm between the two stacks `MAG_GAP`, set for the two metal plates under the table.
+  - magnets: `MAG_D`, `MAG_T` (a stack of two, 1.9 mm), and `MAG_GAP`, the 24 mm square of the four stacks, set for the two metal plates under the table.
 - `enclosure/matrix_enclosure.py`: LED pitch, screen stack, ESP32 board, wall keyholes.
 - `enclosure/case.py`: the case itself; façade magnets `FMAG_D`, `FMAG_BODY_T`, `FMAG_PLATE_T`, their positions `FMAG_POS`, the pins `PIN_D`, `PIN_POS`, the plate thickness `FACADE_T`.
 
@@ -153,6 +153,6 @@ PlatformIO projects for the scoreboard and the remotes; see [firmware/README.md]
 
 ## Coming next
 
-- Remote firmware for the button LED (plug detection, charging, acknowledgement)
+- Remote firmware: try it on the real boards (written and logic-tested, not yet run on hardware)
 - Sizes recalibrated on the real parts (buttons, connector and its flange, board, battery, magnet spacing)
 - Optionally, light the arcade button of the serving player

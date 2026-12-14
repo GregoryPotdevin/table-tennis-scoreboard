@@ -1,6 +1,6 @@
 # Remote status light: the illuminated button
 
-Status: hardware part of v1 (see the remote wiring in the [README](../README.md)), firmware not written yet.
+Status: hardware part of v1 (see the remote wiring in the [README](../README.md)); firmware written in `firmware/remote` (logic tested on a computer, not yet on the boards).
 
 ## Goal
 

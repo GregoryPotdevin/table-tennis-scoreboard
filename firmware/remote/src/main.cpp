@@ -1,241 +1,179 @@
-#include "driver/rtc_io.h"
+// Wireless remote: one illuminated arcade button, ESP-NOW to the scoreboard.
+//
+// - Press: sends the button state (and the battery level), then shows whether the
+//   scoreboard got it: one flash, or three quick flashes. Battery low: two slow blinks after.
+// - Docked in the case (plug detection on GPIO 33): stays awake on the case's 5 V,
+//   the LED breathes while charging and stays on once charged.
+// - Taken out of the bay: LED on for 5 s, a hello message, then deep sleep.
+// - Undocked and idle for 2 s: deep sleep. The button (GPIO 27) or docking (GPIO 33) wakes it.
+//
+// The LED logic lives in include/remote_logic.h and is tested on a computer: host_test/run.sh.
+// Written for the Arduino-ESP32 core 2.x (PlatformIO's espressif32 platform).
 #include <Arduino.h>
 #include <WiFi.h>
 #include <esp_now.h>
 
-#define LED_INDICATOR 22
+#include "driver/rtc_io.h"
+#include "remote_logic.h"
+
+using namespace remote;
+
 // GPIO 27: an RTC pin (wakes from deep sleep) that is not a strapping pin. GPIO 12, used
 // before, sets the flash voltage at reset: held high by the pull-up, the board may not boot.
 #define PIN_BUTTON 27
+#define PIN_LED 25      // NPN base through 1 k; 100 k to GND keeps the LED off in deep sleep
+#define PIN_DOCK 33     // connector 5 V -> 680 k -> pin -> 1 M -> GND
+#define PIN_BATT 35     // battery + -> 1 M -> pin -> 1 M -> GND (ADC1: readable with the radio on)
+#define LED_CH 0
 // #define DEBUG
 
-uint32_t lastButtonState = 0;
-
-enum MessageType { MSG_TYPE_BUTTON_STATE = 0 };
-
-struct ButtonState {
-    uint8_t type;
-    bool isPressed;
-};
-
-// REPLACE WITH YOUR RECEIVER MAC Address
-// ESP32 game controller : A0:85:E3:4D:D6:DC
-// ESP32 Device 1 : F8:B3:B7:7C:20:B0
-// ESP32 Device 2 : F8:B3:B7:7C:36:00
-// ESP32 Device 3 : F8:B3:B7:7C:32:68
-// ESP32 Device 4 : F8:B3:B7:7B:FE:74
-// uint8_t broadcastAddress[] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
-// uint8_t broadcastAddress[] = {0xF8, 0xB3, 0xB7, 0x7C, 0x36, 0x00};
-// uint8_t broadcastAddress[] = {0xF8, 0xB3, 0xB7, 0x7C, 0x32, 0x68};
-// uint8_t broadcastAddress[] = {0xF8, 0xB3, 0xB7, 0x7B, 0xFE, 0x74};
-uint8_t broadcastAddress[] = {0xA0, 0x85, 0xE3, 0x4D, 0xD6, 0xDC};
+// The scoreboard's MAC address (print it with DEBUG on the scoreboard, or WiFi.macAddress()).
+uint8_t scoreboardMac[] = {0xA0, 0x85, 0xE3, 0x4D, 0xD6, 0xDC};
 
 esp_now_peer_info_t peerInfo;
 
-void printMacAddress() {
-#ifdef DEBUG
-    auto addr = WiFi.macAddress();
-    Serial.print("MAC Address: ");
-    Serial.println(addr);
-#endif
+// state shared with the send callback (Wi-Fi task)
+volatile bool sendDone = false;
+volatile bool sendOk = false;
+bool awaitingPress = false;   // a press was sent, its result decides the flash
+
+uint8_t battPct = 100;
+uint32_t battMv = 4200;
+bool docked = false, pressed = false;
+uint32_t lastActivity = 0, undockedAt = 0, blinkAt = 0, lastSend = 0, lastBattRead = 0;
+bool undockShown = false;
+Blink blink = Blink::None;
+
+void onSent(const uint8_t *mac, esp_now_send_status_t status) {
+    sendOk = status == ESP_NOW_SEND_SUCCESS;
+    sendDone = true;
 }
 
-// callback when data is sent
-void OnDataSent(const uint8_t *mac_addr, esp_now_send_status_t status) {
-    Serial.print("\r\nLast Packet Send Status:\t");
-    Serial.println(status == ESP_NOW_SEND_SUCCESS ? "Delivery Success"
-                                                  : "Delivery Fail");
+void setupEspNow() {
+    WiFi.mode(WIFI_STA);
+    WiFi.disconnect();
+    if (esp_now_init() != ESP_OK) return;
+    memcpy(peerInfo.peer_addr, scoreboardMac, 6);
+    peerInfo.channel = 0;
+    peerInfo.encrypt = false;
+    esp_now_add_peer(&peerInfo);
+    esp_now_register_send_cb(onSent);
 }
 
-// callback function that will be executed when data is received
-void OnDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
-#ifdef DEBUG
-    char macStr[18];
-    Serial.print("Packet received from: ");
-    snprintf(macStr, sizeof(macStr), "%02x:%02x:%02x:%02x:%02x:%02x",
-             mac_addr[0], mac_addr[1], mac_addr[2], mac_addr[3], mac_addr[4],
-             mac_addr[5]);
-    Serial.println(macStr);
-    //   memcpy(&myData, incomingData, sizeof(myData));
-    // Serial.printf("Board ID %u: %u bytes\n", myData.id, len);
-    // Update the structures with the new incoming data
+uint32_t readMv(int pin, int n = 8) {
+    uint32_t s = 0;
+    for (int i = 0; i < n; i++) s += analogReadMilliVolts(pin);
+    return s / n;
+}
 
-    if (incomingData[0] == MSG_TYPE_BUTTON_STATE) {
-        ButtonState state;
-        memcpy(&state, incomingData, sizeof(state));
-        Serial.print("MSG_TYPE_BUTTON_STATE: ");
-        Serial.println(state.isPressed);
-    } else {
-        Serial.println("Received unknown message type");
+void readBattery() {
+    battMv = readMv(PIN_BATT) * 2;   // 1 M / 1 M divider
+    battPct = batteryPercent(battMv);
+    lastBattRead = millis();
+}
+
+// newPress: the first message of a press; the flash shows whether it was delivered
+void sendButton(bool isPressed, bool newPress) {
+    ButtonMsg m{MSG_BUTTON_STATE, (uint8_t)isPressed, battPct};
+    if (newPress) {
+        sendDone = false;
+        awaitingPress = true;
     }
-#endif
+    if (esp_now_send(scoreboardMac, (uint8_t *)&m, sizeof(m)) != ESP_OK && newPress) {
+        sendOk = false;   // not even queued: no callback will come
+        sendDone = true;
+    }
+    lastSend = millis();
 }
 
-void setupEspNow();
-void setupLed();
-void setupButton();
-void sendButtonState(bool isPressed);
+void sendHello() {
+    HelloMsg m{MSG_HELLO, battPct};
+    esp_now_send(scoreboardMac, (uint8_t *)&m, sizeof(m));
+}
+
+void setLed(uint8_t level) { ledcWrite(LED_CH, level); }
+
+void goToSleep() {
+#ifdef DEBUG
+    Serial.println("sleep");
+    Serial.flush();
+#endif
+    setLed(0);
+    // the digital pull-up is off in deep sleep: keep the RTC one on so the pin does not float
+    rtc_gpio_pullup_en(GPIO_NUM_27);
+    rtc_gpio_pulldown_dis(GPIO_NUM_27);
+    esp_sleep_enable_ext0_wakeup(GPIO_NUM_27, LOW);
+    // docking wakes it too (the 1 M to GND holds the pin low when undocked)
+    esp_sleep_enable_ext1_wakeup(1ULL << PIN_DOCK, ESP_EXT1_WAKEUP_ANY_HIGH);
+    esp_deep_sleep_start();
+}
+
 void setup() {
 #ifdef DEBUG
     Serial.begin(115200);
+    Serial.print("MAC ");
+    Serial.println(WiFi.macAddress());
 #endif
-    setupEspNow();
-    setupLed();
-    setupButton();
-
-    lastButtonState = millis();
-
-    // Waking up from deep sleep takes a few hundred milliseconds: a short tap
-    // is often over before loop() first reads the pin, and the point was lost.
-    // The wake-up by the button is itself the press; loop() then sends the
-    // real state (released), so the scoreboard sees press + release.
-    if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_EXT0) {
-        sendButtonState(true);
-    }
-}
-
-void setupButton() {
     pinMode(PIN_BUTTON, INPUT_PULLUP);
-}
+    analogSetPinAttenuation(PIN_DOCK, ADC_11db);
+    analogSetPinAttenuation(PIN_BATT, ADC_11db);
+    ledcSetup(LED_CH, 5000, 8);
+    ledcAttachPin(PIN_LED, LED_CH);
+    setLed(0);
 
-/* Main */
-void setupEspNow() {
-    WiFi.mode(WIFI_STA);
-#ifdef DEBUG
-    Serial.println("WiFi.mode(WIFI_STA); done");
-#endif
-    WiFi.disconnect();  // for strange reasons WiFi.disconnect() makes ESP-NOW
-                        // work
-#ifdef DEBUG
-    Serial.println("WiFi.disconnect(); done");
-#endif
+    readBattery();   // before the radio starts: no voltage dip
+    docked = isDocked(readMv(PIN_DOCK));
+    setupEspNow();
+    lastActivity = millis();
 
-    // WiFi.setChannel(ESPNOW_WIFI_CHANNEL);
-    // esp_wifi_set_channel(ESPNOW_WIFI_CHANNEL, WIFI_SECOND_CHAN_NONE);
-
-    if (esp_now_init() != ESP_OK) {
-#ifdef DEBUG
-        Serial.println("Error initializing ESP-NOW");
-#endif
-        return;
+    // Waking up takes a few hundred ms: a short tap is often over before loop() reads the
+    // pin. The wake-up by the button is itself the press; loop() then sends the real state.
+    if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_EXT0) {
+        sendButton(true, true);
+        pressed = true;
     }
-
-    // Register peer
-    memcpy(peerInfo.peer_addr, broadcastAddress, 6);
-    peerInfo.channel = 0;
-    peerInfo.encrypt = false;
-
-    // Add peer
-    if (esp_now_add_peer(&peerInfo) != ESP_OK) {
-#ifdef DEBUG
-        Serial.println("Failed to add peer");
-#endif
-        return;
-    }
-
-    // Once ESPNow is successfully Init, we will register for recv CB to
-    // get recv packer info
-    auto res = esp_now_register_recv_cb(OnDataRecv);
-    if (res != ESP_OK) {
-#ifdef DEBUG
-        Serial.println("Error registering recv callback");
-#endif
-    }
-
-    // Once ESPNow is successfully Init, we will register for Send CB to
-    // get the status of Trasnmitted packet
-    esp_now_register_send_cb(OnDataSent);
-}
-
-void setupLed() {
-    pinMode(LED_INDICATOR, OUTPUT);
-    // Turn on to know that the board is awake
-    digitalWrite(LED_INDICATOR, LOW);
-}
-
-void print_wakeup_reason() {
-    esp_sleep_wakeup_cause_t wakeup_reason;
-
-    wakeup_reason = esp_sleep_get_wakeup_cause();
-
-    switch (wakeup_reason) {
-        case ESP_SLEEP_WAKEUP_EXT0:
-            Serial.println("Wakeup caused by external signal using RTC_IO");
-            break;
-        case ESP_SLEEP_WAKEUP_EXT1:
-            Serial.println("Wakeup caused by external signal using RTC_CNTL");
-            break;
-        case ESP_SLEEP_WAKEUP_TIMER:
-            Serial.println("Wakeup caused by timer");
-            break;
-        case ESP_SLEEP_WAKEUP_TOUCHPAD:
-            Serial.println("Wakeup caused by touchpad");
-            break;
-        case ESP_SLEEP_WAKEUP_ULP:
-            Serial.println("Wakeup caused by ULP program");
-            break;
-        default:
-            Serial.printf("Wakeup was not caused by deep sleep: %d\n",
-                          wakeup_reason);
-            break;
-    }
-}
-
-void sendButtonState(bool isPressed) {
-    ButtonState state;
-
-    state.type = MSG_TYPE_BUTTON_STATE;
-    state.isPressed = isPressed;
-
-    esp_err_t result =
-        esp_now_send(broadcastAddress, (uint8_t *)&state, sizeof(state));
-
-#ifdef DEBUG
-    if (result == ESP_OK) {
-        Serial.print("Sent with success: ");
-        Serial.println(state.isPressed);
-    } else {
-        Serial.println("Error sending the data");
-    }
-#endif
 }
 
 void loop() {
-    // Set values to send
-#ifdef DEBUG
-    print_wakeup_reason();
-#endif
-    digitalWrite(LED_INDICATOR, LOW);
+    uint32_t now = millis();
 
-    bool isPressed = digitalRead(PIN_BUTTON) == LOW;
-    sendButtonState(isPressed);
-
-    if (isPressed) {
-        lastButtonState = millis();
-        // We'll give a status update every 200ms
-    } else {
-        // Not pressed, go back to sleep, turn off the lights
-        if (millis() - lastButtonState > 2000) {
-            // Wait 2s before going to sleep
-#ifdef DEBUG
-            Serial.println("Going to sleep");
-#endif
-
-            digitalWrite(LED_INDICATOR, HIGH);
-
-            // // Time to sleep
-            // the digital pull-up is off in deep sleep: keep the RTC one on so the pin does not float
-            rtc_gpio_pullup_en(GPIO_NUM_27);
-            rtc_gpio_pulldown_dis(GPIO_NUM_27);
-            esp_sleep_enable_ext0_wakeup(GPIO_NUM_27, LOW);
-
-            // // // // esp_sleep_enable_timer_wakeup(10000000);
-            // esp_light_sleep_start();
-            esp_deep_sleep_start();
-            // printMacAddress();
-            // delay(1000);
-        }
+    // docking
+    bool d = isDocked(readMv(PIN_DOCK, 4));
+    if (docked && !d) {          // taken out of the bay
+        undockedAt = now;
+        undockShown = true;
+        sendHello();
+        lastActivity = now;
     }
-    delay(250);  // Wait for the button to be released
-    // delay(1000);  // Wait for the button to be released
+    if (d && !docked) undockShown = false;
+    docked = d;
+    if (undockShown && now - undockedAt >= UNDOCK_ON_MS) undockShown = false;
+
+    // battery, every 10 s, between sends
+    if (now - lastBattRead > 10000 && now - lastSend > 50) readBattery();
+
+    // button: send on each change, and every 250 ms while held
+    bool p = digitalRead(PIN_BUTTON) == LOW;
+    if (p != pressed || (p && now - lastSend >= 250)) {
+        sendButton(p, p && !pressed);
+        lastActivity = now;
+    }
+    pressed = p;
+
+    // result of the press -> flash pattern
+    if (awaitingPress && sendDone) {
+        awaitingPress = false;
+        blink = sendOk ? Blink::Delivered : Blink::NotDelivered;
+        blinkAt = now;
+    }
+    bool low = battPct < BATT_LOW_PCT && !docked;
+    bool blinkRunning = blink != Blink::None && now - blinkAt < blinkLength(blink, low);
+
+    LedInput in{now, docked, docked && battMv >= BATT_DONE_MV, undockShown, blink, blinkAt, low};
+    setLed(ledLevel(in));
+
+    if (maySleep(now, docked, pressed, lastActivity, undockShown, blinkRunning,
+                 awaitingPress && now - lastSend < 500))
+        goToSleep();
+    delay(10);
 }

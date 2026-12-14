@@ -34,7 +34,17 @@ checks the rules, undo and the layout, including 20–20. No board needed.
 
 ## `remote/`: the wireless remotes
 
-- Board: **Lolin32** (Lite), one button on **GPIO 27** to GND (not GPIO 12: a strapping pin), status LED on GPIO 22.
-- Sends its button state over ESP-NOW to the scoreboard's MAC address (`broadcastAddress` in
-  `src/main.cpp`), every 250 ms while pressed, then goes to deep sleep after 2 s; the button wakes it up.
-- To find a board's MAC address, enable `DEBUG` and call `printMacAddress()`.
+- Board: **LOLIN32** (ESP32). Button on **GPIO 27** to GND (not GPIO 12: a strapping pin). Button LED
+  through an NPN on **GPIO 25**, plug detection on **GPIO 33**, battery on **GPIO 35** (wiring in the main README).
+- Sends its button state and battery level over ESP-NOW to the scoreboard's MAC address (`scoreboardMac`
+  in `src/main.cpp`): on each change, and every 250 ms while held. The scoreboard reads the first two
+  bytes, so the battery byte changes nothing on its side.
+- The button LED: one flash when the scoreboard got the press, three quick flashes when it did not, two
+  slow blinks after that when the battery is below 20 %. Docked: breathes while charging, steady once
+  charged. Taken out of the bay: on for 5 s and a hello message, then deep sleep.
+- Undocked and idle for 2 s: deep sleep. The button or docking wakes it.
+- To find a board's MAC address, enable `DEBUG`: it is printed at start-up.
+
+### Tests on a computer
+
+`remote/host_test/run.sh` checks the LED patterns, battery levels, docking and sleep rules with g++.

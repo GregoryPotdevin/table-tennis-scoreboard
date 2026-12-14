@@ -1,0 +1,91 @@
+// Tests of the remote's LED, battery and sleep logic on a computer: ./run.sh
+#include <cstdio>
+#include <cstdlib>
+
+#include "remote_logic.h"
+using namespace remote;
+
+static int fails = 0;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } else printf("."); } while (0)
+
+static uint8_t level(uint32_t now, bool docked, bool charged, bool undock, Blink b, uint32_t at, bool low) {
+    LedInput in{now, docked, charged, undock, b, at, low};
+    return ledLevel(in);
+}
+
+int main() {
+    // battery
+    CHECK(batteryPercent(4250) == 100);
+    CHECK(batteryPercent(4200) == 100);
+    CHECK(batteryPercent(3750) == 50);
+    CHECK(batteryPercent(3300) == 0);
+    CHECK(batteryPercent(3000) == 0);
+    // plug detection: 5 V through 680 k / 1 M is ~2980 mV, nothing is 0
+    CHECK(isDocked(2980));
+    CHECK(!isDocked(0));
+    CHECK(!isDocked(1500));
+
+    // undocked, nothing to show: off
+    CHECK(level(1234, false, false, false, Blink::None, 0, false) == 0);
+    // docked, charging: breathes between dim and full, never off
+    uint8_t lo = 255, hi = 0;
+    for (uint32_t t = 0; t < BREATHE_MS; t += 10) {
+        uint8_t v = level(t, true, false, false, Blink::None, 0, false);
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+    }
+    CHECK(lo > 0 && lo < 30);
+    CHECK(hi > 240);
+    // docked, charged: steady
+    CHECK(level(500, true, true, false, Blink::None, 0, false) == 255);
+    CHECK(level(1500, true, true, false, Blink::None, 0, false) == 255);
+    // just taken out: on
+    CHECK(level(100, false, false, true, Blink::None, 0, false) == 255);
+
+    // press delivered: one flash, then back to the background
+    CHECK(level(1000, false, false, false, Blink::Delivered, 1000, false) == 255);
+    CHECK(level(1000 + OK_ON_MS - 1, false, false, false, Blink::Delivered, 1000, false) == 255);
+    CHECK(level(1000 + OK_ON_MS + 5, false, false, false, Blink::Delivered, 1000, false) == 0);
+    // not delivered: three flashes in 600 ms
+    int on = 0, edges = 0;
+    bool prev = false;
+    for (uint32_t t = 0; t < 6 * FAIL_MS; t += 10) {
+        bool v = level(t, false, false, false, Blink::NotDelivered, 0, false) == 255;
+        if (v && !prev) edges++;
+        on += v;
+        prev = v;
+    }
+    CHECK(edges == 3);
+    CHECK(on == 30);
+    // battery low: two slow blinks after the flash
+    edges = 0;
+    prev = false;
+    for (uint32_t t = 0; t < blinkLength(Blink::Delivered, true); t += 10) {
+        bool v = blinkOn(Blink::Delivered, true, t);
+        if (v && !prev) edges++;
+        prev = v;
+    }
+    CHECK(edges == 3);   // the flash + 2 slow blinks
+    CHECK(blinkLength(Blink::Delivered, true) == OK_ON_MS + LOW_GAP_MS + 4 * LOW_MS);
+    // a press pattern shows even while docked: off moments are really off
+    CHECK(level(OK_ON_MS + 10, true, true, false, Blink::Delivered, 0, true) == 0);
+
+    // sleep
+    CHECK(maySleep(3000, false, false, 500, false, false, false));
+    CHECK(!maySleep(2000, false, false, 500, false, false, false));   // idle 1.5 s only
+    CHECK(!maySleep(9000, true, false, 0, false, false, false));      // docked
+    CHECK(!maySleep(9000, false, true, 0, false, false, false));      // held
+    CHECK(!maySleep(9000, false, false, 0, true, false, false));      // just taken out
+    CHECK(!maySleep(9000, false, false, 0, false, true, false));      // flash running
+    CHECK(!maySleep(9000, false, false, 0, false, false, true));      // waiting for the result
+
+    // messages: the scoreboard reads type + pressed in the first 2 bytes
+    CHECK(sizeof(ButtonMsg) == 3);
+    ButtonMsg m{MSG_BUTTON_STATE, 1, 80};
+    const uint8_t *b = (const uint8_t *)&m;
+    CHECK(b[0] == 0 && b[1] == 1 && b[2] == 80);
+    CHECK(sizeof(HelloMsg) == 2);
+
+    printf(fails ? "\n%d failed\n" : "\nall tests passed\n", fails);
+    return fails ? 1 : 0;
+}

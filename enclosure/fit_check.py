@@ -118,15 +118,21 @@ def main():
     pcb = box(x0, x0 + cs.PB[0], y0, y0 + cs.PB[1], z1 - cs.PB[2], z1)
     parts = box(x0 + 1, x0 + cs.PB[0] - 1, y0 + 1, y0 + cs.PB[1] - 1, z1 - cs.PB[2] - cs.PB_PARTS, z1 - cs.PB[2])
     usbc = box(cs.USBC_X - 4.5, cs.USBC_X + 4.5, y0 - 1, y0 + 11, cs.USBC_Z - 1.75, cs.USBC_Z + 1.75)
-    plug = box(cs.USBC_X - 6, cs.USBC_X + 6, y0 - 13, y0 - 1, cs.USBC_Z - 3.5, cs.USBC_Z + 3.5)   # angled USB-C plug
-    cable = box(cs.USBC_X + 6, cs.W / 2 + 5, y0 - 9, y0 - 5, cs.USBC_Z - 2, cs.USBC_Z + 2)       # Ø4 cable to the notch
+    plug = box(cs.USBC_X - 6, cs.USBC_X + 6, y0 - 22, y0 - 1, cs.USBC_Z - 3.5, cs.USBC_Z + 3.5)   # straight USB-C plug
+    zc_ = (cs.CABLE_Z[0] + cs.CABLE_Z[1]) / 2
+    cable = me.union([                                     # Ø4 cable: down from the plug, along the ceiling, down the groove
+        box(cs.USBC_X - 2, cs.USBC_X + 2, cs.CABLE_Y - 2, y0 - 22, cs.USBC_Z - 2, cs.USBC_Z + 2),
+        box(-2, cs.USBC_X + 2, cs.CABLE_Y - 2, cs.CABLE_Y + 2, cs.USBC_Z - 2, cs.USBC_Z + 2),   # tied under the anchor
+        box(-2, 2, cs.CABLE_Y - 2, cs.CABLE_Y + 2, cs.USBC_Z - 2, zc_ + 2),
+        box(-2, 2, -5, cs.CABLE_Y + 2, zc_ - 2, zc_ + 2)])
     pb = pcb + parts + usbc + plug
-    overlap(pb + cable, shell + panels + btn + esp, "power board, parts, USB-C plug and cable / body, panels, buttons, C3 Mini", tol=0.5)
-    overlap(parts + usbc + plug + cable, back, "power board parts, plug and cable / back (posts, rim, anchor)")
-    yn = (cs.CEIL_TOP + cs.USB_NOTCH[0], cs.CEIL_TOP + cs.USB_NOTCH[1])
-    zn = (cs.D - cs.USB_NOTCH[2], cs.D)
-    check("USB cable goes straight out through the notch", yn[0] + 2 <= y0 - 9 and y0 - 5 <= yn[1] - 2 and zn[0] + 2 <= cs.USBC_Z - 2,
-          f"cable y {y0 - 9:.0f}-{y0 - 5:.0f} in notch y {yn[0]:.0f}-{yn[1]:.0f}, z {cs.USBC_Z:.1f} in {zn[0]:.0f}-{zn[1]:.0f}")
+    overlap(pb + cable, shell + panels + btn + esp, "power board, parts, USB plug and cable / body, panels, buttons, C3 Mini")
+    overlap(parts + usbc + plug + cable, back, "power board parts, plug and cable / back (posts, rim, anchor, bay block)")
+    for sx in (-1, 1):
+        v = max((cable ^ cs.remote_envelope(sx, out)).volume() for out in (0, 20, 60))
+        check(f"USB cable clear of the {'left' if sx > 0 else 'right'} remote", v < 0.01, f"{v:.2f} mm3")
+    skin = cs.CABLE_Z[0] - cs.BLOCK_Z
+    check("cable groove behind the remotes' path", skin >= 1.0, f"cable {skin:.1f} mm behind the bay block's face")
     check("power board clears the screen's guide frame", x0 > cs.POCKET / 2 + cs.GUIDE + 1, f"{x0 - cs.POCKET / 2 - cs.GUIDE:.1f} mm")
 
     # bay and remotes

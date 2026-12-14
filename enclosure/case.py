@@ -44,8 +44,11 @@ FMAG_PLATE_T = 0.95     # plate: one Ø8 x 1 magnet (0.95 mm measured) (leaves F
 FMAG_CLEAR = 0.2        # on the diameter
 FMAG_RECESS = 0.1       # glue the magnets this far below the surface, so the plate sits flat
 PIN_D, PIN_L = 4.0, 1.4 # centring pins on the back of the plate (they carry its weight)
-# USB cable: notch in the left wall (seen from the front), above the bay
-USB_NOTCH = (34.0, 48.0, 14.0)      # from y = CEIL_TOP + 34 to + 48, 14 mm deep from the back edge
+# USB cable: it leaves at the bottom, in the middle, between the two remotes. Inside, a groove in
+# the back plate's bay block (open towards the bay, the remotes slide past it) and a notch in the
+# bay ceiling and the bottom wall, both open at the back edge: lay the cable in, then close.
+CABLE_W = 6.0          # groove width (USB-C cable up to Ø 5)
+CABLE_Z = (35.0, 41.0) # groove depth, inside the bay block
 # power board: a 40 x 60 perfboard on 4 posts of the back, beside the screen on the USB side. It takes the
 # 5 V in (USB-C power module, 5.1 kOhm on CC) and spreads it: panels, Lolin C3 Mini (5V pin), fuses to the
 # charging connectors. It also carries the 1000 uF capacitor and the 330 Ohm data resistor.
@@ -92,11 +95,12 @@ FWY = FW0 + FACADE_T * np.tan(np.radians(FACADE_CHAMFER[1]))
 KEY_Y = H - 40.0                            # wall keyholes
 ESP_Y_USB = YC - me.ESP_L / 2               # board centred behind the screen, USB towards the bottom
 PB_X0 = W / 2 - WALL - 2.0 - PB[0]          # power board, along the left wall (seen from the front)
-PB_Y0 = CEIL_TOP + USB_NOTCH[1] + 0.2       # right above the notch: the cable leaves the angled plug into it
+PB_Y0 = CEIL_TOP + 48.2                     # high enough for a straight USB-C plug and the cable's bend below it
 PB_Z1 = D - PB_POST                         # its back face (solder side, towards the wall)
 PB_HOLES = [(PB_X0 + dx, PB_Y0 + dy) for dx in (2.5, PB[0] - 2.5) for dy in (2.5, PB[1] - 2.5)]
-USBC_X = W / 2 - WALL - 18.0                # power module at the bottom edge: an angled USB-C plug from below,
-USBC_Z = PB_Z1 - PB[2] - 1.75               # its cable straight out to the notch, over the tie anchor
+USBC_X = W / 2 - WALL - 18.0                # power module at the bottom edge, a straight USB-C plug from below;
+USBC_Z = PB_Z1 - PB[2] - 1.75               # the cable bends towards the middle, then down the groove
+CABLE_Y = CEIL_TOP + 7.0                    # height of its run along the bay ceiling, under the tie anchor
 
 
 def outline(z0, z1, inset=0.0):
@@ -146,9 +150,9 @@ def shell():
                     zc - CONN[1] / 2 - 0.1, zc + CONN[1] / 2 + 0.1)
     # wire channel from the connectors up through the ceiling
     c = c - box(-CENTRE / 2 + CONN_DEPTH, CENTRE / 2 - CONN_DEPTH, BAY_MID - 2, CEIL_TOP + 1, zc - 5, zc + 5)
-    # USB cable notch in the left wall, from the back edge
-    y0, y1, dz = USB_NOTCH
-    c = c - box(W / 2 - WALL - 1, W / 2 + 1, CEIL_TOP + y0, CEIL_TOP + y1, D - dz, D + 1)
+    # USB cable: notches in the bottom wall and the bay ceiling, open at the back edge
+    for y0, y1 in ((-1, WALL + 0.5), (CEIL - 0.5, CEIL_TOP + 1)):
+        c = c - box(-CABLE_W / 2, CABLE_W / 2, y0, y1, CABLE_Z[0] - 1, D + 1)
     # façade: magnet seats (a ledge behind holds the magnet) and pin holes
     for x, y in FMAG_POS:
         c = c - cyl(x, y, -0.01, FMAG_BODY_T + FMAG_RECESS, FMAG_D + FMAG_CLEAR) - cyl(x, y, 0, FACE + 0.01, FMAG_D - 2)
@@ -237,7 +241,6 @@ def back():
     for x, y in BOSS_POS:
         rim = rim - cyl(x, y, zi - 5, zi + 1, me.BOSS_D + 3)
     rim = rim - box(-W, W, -1, CEIL_TOP + 0.5, zi - 5, zi + 1)                     # no rim along the bay
-    rim = rim - box(W / 2 - 8, W, CEIL_TOP + USB_NOTCH[0] - 1, CEIL_TOP + USB_NOTCH[1] + 1, zi - 5, zi + 1)
     for sx in (-1, 1):                                                              # room for the arcade nuts
         rim = rim - box(sx * ARC_X - ARC_NUT / 2 - 1, sx * ARC_X + ARC_NUT / 2 + 1, H - 12, H + 1, zi - 5, zi + 1)
     feats.append(rim)
@@ -256,10 +259,12 @@ def back():
     for x, y in PB_HOLES:
         feats.append(cyl(x, y, PB_Z1, zi, 5.0) - cyl(x, y, PB_Z1 - 1, zi - 1.5, 1.6))
     # cable tie anchor next to the USB notch
-    ya = CEIL_TOP + (USB_NOTCH[0] + USB_NOTCH[1]) / 2 - 2.5
-    xa = W / 2 - WALL - 6
+    ya = CABLE_Y - 2.5
+    xa = 20.0
     feats.append(box(xa - 4, xa + 4, ya, ya + 5, zi - 5, zi) - box(xa - 5, xa + 5, ya + 1, ya + 4, zi - 2.2, zi + 0.01))
     d = union([d] + feats)
+    # USB cable groove down the bay block, open towards the bay
+    d = d - box(-CABLE_W / 2, CABLE_W / 2, -1, CEIL + 1, BLOCK_Z - 1, CABLE_Z[1])
     # countersunk M3 screw holes (head towards the wall)
     for x, y in BOSS_POS:
         d = d - cyl(x, y, D - 1, D + BACK_T + 1, me.SCREW_CLEAR)
@@ -315,7 +320,7 @@ def dims():
                 PITCH=me.LED_PITCH, SCREEN=me.SCREEN, STACK=me.STACK, GRID_H=me.GRID_H, DIFF_T=me.DIFF_T,
                 PILLARS=PILLARS, BOSS_POS=BOSS_POS, KEY_X=me.KEY_X, KEY_Y=KEY_Y, KEY_TRAVEL=me.KEY_TRAVEL,
                 ESP_Y=ESP_Y_USB, ESP_L=me.ESP_L, ESP_W=me.ESP_W, ESP_HEIGHT=me.ESP_HEIGHT,
-                CEIL_TOP=CEIL_TOP, USB_NOTCH=USB_NOTCH, FOAM=me.FOAM,
+                CEIL_TOP=CEIL_TOP, CABLE_W=CABLE_W, CABLE_Z=CABLE_Z, CABLE_Y=CABLE_Y, FOAM=me.FOAM,
                 FACADE_T=FACADE_T, FMAG_POS=FMAG_POS, PIN_POS=PIN_POS,
                 PB=PB, PB_X0=PB_X0, PB_Y0=PB_Y0, PB_Z1=PB_Z1, PB_PARTS=PB_PARTS, USBC_X=USBC_X, USBC_Z=USBC_Z)
 
