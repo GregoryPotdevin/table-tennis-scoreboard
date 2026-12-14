@@ -11,7 +11,7 @@ A home-made wall scoreboard:
 
 ## Printed parts (`enclosure/stl/`)
 
-The case is 223 × 194.6 × 46.6 mm: a black body that holds everything, and a 1.6 mm blue and white façade held on by magnets, that you can take off and reprint without touching the rest. A remote is 102 × 44 × 31 mm. Every part prints without supports (tuned for a Bambu Lab P2S). Weights and times are estimates from the volumes: trust your slicer.
+The case is 229 × 194.6 × 46.6 mm: a black body that holds everything, and a 1.6 mm blue and white façade held on by magnets, that you can take off and reprint without touching the rest. A remote is 105 × 44 × 31 mm. Every part prints without supports (tuned for a Bambu Lab P2S). Weights and times are estimates from the volumes: trust your slicer.
 
 | Plate | File | Material | On the bed | ≈ Weight / time |
 |---|---|---|---|---|
