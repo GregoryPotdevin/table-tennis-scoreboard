@@ -1,43 +1,37 @@
 #!/usr/bin/env python3
 """
-Assembly check: printed parts against each other, and against the purchased parts
-(LED panels, buttons, ESP32 board with its Dupont connectors, screws, foam).
+Assembly check of the case and the remotes: printed parts against each other, and against the
+purchased parts (LED panels, buttons, ESP32 board with its Dupont connectors, charging
+connectors, screws, foam), plus the remotes sliding in and out of the bay.
 
-The purchased parts are simplified envelopes whose sizes are below: measure yours
-and adjust before printing. Exit code 1 if a check fails.
+The purchased parts are simplified envelopes whose sizes are below or in case.py / remote.py:
+measure yours and adjust before printing. Exit code 1 if a check fails.
 
 Usage: python3 fit_check.py
 """
 import sys
 
+import numpy as np
+
+import case as cs
 import matrix_enclosure as me
+import remote as rm
 from matrix_enclosure import box, cyl
 
 # ------------------------------------------------------------------ PURCHASED PARTS (assumed)
 PANEL = 65.0            # one 8x8 WS2812B panel (4 independent plates)
 LED = 5.0               # 5050 LED body
 LED_H = 1.6
-# 30 mm arcade button with nut, microswitch and 2.8 mm spade terminals
-BTN_BEZEL_D = 34.0      # visible collar, in front of the face
-BTN_THREAD_D = 28.5
-BTN_NUT_D = 38.0
-BTN_NUT_T = 6.0
-BTN_BODY_D = 24.0       # body + microswitch envelope
-BTN_DEPTH = 33.0        # behind the face, microswitch terminals included
-BTN_CONNECTOR = 7.0     # straight crimped female spade + sleeve (90° flag type: 3.5)
-# ESP32 board (me.BOARD preset), pins towards the back plate, straight Dupont housings
-HEADER_PLASTIC = 2.5
-DUPONT = 14.0           # housing length
+HEADER_PLASTIC = 2.5    # ESP32 board, pins towards the back plate, straight Dupont housings
+DUPONT = 14.0
 WIRE_BEND = 3.0         # minimum room for the wires to bend sideways
-# charging dock: female magnetic connector, its wires and the steel discs
-DOCK_CONN_DEPTH = 9.0   # connector body + soldered wires, behind the outer face
-# screws
+CONN_BODY = 9.0         # charging connector body + soldered wires, from the bay wall
 M3_LEN = 10.0           # M3 countersunk screws (length includes the head)
-WALL_HEAD_T = 2.5       # wall screw head thickness
+WALL_HEAD_T = 2.5       # wall screw head
 WALL_HEAD_D = 8.0
 
-ok = True
 rows = []
+ok = True
 
 
 def check(name, good, detail):
@@ -46,132 +40,118 @@ def check(name, good, detail):
     rows.append(("OK " if good else "FAIL", name, detail))
 
 
-def vol(m):
-    return m.volume()
-
-
-def overlap(a, b, name, tol=1.0):
-    v = vol(a ^ b)
+def overlap(a, b, name, tol=0.5):
+    v = (a ^ b).volume()
     check(name, v <= tol, f"overlap {v:.1f} mm3")
 
 
-# ------------------------------------------------------------------ ASSEMBLY
-P = me.build()
-shell, back = P["shell"], P["back"]
-diff = P["diffuser"].translate((0, me.YC, me.LIP_T))
-grid = P["grid"].translate((0, me.YC, me.LIP_T + me.DIFF_T))
-z_led = me.LIP_T + me.DIFF_T + me.GRID_H            # front face of the panels
-z_pb = me.Z_PANEL_BACK                               # back face of the panels
+def main():
+    shell, back = cs.shell(), cs.back()
+    diff = me.diffuser().translate((0, cs.YC, me.LIP_T))
+    grid = me.grid().translate((0, cs.YC, me.LIP_T + me.DIFF_T))
+    z_led = me.LIP_T + me.DIFF_T + me.GRID_H            # front face of the panels
+    z_pb = cs.Z_PANEL_BACK                              # back face of the panels
+    panels = me.union([box(sx * PANEL / 2 - PANEL / 2, sx * PANEL / 2 + PANEL / 2,
+                           cs.YC + sy * PANEL / 2 - PANEL / 2, cs.YC + sy * PANEL / 2 + PANEL / 2, z_led, z_pb)
+                       for sx in (-1, 1) for sy in (-1, 1)])
+    leds = []
+    for i in range(me.N_LED):
+        for j in range(me.N_LED):
+            x = -me.SCREEN / 2 + (i + 0.5) * me.LED_PITCH
+            y = cs.YC - me.SCREEN / 2 + (j + 0.5) * me.LED_PITCH
+            leds.append(box(x - LED / 2, x + LED / 2, y - LED / 2, y + LED / 2, z_led - LED_H, z_led))
+    leds = me.union(leds)
 
-panels, leds = [], []
-for sx in (-1, 1):
-    for sy in (-1, 1):
-        cx, cy = sx * PANEL / 2, me.YC + sy * PANEL / 2
-        panels.append(box(cx - PANEL / 2, cx + PANEL / 2, cy - PANEL / 2, cy + PANEL / 2, z_led, z_pb))
-for i in range(me.N_LED):
-    for j in range(me.N_LED):
-        x = -me.SCREEN / 2 + (i + 0.5) * me.LED_PITCH
-        y = me.YC - me.SCREEN / 2 + (j + 0.5) * me.LED_PITCH
-        leds.append(box(x - LED / 2, x + LED / 2, y - LED / 2, y + LED / 2, z_led - LED_H, z_led))
-panels, leds = me.union(panels), me.union(leds)
+    # printed parts
+    overlap(shell, back, "shell / back")
+    for name, p in (("diffuser", diff), ("grid", grid)):
+        overlap(shell, p, f"shell / {name}")
+        overlap(back, p, f"back / {name}")
+    overlap(diff, grid, "diffuser / grid")
 
-# ------------------------------------------------------------------ PRINTED PARTS
-overlap(shell, back, "shell / back")
-overlap(shell, diff, "shell / diffuser")
-overlap(shell, grid, "shell / grid")
-overlap(diff, grid, "diffuser / grid")
-overlap(back, grid, "back / grid")
-overlap(back, diff, "back / diffuser")
+    # screen
+    overlap(panels, shell, "panels / shell (guide frame)")
+    overlap(panels, grid, "panels / grid")
+    overlap(leds, grid, "LEDs / grid walls", tol=0.01)
+    cell = me.LED_PITCH - me.GRID_WALL
+    play = me.POCKET - 2 * PANEL
+    check("LED in its cell with panel play", (cell - LED) / 2 > play,
+          f"margin {(cell - LED) / 2:.2f} mm per side, panel play {play:.2f} mm")
+    squeeze = me.FOAM_SQUEEZE
+    check("panels pressed by the foam", 0.3 <= squeeze <= 0.5 * me.FOAM,
+          f"foam {me.FOAM:.1f} mm squeezed by {squeeze:.2f} mm")
+    tips = me.union([cyl(x, y, z_pb + me.FOAM - me.FOAM_SQUEEZE - 0.01, z_pb + me.FOAM, me.PILLAR_D)
+                     for x, y in cs.PILLARS])
+    check("pillars reach the foam", (tips ^ back).volume() > 1, "pillar ends inside the foam layer")
+    overlap(panels, back, "panels / back (pillars)")
 
-# ------------------------------------------------------------------ SCREEN
-overlap(panels, shell, "panels / shell (guide frame)")
-overlap(panels, grid, "panels / grid")
-overlap(leds, grid, "LEDs / grid walls", tol=0.01)
-cell = me.LED_PITCH - me.GRID_WALL
-play = me.POCKET - 2 * PANEL
-check("LED in its cell with panel play", (cell - LED) / 2 > play,
-      f"margin {(cell - LED) / 2:.2f} mm per side, panel play {play:.2f} mm")
-foam_free = me.PILLAR_GAP - (me.PILLAR_GAP - me.FOAM + me.FOAM_SQUEEZE)
-squeeze = me.FOAM - foam_free
-check("panels pressed by the foam", 0.3 <= squeeze <= 0.5 * me.FOAM,
-      f"foam {me.FOAM:.1f} mm squeezed by {squeeze:.2f} mm")
-check("guide frame below the panel back", me.LIP_T + me.STACK - 0.4 < z_pb,
-      f"frame ends {z_pb - (me.LIP_T + me.STACK - 0.4):.1f} mm before the panel back")
-pillar_tips = me.union([cyl(x, y, z_pb + me.FOAM - me.FOAM_SQUEEZE - 0.01, z_pb + me.FOAM, me.PILLAR_D)
-                        for x, y in me.PILLARS])
-check("pillars reach the foam", vol(pillar_tips ^ back) > 1, "pillar ends inside the foam layer")
-overlap(panels, back, "panels / back (pillars)")
+    # buttons on the top edge
+    btn = cs.buttons()
+    overlap(btn, shell + back, "buttons (nut, switch, terminals) / shell, back")
+    overlap(btn, panels, "buttons / panels")
+    gap = (cs.H - cs.WALL - 6) - (cs.YC + cs.POCKET / 2 + cs.GUIDE)
+    check("arcade nut above the screen's guide frame", gap > 0.5, f"{gap:.1f} mm")
 
-# ------------------------------------------------------------------ BUTTONS
-btn = []
-zf = me.FACE
-for sx in (-1, 1):
-    x, y = sx * me.BTN_X, me.BTN_Y
-    btn += [cyl(x, y, zf, zf + BTN_NUT_T, BTN_NUT_D),
-            cyl(x, y, zf, zf + BTN_DEPTH + BTN_CONNECTOR, BTN_BODY_D)]
-btn = me.union(btn)
-overlap(btn, shell, "buttons / shell (walls, bosses, guide frame)")
-overlap(btn, back, "buttons / back")
-bezel_gap = me.YC - me.POCKET / 2 - 1.6 - (me.BTN_Y + BTN_NUT_D / 2)
-check("nut clears the guide frame", bezel_gap > 0.5, f"{bezel_gap:.1f} mm")
-edge = me.W / 2 - me.BTN_X - BTN_BEZEL_D / 2
-check("bezel inside the front face", edge > 3, f"{edge:.1f} mm to the edge")
-depth = me.SHELL_D + me.BACK_T * (me.BTN_RELIEF > 0) - zf
-need = BTN_DEPTH + BTN_CONNECTOR
-check("button depth (switch + straight spade)", need < depth - 1,
-      f"needs {need:.1f} mm, room {depth:.1f} mm")
-check("button thread through the face", BTN_THREAD_D < me.BTN_HOLE < BTN_BEZEL_D,
-      f"hole {me.BTN_HOLE} mm")
+    # ESP32 board + Dupont connectors
+    hw = me.ESP_W / 2
+    zc = cs.D - me.ESP_HEIGHT
+    yb = cs.ESP_Y_USB + me.ESP_CLEAR / 2
+    bd = me.BOARDS[me.BOARD]
+    board = box(-hw, hw, yb, yb + me.ESP_L, zc - me.ESP_T, zc)
+    pw = bd["rows"] / 2 - 2.0
+    module = box(-pw, pw, yb, yb + me.ESP_L, zc - me.ESP_T - bd["top"], zc - me.ESP_T)
+    y0 = yb + (me.ESP_L - bd["pins"] * 2.54) / 2
+    conn = me.union([box(sx * bd["rows"] / 2 - 1.27, sx * bd["rows"] / 2 + 1.27, y0, y0 + bd["pins"] * 2.54,
+                         zc, zc + HEADER_PLASTIC + DUPONT) for sx in (-1, 1)])
+    solder = me.union([box(sx * bd["rows"] / 2 - 1.27, sx * bd["rows"] / 2 + 1.27, y0, y0 + bd["pins"] * 2.54,
+                           zc - me.ESP_T - 1.0, zc - me.ESP_T) for sx in (-1, 1)])
+    esp = board + module + conn + solder
+    overlap(esp, back, f"{me.BOARD} + Dupont / back (cradle, plate)")
+    overlap(esp, shell + panels + btn, f"{me.BOARD} / shell, panels, buttons")
+    bend = cs.D - (zc + HEADER_PLASTIC + DUPONT)
+    check("room to bend the Dupont wires", bend >= WIRE_BEND, f"{bend:.1f} mm behind the housings")
+    gap = (zc - me.ESP_T - bd["top"]) - z_pb
+    check(f"{me.BOARD} parts clear the panels", gap >= 2, f"{gap:.1f} mm")
 
-# ------------------------------------------------------------------ ESP32
-hw = me.ESP_W / 2
-zc = me.SHELL_D - me.ESP_HEIGHT                  # back face of the board
-yb = me.ESP_Y_USB + me.ESP_CLEAR / 2
-bd = me.BOARDS[me.BOARD]
-mz = bd["top"]
-board = box(-hw, hw, yb, yb + me.ESP_L, zc - me.ESP_T, zc)
-pw = bd["rows"] / 2 - 2.0                  # parts on top, between the pin rows; solder joints 1 mm
-module = box(-pw, pw, yb, yb + me.ESP_L, zc - me.ESP_T - mz, zc - me.ESP_T)
-y0 = yb + (me.ESP_L - bd["pins"] * 2.54) / 2
-conn = me.union([box(sx * bd["rows"] / 2 - 1.27, sx * bd["rows"] / 2 + 1.27, y0, y0 + bd["pins"] * 2.54,
-                     zc, zc + HEADER_PLASTIC + DUPONT) for sx in (-1, 1)])
-y0 = yb + (me.ESP_L - bd["pins"] * 2.54) / 2
-solder = me.union([box(sx * bd["rows"] / 2 - 1.27, sx * bd["rows"] / 2 + 1.27, y0, y0 + bd["pins"] * 2.54,
-                       zc - me.ESP_T - 1.0, zc - me.ESP_T) for sx in (-1, 1)])
-esp = board + module + conn + solder
-overlap(esp, back, f"{me.BOARD} + Dupont / back (cradle, plate)")
-overlap(esp, shell, "ESP32 / shell")
-overlap(esp, panels, "ESP32 / panels")
-bend = me.SHELL_D - (zc + HEADER_PLASTIC + DUPONT)
-check("room to bend the Dupont wires", bend >= WIRE_BEND, f"{bend:.1f} mm behind the housings")
-gap = (zc - me.ESP_T - mz) - z_pb
-check(f"{me.BOARD} parts clear the panels", gap >= 2, f"{gap:.1f} mm")
+    # bay and remotes
+    for sx in (-1, 1):
+        v = max(((shell + back) ^ cs.remote_envelope(sx, out)).volume() for out in np.arange(0, cs.REM_L + 10, 5))
+        check(f"remote {'left' if sx > 0 else 'right'} slides in and out", v < 0.5,
+              f"max overlap {v:.1f} mm3, every 5 mm")
+    lips = (cs.REM_H - cs.SLOT_H) / 2
+    check("front lips hold the remote", lips >= 4, f"{lips:.1f} mm above and below the slot")
+    reach = cs.REM_L + cs.CENTRE / 2 + cs.CLR - (cs.W / 2 - cs.FINGER[0])
+    check("finger groove behind the remote's end", reach >= 10, f"{reach:.1f} mm of its back reachable")
+    gap = cs.W / 2 - (cs.CENTRE / 2 + cs.CLR + cs.REM_L)
+    check("remote end flush with the side", 0 <= gap <= 3, f"{gap:.1f} mm recessed")
+    zc = cs.REM_Z0 + cs.REM_T / 2
+    body = me.union([box(sx * (cs.CENTRE / 2 - CONN_BODY), sx * cs.CENTRE / 2,
+                         cs.BAY_MID - cs.CONN[0] / 2, cs.BAY_MID + cs.CONN[0] / 2, zc - cs.CONN[1] / 2,
+                         zc + cs.CONN[1] / 2) for sx in (-1, 1)])
+    overlap(body, shell + back, "charging connectors + wires / shell, back", tol=0.01) \
+        if cs.CONN_DEPTH >= CONN_BODY else \
+        check("charging connectors: wires in the channel", cs.CENTRE / 2 - cs.CONN_DEPTH > 0,
+              f"connector {cs.CONN_DEPTH} mm deep, wires go up the channel")
 
-# ------------------------------------------------------------------ CHARGING DOCKS
-docked = me.shell(docks=True)
-overlap(docked, back, "docks / back")
-overlap(docked, grid, "docks / grid")
-overlap(docked, panels + btn + esp, "docks / panels, buttons, board")
-cy, cz = me.DOCK_CONN
-xi = me.W / 2 - DOCK_CONN_DEPTH
-dock_conn = me.union([box(*sorted((sx * xi, sx * me.W / 2)), me.YC - cy / 2, me.YC + cy / 2,
-                          me.DOCK_Z - cz / 2, me.DOCK_Z + cz / 2) for sx in (-1, 1)])
-overlap(dock_conn, docked, "dock connectors / shell", tol=0.01)
-overlap(dock_conn, panels + back, "dock connectors / panels, back")
-check("dock fits the side of the case", me.DOCK_Z + cz / 2 + 3 < me.SHELL_D - 4,
-      f"block ends at z {me.DOCK_Z + max(cz, me.DOCK_STEEL_D) / 2 + 3:.1f}, back rim from z {me.SHELL_D - 3:.1f}")
+    # remote itself
+    rok, rrows = rm.checks()
+    for s, n, d in rrows:
+        check("remote: " + n, s.strip() == "OK", d)
 
-# ------------------------------------------------------------------ SCREWS
-engage = M3_LEN - me.BACK_T
-check("M3 screws engage the bosses", 5 <= engage <= 16 - 1, f"{engage:.1f} mm in a 16 mm pilot")
-pocket = 3.0
-check("wall screw head fits the keyhole pocket", WALL_HEAD_T < pocket and WALL_HEAD_D < me.KEY_HEAD,
-      f"head {WALL_HEAD_D}x{WALL_HEAD_T} mm, pocket {me.KEY_HEAD}x{pocket} mm "
-      f"-> screw sticks out {me.BACK_T + WALL_HEAD_T + 0.3:.1f} mm from the wall")
+    # screws
+    engage = M3_LEN - me.BACK_T
+    check("M3 screws engage the bosses", 5 <= engage <= 15, f"{engage:.1f} mm in a 16 mm pilot")
+    check("wall screw head fits the keyhole pocket", WALL_HEAD_T < 3.0 and WALL_HEAD_D < me.KEY_HEAD,
+          f"head {WALL_HEAD_D} x {WALL_HEAD_T} mm, pocket {me.KEY_HEAD} x 3 mm "
+          f"-> screw sticks out {me.BACK_T + WALL_HEAD_T + 0.3:.1f} mm from the wall")
 
-# ------------------------------------------------------------------ REPORT
-w = max(len(r[1]) for r in rows)
-for status, name, detail in rows:
-    print(f"{status}  {name:{w}s}  {detail}")
-print("\nAll checks passed." if ok else "\nSome checks FAILED.")
-sys.exit(0 if ok else 1)
+    w = max(len(r[1]) for r in rows)
+    print(f"Case: {cs.W} x {cs.H} x {cs.D + cs.BACK_T} mm")
+    for status, name, detail in rows:
+        print(f"{status}  {name:{w}s}  {detail}")
+    print("\nAll checks passed." if ok else "\nSome checks FAILED.")
+    sys.exit(0 if ok else 1)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Remote for the docking-bay concept: a bar that slides into the bay under the screen.
+Remote: a bar that slides into the bay under the screen, where it charges.
 
 Inside: Lolin32 Lite, 1S LiPo, low-profile 24 mm arcade button, the spring side of the
 magnetic charging connector at the inner end, two magnets in the back (for the bay and
@@ -10,23 +10,21 @@ Local frame: x along the remote from its inner end (connector, x = 0) to its out
 y from its bottom to its top, z from the front face (z = 0) to the magnet face (z = T).
 Two printed parts: the front shell (face down, blue face + white edge on an AMS) and the back.
 """
-import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-import matrix_enclosure as me                                     # noqa: E402
-from matrix_enclosure import box, cyl, union, Manifold, Q         # noqa: E402
+import matrix_enclosure as me
+from matrix_enclosure import box, cyl, union, Manifold, Q
 
 # ------------------------------------------------------------------ PARAMETERS
 L, H, T = 100.0, 40.0, 26.0
 WALL, FACE, BACK = 2.0, 2.0, 3.6       # back: 3 mm magnets + 0.6 mm skin
 EDGE_R = 1.5                           # radius of the four long edges
-BTN_X = 78.6                           # button centre (lines up with the arcade buttons once docked)
+BTN_X = 78.6                           # button centre: towards the outer end, it shows in the front slot
 BTN_HOLE, BEZEL, CAP = 24.0, 28.0, 5.5 # low-profile 24 mm arcade button
 BTN_DEPTH = 12.0                       # behind the face, switch included (low profile)
 LED_X, LED_D = 95.5, 5.0               # optional RGB LED, flush in the face
 MAG_D, MAG_T = 10.0, 3.0
-MAG_X = (0.25 * L, 0.75 * L)           # facing the steel discs of the bay
+MAG_X = (0.25 * L, 0.75 * L)           # to stick it under the table
 CONN = (4.0, 15.0)                     # spring side of the Adafruit 5360, face y x z
 CONN_DEPTH = 5.6
 BOARD = (50.0, 25.4)                   # Lolin32 Lite

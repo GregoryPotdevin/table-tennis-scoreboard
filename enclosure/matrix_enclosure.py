@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Wall enclosure for a 16x16 LED matrix (4 x WS2812B 8x8 panels) + 2 arcade buttons + ESP32 board
-(Lolin C3 Mini by default), with optional charging docks for the remotes on the sides.
-Generates one STL per part. All dimensions are in mm and can be changed below.
+Shared parts of the scoreboard case: the screen stack (16x16 LED matrix of 4 WS2812B 8x8 panels,
+light grid, diffuser, window), the ESP32 cradle, screws, wall keyholes and the modelling helpers.
+The case itself is in case.py, the remotes in remote.py. All dimensions are in mm.
 
 Assembly frame: x = horizontal (0 at the centre), y = vertical (0 at the bottom of the case),
 z = depth (0 = front face, increasing towards the wall).
@@ -34,10 +34,8 @@ DIFF_T       = 0.6        # diffuser thickness (3 layers of 0.2 in white plastic
 WALL         = 2.4        # side wall thickness
 FACE         = 2.4        # front face thickness
 CORNER_R     = 6.0        # radius of the vertical edges
-SIDE_MARGIN  = 12.0       # margin between the screen and the outer edge
-TOP_MARGIN   = 12.0
-BTN_ZONE     = 58.0       # height of the button area below the screen
-SHELL_D      = 42.0       # shell depth (without the back)
+TOP_MARGIN   = 12.0       # above the screen
+SHELL_D      = 45.0       # shell depth (without the back): the Ø38 nut of the top buttons stands in it
 BACK_T       = 3.0        # back plate thickness
 LIP          = 1.5        # overlap of the window over the diffuser (per side)
 LIP_T        = 1.0        # thickness of the lip in front of the diffuser (thinner = wider viewing angle)
@@ -49,13 +47,6 @@ CHAMFER_DEPTH = None      # chamfer depth (None = the whole lip)
 DECO         = "table"    # "table" (façade 2: blue table, white edge and centre line) or None
 DECO_T       = 0.6        # inlay thickness (3 layers of 0.2)
 DECO_LINE    = 1.0        # width of the white lines
-
-# Arcade buttons
-BTN_HOLE     = 30.0       # 30 mm for 30 mm buttons (24 for 24 mm buttons)
-BTN_X        = 50.0       # half the centre distance
-BTN_Y        = BTN_ZONE / 2
-
-BTN_RELIEF   = 26.0       # hole in the back behind each button: +3 mm for the switch terminals (0 = none)
 
 # M3 screws (back -> shell)
 SCREW_PILOT  = 2.5        # M3 self-tapping pilot hole (4.0 for an M3 brass insert)
@@ -84,39 +75,12 @@ ESP_W        = BOARDS[BOARD]["W"]
 ESP_T        = BOARDS[BOARD]["T"]
 ESP_CLEAR    = 0.4
 ESP_HEIGHT   = 20.0       # under the board: header 2.5 + Dupont housing 14 + 3 to bend the wires
-ESP_Y_USB    = 48.0       # position (y) of the USB-side edge
-
-# Charging docks for the remotes (one per side wall): a magnetic pogo connector (3 pins wired
-# GND / 5 V / GND, so it works both ways round),
-# flush with the outside, and two steel discs that the magnets of the remote stick to.
-CHARGE_DOCKS = False      # export.py writes both versions; this is the default of shell()
-DOCK_CONN    = (4.0, 15.0) # connector face y x z: Adafruit 5360 (3 pins, 2.54 mm) ~15 x 4 x 5.5, measure yours
-DOCK_Z       = 22.5        # centre of the dock in depth (middle of the 45 mm side)
-DOCK_STEEL_D = 12.0        # steel discs/washers glued in from the inside
-DOCK_STEEL_T = 1.5
-DOCK_STEEL_DY = 22.0       # distance of the discs from the connector (above and below)
-DOCK_SKIN    = 0.8         # plastic left in front of the discs
-DOCK_BOSS    = 4.0         # thickness of the inner block holding them
-
-# Cable notch
-CABLE_W      = 14.0
-CABLE_H      = 14.0
 
 # ------------------------------------------------------------------ DERIVED
 POCKET  = SCREEN + SCREEN_CLEAR                   # pocket for the stack
-W       = POCKET + 2 * SIDE_MARGIN
-H       = BTN_ZONE + POCKET + TOP_MARGIN
-YC      = BTN_ZONE + POCKET / 2                   # screen centre
 WINDOW  = POCKET - 2 * LIP
 STACK   = DIFF_T + GRID_H + PCB_T                 # stack behind the front face
 Z_PANEL_BACK = LIP_T + STACK                      # z of the back of the panels
-PILLAR_GAP = SHELL_D - Z_PANEL_BACK               # from the back (inner face) to the panels
-BOSS_POS = [(sx * (W / 2 - WALL - BOSS_D / 2 + 0.5), y)
-            for sx in (-1, 1)
-            for y in (WALL + BOSS_D / 2 - 0.5, H - WALL - BOSS_D / 2 + 0.5)]
-PILLARS = [(sx * SCREEN / 4, YC + sy * SCREEN / 4) for sx in (-1, 1) for sy in (-1, 1)]
-
-
 # ------------------------------------------------------------------ HELPERS
 def box(x0, x1, y0, y1, z0, z1):
     x0, x1 = sorted((x0, x1)); y0, y1 = sorted((y0, y1)); z0, z1 = sorted((z0, z1))
@@ -132,59 +96,11 @@ def rrect(w, h, r):
     return CrossSection.square((w - 2 * r, h - 2 * r), center=True).offset(r, JoinType.Round, quality=Q)
 
 
-def outline(z0, z1, inset=0.0):
-    r = max(CORNER_R - inset, 0.5)
-    return rrect(W - 2 * inset, H - 2 * inset, r).extrude(z1 - z0).translate((0, H / 2, z0))
-
-
 def union(lst):
     return Manifold.batch_boolean(lst, OpType.Add)
 
 
-# ------------------------------------------------------------------ FRONT SHELL
-def shell(docks=None):
-    docks = CHARGE_DOCKS if docks is None else docks
-    c = outline(0, SHELL_D) - outline(FACE, SHELL_D + 1, WALL)
-    # guide frame for the stack
-    guide = box(-POCKET / 2 - 1.6, POCKET / 2 + 1.6, YC - POCKET / 2 - 1.6, YC + POCKET / 2 + 1.6,
-                FACE, LIP_T + STACK - 0.4) - box(-POCKET / 2, POCKET / 2, YC - POCKET / 2, YC + POCKET / 2, 0, 99)
-    c = c + guide
-    # screw bosses
-    for x, y in BOSS_POS:
-        c = c + cyl(x, y, FACE, SHELL_D, BOSS_D)
-        c = c - cyl(x, y, SHELL_D - 16, SHELL_D + 1, SCREW_PILOT)
-    # diffuser pocket: the lip in front of it is only LIP_T thick
-    c = c - box(-POCKET / 2, POCKET / 2, YC - POCKET / 2, YC + POCKET / 2, LIP_T, FACE + 0.01)
-    c = c - window_cut(WINDOW / 2, YC)
-    # button holes
-    for sx in (-1, 1):
-        c = c - cyl(sx * BTN_X, BTN_Y, -1, FACE + 1, BTN_HOLE)
-    # cable notch (in the bottom wall, wall side)
-    c = c - box(-CABLE_W / 2, CABLE_W / 2, -1, WALL + 1, SHELL_D - CABLE_H, SHELL_D + 1)
-    if docks:
-        c = charge_docks(c)
-    return c
-
-
-def charge_docks(c):
-    """inner blocks on both side walls: connector hole + steel disc pockets (printed face down: no overhang)"""
-    cy, cz = DOCK_CONN
-    yc = YC
-    for sx in (-1, 1):
-        xi = W / 2 - WALL                                  # inner face of the side wall
-        span = DOCK_STEEL_DY + DOCK_STEEL_D / 2 + 3
-        blk = box(xi - DOCK_BOSS, xi + 0.1, yc - span, yc + span, FACE - 0.1, DOCK_Z + max(cz, DOCK_STEEL_D) / 2 + 3)
-        c = c + (blk.mirror((1, 0, 0)) if sx < 0 else blk)
-        x0, x1 = sorted((sx * (W / 2 + 1), sx * (xi - DOCK_BOSS - 1)))
-        c = c - box(x0, x1, yc - cy / 2 - 0.1, yc + cy / 2 + 0.1, DOCK_Z - cz / 2 - 0.1, DOCK_Z + cz / 2 + 0.1)
-        for dy in (-DOCK_STEEL_DY, DOCK_STEEL_DY):
-            r = DOCK_STEEL_D / 2 + 0.15
-            disc = Manifold.cylinder(WALL + DOCK_BOSS + 0.5 - DOCK_SKIN, r, r, Q)
-            disc = disc.rotate((0, 90, 0)).translate((W / 2 - WALL - DOCK_BOSS - 0.5, yc + dy, DOCK_Z))
-            c = c - (disc.mirror((1, 0, 0)) if sx < 0 else disc)
-    return c
-
-
+# ------------------------------------------------------------------ SCREEN
 def window_cut(half, yc, half_y=None):
     """window opening + chamfer on the visible side (z=0 = front face)"""
     half_y = half if half_y is None else half_y
@@ -195,27 +111,6 @@ def window_cut(half, yc, half_y=None):
         [[sx * (half + e), yc + sy * (half_y + e), -0.01] for sx in (-1, 1) for sy in (-1, 1)] +
         [[sx * half, yc + sy * half_y, depth] for sx in (-1, 1) for sy in (-1, 1)]))
     return hole + ch
-
-
-def deco_white():
-    """white lines of the 'table' decoration (2D profile in façade coordinates)"""
-    t = DECO_LINE
-    def rect_ring(w, h, r, th):
-        return rrect(w, h, r) - rrect(w - 2 * th, h - 2 * th, max(r - th, 0.3))
-    edge = rect_ring(W - 3.0, H - 3.0, CORNER_R - 1.5, 2.0).translate((0, H / 2))
-    frame_m = 10.5                                   # axis of the frame around the screen, from the edge
-    half = W / 2 - frame_m
-    frame = rect_ring(2 * half + t, 2 * half + t, 0.5, t).translate((0, YC))
-    line = CrossSection.square((t, YC - half - 3.5 + 0.2)).translate((-t / 2, 3.5 - 0.1))
-    return edge + frame + line
-
-
-def facade_colours(c):
-    """splits the shell into: black body, background inlay (blue), line inlay (white)"""
-    layer = c ^ box(-W, W, -1, H + 1, -1, DECO_T)
-    white = layer ^ deco_white().extrude(DECO_T + 2).translate((0, 0, -1))
-    background = layer - white
-    return c - layer, background, white
 
 
 # ------------------------------------------------------------------ GRID
@@ -248,66 +143,13 @@ def diffuser(s=None):
     return box(-s / 2, s / 2, -s / 2, s / 2, 0, DIFF_T)
 
 
-# ------------------------------------------------------------------ BACK
-def back():
-    """Modelled in the assembly frame (z from SHELL_D to SHELL_D+BACK_T, features towards -z)."""
-    z0 = SHELL_D
-    zi = SHELL_D            # inner face
-    d = outline(z0, z0 + BACK_T)
-    feats = []
-    # centring rim that fits inside the shell
-    rim = outline(zi - 3, zi, WALL + 0.3) - outline(zi - 4, zi + 1, WALL + 1.5)
-    for x, y in BOSS_POS:
-        rim = rim - cyl(x, y, zi - 5, zi + 1, BOSS_D + 3)
-    rim = rim - box(-CABLE_W / 2 - 1, CABLE_W / 2 + 1, -1, 10, zi - 5, zi + 1)
-    feats.append(rim)
-    # pressure pillars
-    L = PILLAR_GAP - FOAM + FOAM_SQUEEZE
-    for x, y in PILLARS:
-        feats.append(cyl(x, y, zi - L, zi, PILLAR_D) - cyl(x, y, zi - L - 1, zi - 1, PILLAR_D - 4))
-    # keyhole bosses
-    yk = H - 40.0
-    for sx in (-1, 1):
-        feats.append(box(sx * KEY_X - 8, sx * KEY_X + 8, yk - 8, yk + KEY_TRAVEL + 10, zi - 4, zi))
-    # ESP32 cradle
-    feats += esp32_cradle(zi)
-    # cable tie anchor
-    feats.append(box(-4, 4, 12, 17, zi - 5, zi) - box(-5, 5, 13, 16, zi - 2.2, zi + 0.01))
-    d = union([d] + feats)
-
-    # countersunk screw holes (head towards the wall)
-    for x, y in BOSS_POS:
-        d = d - cyl(x, y, z0 - 1, z0 + BACK_T + 1, SCREW_CLEAR)
-        d = d - cyl(x, y, z0 + BACK_T - 1.8, z0 + BACK_T + 0.01, SCREW_CLEAR, 6.6)
-    # keyholes
-    for sx in (-1, 1):
-        x = sx * KEY_X
-        d = d - cyl(x, yk, zi - 5, z0 + BACK_T + 1, KEY_HEAD)
-        d = d - box(x - KEY_SLOT / 2, x + KEY_SLOT / 2, yk, yk + KEY_TRAVEL, zi - 5, z0 + BACK_T + 1)
-        d = d - cyl(x, yk + KEY_TRAVEL, zi - 5, z0 + BACK_T + 1, KEY_SLOT)
-        # pocket for the screw head (inner side)
-        d = d - box(x - KEY_HEAD / 2 - 0.3, x + KEY_HEAD / 2 + 0.3, yk, yk + KEY_TRAVEL, zi - 3, z0 + 0.01)
-        d = d - cyl(x, yk + KEY_TRAVEL, zi - 3, z0 + 0.01, KEY_HEAD + 0.6)
-    # vents
-    for i in range(9):
-        x = -24 + i * 6
-        d = d - box(x - 1.5, x + 1.5, H - 38, H - 16, zi - 1, z0 + BACK_T + 1)
-    for sx in (-1, 1):
-        for i in range(5):
-            x = sx * (26 + i * 6)
-            if BTN_RELIEF and abs(x) + 1.5 > BTN_X - BTN_RELIEF / 2 - 2:
-                continue                       # replaced by the button relief
-            d = d - box(x - 1.5, x + 1.5, 22, 42, zi - 1, z0 + BACK_T + 1)
-        if BTN_RELIEF:
-            d = d - cyl(sx * BTN_X, BTN_Y, zi - 1, z0 + BACK_T + 1, BTN_RELIEF)
-    return d
-
-
-def esp32_cradle(zi):
-    """4 posts: grooves at the top (antenna side), snap hooks at the bottom (USB side)."""
+# ------------------------------------------------------------------ BACK PLATE PARTS
+def esp32_cradle(zi, y_usb):
+    """4 posts on the back plate (inner face zi), USB edge of the board at y_usb:
+    grooves at the top (antenna side), snap hooks at the bottom (USB side)."""
     hw = ESP_W / 2 + ESP_CLEAR / 2
-    yb = ESP_Y_USB
-    yt = ESP_Y_USB + ESP_L + ESP_CLEAR
+    yb = y_usb
+    yt = y_usb + ESP_L + ESP_CLEAR
     zc = zi - ESP_HEIGHT          # back face of the board
     ep = ESP_T + 0.3
     out = []
@@ -345,19 +187,3 @@ def lay_flat(m, flip=False):
         m = m.rotate((0, 180, 0))
     (x0, y0, z0, x1, y1, z1) = m.bounding_box()
     return m.translate((-(x0 + x1) / 2, -(y0 + y1) / 2, -z0))
-
-
-PARTS = {}
-
-
-def build():
-    PARTS["shell"] = shell()
-    PARTS["grid"] = grid()
-    PARTS["diffuser"] = diffuser()
-    PARTS["back"] = back()
-    return PARTS
-
-
-if __name__ == "__main__":
-    import export
-    export.main()

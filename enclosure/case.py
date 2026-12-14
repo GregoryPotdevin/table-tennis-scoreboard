@@ -1,0 +1,253 @@
+#!/usr/bin/env python3
+"""
+The scoreboard case: a 16x16 LED screen, two 30 mm arcade buttons and two small buttons
+(undo, reset) on the top edge, and a bay under the screen where the two remotes slide in
+from the sides and charge on magnetic connectors.
+
+Same frame as matrix_enclosure.py: x horizontal (+x is on the LEFT seen from the front),
+y up from the bottom, z depth (0 = front face). The remotes are in remote.py.
+
+Printed parts: the front shell (face down; black body + blue façade + white lines on an AMS,
+or single colour) and the back plate (wall side down). The grid and the diffuser come from
+matrix_enclosure.py. export.py writes the STL files, fit_check.py checks the assembly.
+"""
+import numpy as np
+
+import matrix_enclosure as me
+import remote as rm
+from matrix_enclosure import box, cyl, rrect, union, CrossSection, Manifold, Q
+
+# ------------------------------------------------------------------ PARAMETERS
+# bay for the remotes (see remote.py for their size)
+CLR = 0.5               # clearance around a remote in the bay
+CENTRE = 16.0           # central block holding the two charging connectors
+CONN = (4.0, 15.0)      # connector face y x z: flat side of an Adafruit 5360, measure yours
+CONN_DEPTH = 5.6
+DISCS = False           # steel discs for the remotes' magnets: not needed (the connector magnets hold
+DISC_D, DISC_T = 12.0, 1.5   # the remote) and they add friction when pulling it out
+FINGER = (14.0, 20.0, 7.0)   # finger groove behind the outer end of each remote: length, height, depth
+# buttons on the top edge
+ARC_HOLE, ARC_NUT, ARC_DEPTH = 30.0, 38.0, 40.0     # 30 mm arcade: hole, nut, depth with spade terminals
+MINI_HOLE, MINI_NUT, MINI_DEPTH = 12.0, 16.0, 24.0  # 12 mm momentary push buttons
+MINI_X = 30.0           # mini buttons this far from the centre, above the screen
+MINI_Z = 21.0           # their depth (behind the panels)
+LABELS = {1: "undo", -1: "reset"}   # side (+x = left seen from the front) -> label in the white inlay
+LABEL_SIZE = 6.0        # font size (bold), ~4.5 mm tall
+# USB cable: notch in the left wall (seen from the front), above the bay
+USB_NOTCH = (12.0, 26.0, 14.0)      # from y = CEIL_TOP + 12 to + 26, 14 mm deep from the back edge
+VENTS = 9               # slots in the back plate, above the board
+
+WALL, FACE, BACK_T, D = me.WALL, me.FACE, me.BACK_T, me.SHELL_D
+POCKET, TOP = me.POCKET, me.TOP_MARGIN
+GUIDE = 1.6             # guide frame around the panels
+REM_L, REM_H, REM_T = rm.L, rm.H, rm.T
+BAY_H = REM_H + 2 * CLR
+CEIL = WALL + BAY_H                         # bottom of the bay ceiling
+CEIL_TOP = CEIL + WALL
+# width: room for the arcade nut beside the screen, and for two remotes end to end
+W = round(max(2 * (POCKET / 2 + GUIDE + ARC_NUT + 2 + WALL), CENTRE + 2 * (CLR + REM_L) + 2), 1)
+POCKET_Y0 = CEIL_TOP + GUIDE + 0.2
+H = round(POCKET_Y0 + POCKET + TOP, 1)
+YC = POCKET_Y0 + POCKET / 2                 # screen centre
+COLUMN_X = (POCKET / 2 + GUIDE + W / 2 - WALL) / 2    # middle of the free column beside the screen
+ARC_X = COLUMN_X - 3.0                      # arcade buttons, clear of the rounded inner corners
+ARC_Z = (FACE + D - 3) / 2                  # centred between the face and the back rim
+BAY_MID = WALL + BAY_H / 2
+REM_Z0 = FACE + 0.2                         # front face of a docked remote
+BLOCK_Z = REM_Z0 + REM_T + 0.2              # front of the bay block of the back
+REM_BX = CENTRE / 2 + CLR + rm.BTN_X        # x of a docked remote's button
+SLOT_H = rm.BEZEL + 1.5
+BOSS_X = W / 2 - WALL - me.BOSS_D / 2 + 0.5
+# screw bosses: two above the bay, two above the screen (out of the way of the arcade nuts)
+BOSS_POS = [(sx * BOSS_X, CEIL_TOP + me.BOSS_D / 2 + 0.5) for sx in (-1, 1)] + \
+           [(sx * (POCKET / 2 - 6), H - WALL - me.BOSS_D / 2 + 0.5) for sx in (-1, 1)]
+PILLARS = [(sx * me.SCREEN / 4, YC + sy * me.SCREEN / 4) for sx in (-1, 1) for sy in (-1, 1)]
+Z_PANEL_BACK = me.LIP_T + me.STACK
+PILLAR_GAP = D - Z_PANEL_BACK
+KEY_Y = H - 40.0                            # wall keyholes
+ESP_Y_USB = YC - me.ESP_L / 2               # board centred behind the screen, USB towards the bottom
+
+
+def outline(z0, z1, inset=0.0):
+    """rounded at the top, almost square at the bottom so the remotes slide out flush"""
+    r = max(me.CORNER_R - inset, 0.5)
+    top = rrect(W - 2 * inset, H - 2 * inset, r).translate((0, H / 2))
+    bottom = rrect(W - 2 * inset, H / 2, max(1.5 - inset, 0.3)).translate((0, H / 4 + inset / 2))
+    return (top + bottom).extrude(z1 - z0).translate((0, 0, z0))
+
+
+def ycyl(x, z, y0, y1, d, teardrop=False, cap=None):
+    """cylinder along y; teardrop = pointed towards +z (up when printing face down), prints without support;
+    cap = cut the point flat this far from the centre (a short bridge), to stay hidden under a bezel"""
+    r = d / 2
+    a = np.linspace(0, 2 * np.pi, Q, endpoint=False)
+    tip = [(x, z + r * 1.414)] if cap is None else [(x - (r * 1.414 - cap), z + cap), (x + (r * 1.414 - cap), z + cap)]
+    pts = [(x + r * np.cos(t), z + r * np.sin(t)) for t in a] + (tip if teardrop else [])
+    return Manifold.hull_points(np.array([(px, y, pz) for px, pz in pts for y in (y0, y1)]))
+
+
+# ------------------------------------------------------------------ FRONT SHELL
+def shell():
+    c = outline(0, D) - outline(FACE, D + 1, WALL)
+    # guide frame, pocket and window for the screen stack
+    c = c + (box(-POCKET / 2 - GUIDE, POCKET / 2 + GUIDE, YC - POCKET / 2 - GUIDE, YC + POCKET / 2 + GUIDE,
+                 FACE, me.LIP_T + me.STACK - 0.4) - box(-POCKET / 2, POCKET / 2, YC - POCKET / 2, YC + POCKET / 2, 0, 99))
+    # bay ceiling and central connector block
+    c = c + box(-W / 2 + WALL - 0.01, W / 2 - WALL + 0.01, CEIL, CEIL_TOP, FACE - 0.01, D)
+    c = c + box(-CENTRE / 2, CENTRE / 2, WALL - 0.01, CEIL + 0.01, FACE - 0.01, BLOCK_Z - 0.2)
+    for x, y in BOSS_POS:
+        c = c + cyl(x, y, FACE, D, me.BOSS_D) - cyl(x, y, D - 16, D + 1, me.SCREW_PILOT)
+    c = c - box(-POCKET / 2, POCKET / 2, YC - POCKET / 2, YC + POCKET / 2, me.LIP_T, FACE + 0.01)
+    c = c - me.window_cut(me.WINDOW / 2, YC)
+    zc = REM_Z0 + REM_T / 2
+    for sx in (-1, 1):
+        # top edge: arcade (flat-topped teardrop, the bridge hides under the Ø34 bezel) and mini buttons
+        c = c - ycyl(sx * ARC_X, ARC_Z, H - WALL - 1, H + 1, ARC_HOLE, teardrop=True, cap=16.5)
+        c = c - ycyl(sx * MINI_X, MINI_Z, H - WALL - 1, H + 1, MINI_HOLE, teardrop=True)
+        # side openings of the bay: open towards the back, so nothing to bridge when printing face down
+        c = c - box(sx * (W / 2 - WALL - 1), sx * (W / 2 + 1), WALL, CEIL, FACE, D + 1)
+        # front slot for the remote's button collar, from the side to the docked position
+        c = c - box(sx * (REM_BX - SLOT_H / 2), sx * (W / 2 + 1), BAY_MID - SLOT_H / 2, BAY_MID + SLOT_H / 2,
+                    -1, FACE + 1)
+        # connector pocket in the central block
+        c = c - box(sx * (CENTRE / 2 - CONN_DEPTH), sx * (CENTRE / 2 + 1),
+                    BAY_MID - CONN[0] / 2 - 0.1, BAY_MID + CONN[0] / 2 + 0.1,
+                    zc - CONN[1] / 2 - 0.1, zc + CONN[1] / 2 + 0.1)
+    # wire channel from the connectors up through the ceiling
+    c = c - box(-CENTRE / 2 + CONN_DEPTH, CENTRE / 2 - CONN_DEPTH, BAY_MID - 2, CEIL_TOP + 1, zc - 5, zc + 5)
+    # USB cable notch in the left wall, from the back edge
+    y0, y1, dz = USB_NOTCH
+    c = c - box(W / 2 - WALL - 1, W / 2 + 1, CEIL_TOP + y0, CEIL_TOP + y1, D - dz, D + 1)
+    return c
+
+
+def text_cs(txt, x, ytop, size=LABEL_SIZE):
+    """bold text as a 2D shape, centred on x, top at ytop, mirrored: the face is seen from -z"""
+    from matplotlib.textpath import TextPath
+    from matplotlib.font_manager import FontProperties
+    tp = TextPath((0, 0), txt, size=size, prop=FontProperties(family="DejaVu Sans", weight="bold"))
+    e = tp.get_extents()
+    polys = [np.column_stack((p[:, 0] - (e.x0 + e.x1) / 2, p[:, 1] - e.y1 + ytop)) for p in tp.to_polygons()]
+    area = sum(0.5 * np.sum(q[:-1, 0] * q[1:, 1] - q[1:, 0] * q[:-1, 1]) for q in polys)
+    if area < 0:                       # outlines must turn counter-clockwise, holes clockwise
+        polys = [q[::-1] for q in polys]
+    return CrossSection(polys).mirror((1, 0)).translate((x, 0))
+
+
+def deco_white():
+    """white inlay of the façade: edge, frame around the screen, centre line, button labels"""
+    t = me.DECO_LINE
+    def ring(w, h, r, th):
+        return rrect(w, h, r) - rrect(w - 2 * th, h - 2 * th, max(r - th, 0.3))
+    edge = ring(W - 3.0, H - 3.0, me.CORNER_R - 1.5, 2.0).translate((0, H / 2))
+    half = POCKET / 2 + 1.5
+    frame = ring(2 * half + t, 2 * half + t, 0.5, t).translate((0, YC))
+    line = CrossSection.square((t, YC - half - 3.5 + 0.2)).translate((-t / 2, 3.5 - 0.1))
+    # labels in the band above the screen, right under the mini buttons
+    band0, band1 = YC + half + t / 2, H - 3.5
+    labels = [text_cs(txt, sx * MINI_X, (band0 + band1) / 2 + 2.3) for sx, txt in LABELS.items()]
+    return union_cs([edge, frame, line] + labels)
+
+
+def union_cs(lst):
+    res = lst[0]
+    for cs in lst[1:]:
+        res = res + cs
+    return res
+
+
+def facade_colours(c):
+    """splits the shell into: black body, blue façade inlay, white lines inlay"""
+    layer = c ^ box(-W, W, -1, H + 1, -1, me.DECO_T)
+    white = layer ^ deco_white().extrude(me.DECO_T + 2).translate((0, 0, -1))
+    return c - layer, layer - white, white
+
+
+# ------------------------------------------------------------------ BACK PLATE
+def back():
+    """modelled in the assembly frame: plate from z = D to D + BACK_T, features towards -z"""
+    zi = D
+    d = outline(D, D + BACK_T)
+    feats = []
+    # centring rim inside the shell
+    rim = outline(zi - 3, zi, WALL + 0.3) - outline(zi - 4, zi + 1, WALL + 1.5)
+    for x, y in BOSS_POS:
+        rim = rim - cyl(x, y, zi - 5, zi + 1, me.BOSS_D + 3)
+    rim = rim - box(-W, W, -1, CEIL_TOP + 0.5, zi - 5, zi + 1)                     # no rim along the bay
+    rim = rim - box(W / 2 - 8, W, CEIL_TOP + USB_NOTCH[0] - 1, CEIL_TOP + USB_NOTCH[1] + 1, zi - 5, zi + 1)
+    for sx in (-1, 1):                                                              # room for the arcade nuts
+        rim = rim - box(sx * ARC_X - ARC_NUT / 2 - 1, sx * ARC_X + ARC_NUT / 2 + 1, H - 12, H + 1, zi - 5, zi + 1)
+    feats.append(rim)
+    # bay block: closes the back of the bay, flush with the sides
+    feats.append(box(-W / 2 + 0.6, W / 2 - 0.6, WALL + 0.2, CEIL - 0.2, BLOCK_Z, zi))
+    # pressure pillars: they press each panel through a foam pad
+    L = PILLAR_GAP - me.FOAM + me.FOAM_SQUEEZE
+    for x, y in PILLARS:
+        feats.append(cyl(x, y, zi - L, zi, me.PILLAR_D) - cyl(x, y, zi - L - 1, zi - 1, me.PILLAR_D - 4))
+    # keyhole bosses
+    for sx in (-1, 1):
+        feats.append(box(sx * me.KEY_X - 8, sx * me.KEY_X + 8, KEY_Y - 8, KEY_Y + me.KEY_TRAVEL + 10, zi - 4, zi))
+    # Lolin C3 Mini cradle, centred behind the screen
+    feats += me.esp32_cradle(zi, ESP_Y_USB)
+    # cable tie anchor next to the USB notch
+    ya = CEIL_TOP + (USB_NOTCH[0] + USB_NOTCH[1]) / 2 - 2.5
+    xa = W / 2 - WALL - 16
+    feats.append(box(xa - 4, xa + 4, ya, ya + 5, zi - 5, zi) - box(xa - 5, xa + 5, ya + 1, ya + 4, zi - 2.2, zi + 0.01))
+    d = union([d] + feats)
+    # countersunk M3 screw holes (head towards the wall)
+    for x, y in BOSS_POS:
+        d = d - cyl(x, y, D - 1, D + BACK_T + 1, me.SCREW_CLEAR)
+        d = d - cyl(x, y, D + BACK_T - 1.8, D + BACK_T + 0.01, me.SCREW_CLEAR, 6.6)
+    # keyholes, with a pocket for the screw head inside the boss
+    for sx in (-1, 1):
+        x = sx * me.KEY_X
+        d = d - cyl(x, KEY_Y, zi - 5, D + BACK_T + 1, me.KEY_HEAD)
+        d = d - box(x - me.KEY_SLOT / 2, x + me.KEY_SLOT / 2, KEY_Y, KEY_Y + me.KEY_TRAVEL, zi - 5, D + BACK_T + 1)
+        d = d - cyl(x, KEY_Y + me.KEY_TRAVEL, zi - 5, D + BACK_T + 1, me.KEY_SLOT)
+        d = d - box(x - me.KEY_HEAD / 2 - 0.3, x + me.KEY_HEAD / 2 + 0.3, KEY_Y, KEY_Y + me.KEY_TRAVEL, zi - 3, D + 0.01)
+        d = d - cyl(x, KEY_Y + me.KEY_TRAVEL, zi - 3, D + 0.01, me.KEY_HEAD + 0.6)
+        # steel disc pockets (optional), open towards the remote
+        for f in ((0.25, 0.75) if DISCS else ()):
+            xd = sx * (CENTRE / 2 + CLR + f * REM_L)
+            d = d - cyl(xd, BAY_MID, BLOCK_Z - 0.01, BLOCK_Z + DISC_T + 0.1, DISC_D + 0.3)
+        # finger groove: thumb on the face through the slot, finger behind the remote's end
+        fl, fh, fd = FINGER
+        d = d - box(sx * (W / 2 - fl), sx * (W / 2 + 1), BAY_MID - fh / 2, BAY_MID + fh / 2, BLOCK_Z - 0.01, BLOCK_Z + fd)
+    # vents above the board
+    for i in range(VENTS):
+        x = (i - (VENTS - 1) / 2) * 6
+        d = d - box(x - 1.5, x + 1.5, H - 38, H - 16, zi - 1, D + BACK_T + 1)
+    return d
+
+
+# ------------------------------------------------------------------ REMOTES IN THE BAY
+def place(m, sx=1, out=0.0):
+    """remote-frame part -> docked on side sx (the right one upside down), pulled out by `out` mm"""
+    m = m.translate((CENTRE / 2 + CLR + out, WALL + CLR, REM_Z0))
+    return m if sx > 0 else m.rotate((0, 0, 180)).translate((0, 2 * BAY_MID, 0))
+
+
+def remote_envelope(sx=1, out=0.0):
+    return place(rm.envelope(), sx, out)
+
+
+def buttons():
+    """envelopes of the buttons behind the top edge: nut and body (switch + terminals)"""
+    return union([ycyl(sx * ARC_X, ARC_Z, H - WALL - 6, H - WALL, ARC_NUT) +
+                  ycyl(sx * ARC_X, ARC_Z, H - WALL - ARC_DEPTH, H - WALL, 24) +
+                  ycyl(sx * MINI_X, MINI_Z, H - WALL - 3, H - WALL, MINI_NUT) +
+                  ycyl(sx * MINI_X, MINI_Z, H - WALL - MINI_DEPTH, H - WALL, 12)
+                  for sx in (-1, 1)])
+
+
+def dims():
+    """the numbers the web page needs"""
+    return dict(W=W, H=H, D=D, BACK_T=BACK_T, YC=YC, BAY_MID=BAY_MID, CENTRE=CENTRE, CLR=CLR,
+                REM_L=REM_L, REM_H=REM_H, REM_T=REM_T, REM_Z0=REM_Z0, WALL=WALL, LIP_T=me.LIP_T,
+                BAY_X0=CENTRE / 2 + CLR, REM_Y0=WALL + CLR, R_BTN_X=rm.BTN_X, R_LED_X=rm.LED_X, R_T=rm.T,
+                ARC_X=ARC_X, ARC_Z=ARC_Z, MINI_X=MINI_X, MINI_Z=MINI_Z, LABELS=LABELS)
+
+
+if __name__ == "__main__":
+    import fit_check
+    fit_check.main()
