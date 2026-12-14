@@ -3,7 +3,7 @@
 
 #include <Arduino.h>
 
-#include "color.h"
+#include "rgb_color.h"
 #include "position.h"
 
 template<int Size>

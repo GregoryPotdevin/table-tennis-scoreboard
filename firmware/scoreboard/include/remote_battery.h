@@ -8,7 +8,7 @@
 
 #include <stdint.h>
 
-#include "color.h"
+#include "rgb_color.h"
 #include "frame_buffer.h"
 #include "tt_game.h"
 

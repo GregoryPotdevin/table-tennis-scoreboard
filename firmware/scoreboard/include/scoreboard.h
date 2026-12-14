@@ -1,7 +1,7 @@
 #ifndef SCOREBOARD_H
 #define SCOREBOARD_H
 
-#include "color.h"
+#include "rgb_color.h"
 
 
 class Scoreboard {
