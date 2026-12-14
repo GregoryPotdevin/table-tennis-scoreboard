@@ -155,6 +155,9 @@ h2.sub{font-size:24px;margin:24px 0 10px}
 #buyt tbody tr[data-i]{cursor:pointer}
 #buyt tbody tr.hl td{background:rgba(255,138,58,.12)}
 @media (max-width:860px){.buygrid{grid-template-columns:1fr}.buyview{grid-row:1;top:100px;height:190px;z-index:3}}
+
+.buyprix{margin:.4rem 0 .6rem;font-size:.95rem}.buyprix small{opacity:.7}
+table.buy td.px{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -253,6 +256,7 @@ h2.sub{font-size:24px;margin:24px 0 10px}
  <div class="buyhead">
   <div><h2>Liste d'achats</h2><p>Coche quand c'est commandé, puis quand c'est arrivé. Les quantités comptent les deux télécommandes. Tes coches restent dans ce navigateur.</p></div>
   <div class="buyprog"><b id="buyn">0 / 0</b><span>reçus</span><div class="bar"><i id="buybar"></i></div><small id="buyc"></small></div>
+  <p id="buyprix" class="buyprix"></p>
  </div>
  <div class="chips" id="buyf" role="group" aria-label="Filtrer">
   <button class="chip" data-f="all" aria-pressed="true">Tout</button><button class="chip" data-f="todo" aria-pressed="false">À commander</button><button class="chip" data-f="wait" aria-pressed="false">En attente</button><button class="chip" data-f="done" aria-pressed="false">Reçu</button>
@@ -470,6 +474,17 @@ let buySel=-1,buyRows=[],buyPick=()=>{};
  const G=[...BOM.filter(g=>g[0]!=='Pièces imprimées'),FIL];
  const rows=G.flatMap(([t,rs])=>rs.map(r=>{const x2=/×2/.test(t),q=typeof r[0]==='number'?(r[0]?r[0]*(x2?2:1):''):r[0];
    return {g:t.replace(' (×2)',' (les 2)'),q,n:r[1],d:r[2],k:t+'|'+r[1]}}));
+ const PRIX={'Panneau WS2812B 8×8 rigide':16,'Lolin C3 Mini':4,'Bouton arcade 30 mm lumineux à clipser, blanc':4,'Bouton poussoir 12 mm, momentané, métal, tête plate':3,
+  'Connecteur magnétique pogo 4 broches 5 V 1 A':5,'Plaque à trous 40 × 60 mm':1,"Module USB-C femelle d'alimentation":1,'Polyfusible 0,75 A (déclenche à 1,5 A)':1,
+  'Résistance 330 Ω + condensateur 1000 µF 10 V':1,'Chargeur 5 V 3 A + câble USB-C':10,'Fils Dupont femelle, fil 0,5 mm²':6,
+  'Boîtier · quincaillerie|Aimant néodyme Ø 8 × 1 mm':4,'Colle cyanoacrylate (gel) et époxy':8,'Vis M3 × 10 tête fraisée':1,'Vis M3 × 14':1,'Vis M2 × 6':1,
+  'Pastille de mousse ou feutre adhésif':2,'Vis murale Ø 4 mm max + cheville':1,
+  'ESP32 LOLIN32 REV1 TYPE-C':10,'Batterie LiPo 1S 54 × 34,5 mm (603450, ~1000 mAh)':10,'Bouton arcade 30 mm lumineux, blanc':4,'Câble USB-C court à prise coudée':4,
+  'Par télécommande (×2)|Aimant néodyme Ø 8 × 1 mm':2,'Vis M2 × 8 tête fraisée':1,'Transistor NPN (S8050 ou 2N2222)':0.5,'Résistance 1 kΩ':0.5,'Résistance 100 kΩ':0.5,
+  'Résistance 1 MΩ':0.5,'Résistance 680 kΩ':0.5,'Condensateur 100 nF':0.5,'Plaquette d\'acier adhésive':3,'Batterie externe USB (power bank) + câble USB-C':15,
+  'PLA noir':6,'PLA bleu':1,'PLA blanc':0.6,'PLA noir mat':1};
+ rows.forEach(r=>{r.p=PRIX[r.k]??PRIX[r.n]??0;r.opt=/option/i.test(r.g)});
+ const eur=x=>(Math.round(x*10)/10).toLocaleString('fr-FR')+' €';
  buyRows=rows;
  let st={};try{st=JSON.parse(localStorage.getItem('ttsb-v1-achats')||'null')||null}catch(e){}
  if(!st){st={};rows.forEach(r=>{if(/en stock/.test(r.d))st[r.k]={c:1,r:1}})}
@@ -477,14 +492,16 @@ let buySel=-1,buyRows=[],buyPick=()=>{};
  let filt='all';
  const state=r=>{const v=st[r.k]||{};return v.r?'done':v.c?'wait':'todo'};
  function draw(){let last='';
-  $('#buyt').innerHTML='<thead><tr><th>Qté</th><th>Article</th><th>Commandé</th><th>Reçu</th></tr></thead><tbody>'+rows.map((r,i)=>{
+  $('#buyt').innerHTML='<thead><tr><th>Qté</th><th>Article</th><th>Prix ≈</th><th>Commandé</th><th>Reçu</th></tr></thead><tbody>'+rows.map((r,i)=>{
    if(filt!=='all'&&state(r)!==filt)return '';const v=st[r.k]||{};
-   const h=r.g!==last?`<tr><th colspan="4">${r.g}</th></tr>`:'';last=r.g;
-   return h+`<tr data-i="${i}" class="${state(r)}${i===buySel?' hl':''}"><td>${r.q===''?'–':r.q+(typeof r.q==='number'?'×':'')}</td><td><b>${r.n}</b><small>${r.d}</small></td>`+
+   const h=r.g!==last?`<tr><th colspan="5">${r.g}</th></tr>`:'';last=r.g;
+   return h+`<tr data-i="${i}" class="${state(r)}${i===buySel?' hl':''}"><td>${r.q===''?'–':r.q+(typeof r.q==='number'?'×':'')}</td><td><b>${r.n}</b><small>${r.d}</small></td><td class="px">${r.p?eur(r.p):'–'}</td>`+
     `<td><input type="checkbox" data-i="${i}" data-w="c" aria-label="${r.n} commandé" ${v.c?'checked':''}></td><td><input type="checkbox" data-i="${i}" data-w="r" aria-label="${r.n} reçu" ${v.r?'checked':''}></td></tr>`}).join('')+'</tbody>';
   const n=rows.length,d=rows.filter(r=>state(r)==='done').length,w=rows.filter(r=>state(r)==='wait').length;
   $('#buyn').textContent=`${d} / ${n}`;$('#buybar').style.width=(100*d/n)+'%';
-  $('#buyc').textContent=`${w} en attente · ${n-d-w} à commander`}
+  const base=rows.filter(r=>!r.opt),sum=f=>base.filter(f).reduce((a,r)=>a+r.p,0);
+  $('#buyc').textContent=`${w} en attente · ${n-d-w} à commander`;
+  $('#buyprix').innerHTML=`Total ≈ <b>${eur(sum(()=>1))}</b> · reste à commander ≈ <b>${eur(sum(r=>state(r)==='todo'))}</b> · commandé, pas reçu ≈ ${eur(sum(r=>state(r)==='wait'))}<br><small>Prix indicatifs (AliExpress ou équivalent, livraison non comprise), options exclues.</small>`}
  const pick=i=>{if(i===buySel)return;buySel=i;document.querySelectorAll('#buyt tr.hl').forEach(t=>t.classList.remove('hl'));
   const tr=document.querySelector(`#buyt tr[data-i="${i}"]`);if(tr)tr.classList.add('hl');buyPick(rows[i])};
  $('#buyt').addEventListener('mouseover',e=>{const tr=e.target.closest('tr[data-i]');if(tr)pick(+tr.dataset.i)});
