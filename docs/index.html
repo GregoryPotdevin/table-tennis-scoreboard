@@ -185,7 +185,7 @@ h2.sub{font-size:24px;margin:24px 0 10px}
      <input id="rx" type="range" min="0" max="1" step="0.01" value="0" aria-label="Éclater la télécommande">
      <p>Le curseur l'éclate : coque, bouton lumineux, carte, batterie, connecteur, aimants.</p></div>
     <div><h3>Vues</h3><div class="row">
-     <button class="chip" data-v="face">Face</button><button class="chip" data-v="34">3/4</button><button class="chip" data-v="haut">Dessus</button><button class="chip" data-v="dos">Dos</button></div></div>
+     <button class="chip" data-v="face">Face</button><button class="chip" data-v="34">3/4</button><button class="chip" data-v="haut">Dessus</button><button class="chip" data-v="dos">Dos</button><button class="chip" data-v="dessous">Dessous</button></div></div>
     <div><h3>Affichage</h3><div class="row"><button class="chip" id="xray" aria-pressed="false">Boîtier transparent</button></div></div>
    </div>
   </div>
@@ -663,7 +663,7 @@ Promise.all(['body','facade_blue','facade_white','back','kickstand','diffuser','
 function camAt(p,t,fov=35){cam.fov=fov;cam.updateProjectionMatrix();cam.position.set(p[0]+ROOT.x,p[1]+ROOT.y,p[2]+ROOT.z);ctl.target.set(t[0]+ROOT.x,t[1]+ROOT.y,t[2]+ROOT.z);ctl.update()}
 const SOLO=[[200,P.BAY_MID+190,-150],[0,P.BAY_MID,30]];
 const view34=()=>camAt([P.W*1.5,P.H*1.15,-P.W*1.85],[0,P.H*.45,20]);
-const V={face:()=>camAt([0,P.H/2,-P.W*2.6],[0,P.H/2,0]),34:view34,haut:()=>camAt([P.W*.5,P.H*2.6,-P.W*.9],[0,P.H*.7,20]),dos:()=>camAt([P.W*.9,P.H*.9,P.W*2.1],[0,P.H*.45,20])};
+const V={face:()=>camAt([0,P.H/2,-P.W*2.6],[0,P.H/2,0]),34:view34,haut:()=>camAt([P.W*.5,P.H*2.6,-P.W*.9],[0,P.H*.7,20]),dos:()=>camAt([P.W*.9,P.H*.9,P.W*2.1],[0,P.H*.45,20]),dessous:()=>camAt([P.W*.22,-P.H*.6,-P.W*.42],[0,0,12])};
 document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>V[b.dataset.v]()));
 
 // ---------- état de la scène
