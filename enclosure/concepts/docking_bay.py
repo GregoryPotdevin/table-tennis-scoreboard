@@ -27,7 +27,9 @@ CLR = 0.5               # clearance around a remote in the bay
 CENTRE = 16.0           # central block holding the two charging connectors
 CONN = (4.0, 15.0)      # connector face y x z (Adafruit 5360), CONN_DEPTH deep
 CONN_DEPTH = 5.6
-DISC_D, DISC_T = 12.0, 1.5   # steel discs for the remote's magnets, in the back's bay block
+DISCS = False           # steel discs for the remote's magnets: not needed in the bay (nothing pulls the
+DISC_D, DISC_T = 12.0, 1.5   # remote out sideways, the connector magnets hold it) and they add friction
+FINGER = (14.0, 20.0, 7.0)   # finger groove behind the outer end of each remote: length, height, depth
 # buttons on the front
 ARC_HOLE, ARC_NUT, ARC_DEPTH = 30.0, 38.0, 40.0   # arcade: hole, nut, depth with spade terminals
 MINI_HOLE, MINI_NUT, MINI_DEPTH = 12.0, 16.0, 24.0  # 12 mm momentary push button
@@ -149,9 +151,13 @@ def back():
         # relief behind the arcade button for its spade terminals
         d = d - cyl(sx * BTN_X, YC, zi - 1, D + BACK_T + 1, 26.0)
         # steel disc pockets, open towards the remote (top side when printing)
-        for f in (0.25, 0.75):
+        for f in ((0.25, 0.75) if DISCS else ()):
             xd = sx * (CENTRE / 2 + CLR + f * REM_L)
             d = d - cyl(xd, BAY_MID, BLOCK_Z - 0.01, BLOCK_Z + DISC_T + 0.1, DISC_D + 0.3)
+        # finger groove: thumb on the face through the slot, finger behind the remote's end
+        fl, fh, fd = FINGER
+        x0, x1 = sorted((sx * (W / 2 - fl), sx * (W / 2 + 1)))
+        d = d - box(x0, x1, BAY_MID - fh / 2, BAY_MID + fh / 2, BLOCK_Z - 0.01, BLOCK_Z + fd)
     return d
 
 
@@ -183,6 +189,8 @@ def checks(S, B):
         chk(f"remote {'right' if sx > 0 else 'left'} slides in", v < 0.5, f"max overlap {v:.1f} mm3 along the way")
     lip = (REM_H - SLOT_H) / 2
     chk("front lip holds the remote", lip >= 4, f"{lip:.1f} mm above and below the slot")
+    reach = REM_L + CENTRE / 2 + CLR - (W / 2 - FINGER[0])
+    chk("finger groove behind the remote's end", reach >= 10, f"{reach:.1f} mm of the remote's back reachable")
     gap = W / 2 - (CENTRE / 2 + CLR + REM_L)
     chk("remote end flush with the side", 0 <= gap <= 3, f"{gap:.1f} mm recessed")
     # arcade and mini buttons behind the face
