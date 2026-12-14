@@ -15,6 +15,7 @@
 #include "frame_buffer.h"
 #include "idotmatrix.h"
 #include "ir.h"
+#include "led_screen.h"
 #include "position.h"
 #include "scoreboard.h"
 #include "tt_game.h"
@@ -39,6 +40,22 @@ FrameBuffer<16> ledBuffer;
 FrameBuffer<32> frameBuffer;
 EasyButton leftButton(5, 35, true);
 EasyButton rightButton(6, 35, true);
+// optional small buttons (GPIO to GND); nothing happens if they are not fitted
+#define PIN_UNDO 7
+#define PIN_RESET 10
+#define RESET_HOLD_MS 2000  // hold reset this long to start a new match
+EasyButton undoButton(PIN_UNDO, 35, true);
+EasyButton resetButton(PIN_RESET, 35, true);
+
+// After a set: its final score stays up, the winner's points blinking
+#define SET_END_MS 3000
+#define BLINK_MS 250
+struct {
+    int set = -1;  // -1: showing the current set
+    int winner = -1;
+    unsigned long at = 0;
+    int phase = 0;
+} setEnd;
 
 WirelessButton leftWirelessButton;
 WirelessButton rightWirelessButton;
@@ -91,14 +108,30 @@ void setup() {
 
 void sendButtonState(bool isPressed);
 
+void scorePoint(Side side) {
+    int set = game.currentSet;
+    bool wasOver = game.isFinished();
+    int scorer = game.player(side);
+    game.addSidePoint(side);
+    if (!wasOver && (game.currentSet != set || game.isFinished())) {
+        // that point won the set (or the match): show its score for a moment
+        setEnd.set = set;
+        setEnd.winner = scorer;
+        setEnd.at = millis();
+        setEnd.phase = 0;
+    } else {
+        setEnd.set = -1;  // a point in the new set ends that display
+    }
+    mustRefresh = true;
+}
+
 void onLeftButtonPressed() {
     if (state != STATE_PLAYING) return;
 
     unsigned long now = millis();
     // sendButtonState(true);
     if (now - debounce.leftButtonTime > 2000) {
-        game.addSidePoint(SIDE_LEFT);
-        mustRefresh = true;
+        scorePoint(SIDE_LEFT);
         debounce.leftButtonTime = now;
     }
 }
@@ -108,9 +141,16 @@ void onRightButtonPressed() {
 
     unsigned long now = millis();
     if (now - debounce.rightButtonTime > 2000) {
-        game.addSidePoint(SIDE_RIGHT);
-        mustRefresh = true;
+        scorePoint(SIDE_RIGHT);
         debounce.rightButtonTime = now;
+    }
+}
+
+void onUndoPressed() {
+    if (state != STATE_PLAYING) return;
+    if (game.undo()) {
+        setEnd.set = -1;
+        mustRefresh = true;
     }
 }
 
@@ -119,6 +159,9 @@ void setupButtons() {
     rightButton.begin();
     leftButton.onPressed(onLeftButtonPressed);
     rightButton.onPressed(onRightButtonPressed);
+    undoButton.begin();
+    resetButton.begin();
+    undoButton.onPressed(onUndoPressed);
 
     leftWirelessButton.begin();
     rightWirelessButton.begin();
@@ -280,26 +323,6 @@ void drawPoints(Position position, Color color, int score) {
 }
 
 
-void drawLedSets(int leftPlayer, int rightPlayer) {
-    for(int i = 0; i < leftPlayer; i++) {
-        ledBuffer.drawSquare(Position(i*3, 1), Color(255, 255, 255), 2);
-    }
-    for(int i = 0; i < rightPlayer; i++) {
-        ledBuffer.drawSquare(Position(14 - i*3, 1), Color(255, 255, 255), 2);
-    }
-}
-
-void drawLedDigit3x5(Position position, Color color, int digit) {
-    digit %= 10;
-    ledBuffer.drawFontBuffer(position, color, numbers3x5[digit], 3, 5);
-}
-
-
-void drawLedPoints(Position position, Color color, int score) {
-    drawLedDigit3x5(position, color, (score / 10) % 10);
-    drawLedDigit3x5(Position(position.x + 4, position.y), color, score % 10);
-}
-
 Color playerColors[2] = {Color(255, 16, 16), Color(16, 16, 255)};
 
 void redrawScreen() {
@@ -310,16 +333,11 @@ void redrawScreen() {
 
 // #ifdef DISABLE_BLE
 // Render LED screen
-    ledBuffer.clear();
-
-
-    drawLedSets(leftState.sets, rightState.sets);
-    drawLedPoints(Position(0, 8), playerColors[game.player(SIDE_LEFT)],
-               leftState.points);
-    drawLedPoints(Position(9, 8), playerColors[game.player(SIDE_RIGHT)],
-               rightState.points);
-    ledBuffer.drawPixel(serviceSide == SIDE_LEFT ? Position(1, 14) : Position(14, 14),
-        Color(255, 255, 255));
+    if (setEnd.set >= 0) {
+        drawLedScreen(ledBuffer, game, setEnd.set, setEnd.winner, setEnd.phase & 1);
+    } else {
+        drawLedScreen(ledBuffer, game, game.currentSet, -1, false);
+    }
 
 // #else
 // Render BLE screen
@@ -386,6 +404,37 @@ void loop() {
 
     leftButton.read();
     rightButton.read();
+    undoButton.read();
+    resetButton.read();
+
+    // reset button: held RESET_HOLD_MS starts a new match (once per press)
+    static unsigned long resetDownAt = 0;
+    static bool resetDone = false;
+    if (resetButton.isPressed()) {
+        if (!resetDownAt) {
+            resetDownAt = millis() | 1;
+        } else if (!resetDone && millis() - resetDownAt > RESET_HOLD_MS) {
+            game.reset();
+            setEnd.set = -1;
+            mustRefresh = true;
+            resetDone = true;
+        }
+    } else {
+        resetDownAt = 0;
+        resetDone = false;
+    }
+
+    // end of a set: blink the winner's points, then show the new set
+    if (setEnd.set >= 0) {
+        unsigned long t = millis() - setEnd.at;
+        if (t > SET_END_MS) {
+            setEnd.set = -1;
+            mustRefresh = true;
+        } else if ((int)(t / BLINK_MS) != setEnd.phase) {
+            setEnd.phase = t / BLINK_MS;
+            mustRefresh = true;
+        }
+    }
 
     // Apply the ESP-NOW messages recorded by OnDataRecv
     WirelessButton *wireless[2] = {&leftWirelessButton, &rightWirelessButton};
@@ -422,6 +471,7 @@ void loop() {
                 !rightWirelessButton.isPressed()) {
                 state = STATE_PLAYING;
                 game.reset();
+                setEnd.set = -1;
                 mustRefresh = true;
             }
             break;
