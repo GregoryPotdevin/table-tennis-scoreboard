@@ -37,17 +37,16 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 | 2 | 12 mm momentary push button, metal, flat head | ≤ 24 mm deep, nut ≤ 16 mm |
 | 2 | magnetic pogo connector pair, 4 pins, 5 V 1 A | flat half in the case, spring half in the remote |
 | 1 | 40 × 60 mm perfboard | the power board, corner holes |
-| 1 | USB-C female power module, 2 pins | 5 V / GND, 5.1 kΩ on CC |
+| 1 | USB-C female power module, 2 pins | 5 V / GND, 5.1 kΩ on CC; board up to 12 × 12 mm, socket mounted on one face (measure yours: `USB_PCB`, `USB_OVER` in case.py) |
 | 2 | 0.75 A resettable fuse (PTC, trips at 1.5 A) | one per connector: a charging remote draws ~0.6 A |
 | 1 | 330 Ω resistor, 1000 µF 10 V capacitor | LED data line, LED 5 V |
-| 1 | 5 V 3 A charger and USB-C cable | straight plugs, Ø 5 mm max; 1.7 A for the LEDs, ~0.6 A per charging remote |
+| 1 | 5 V 3 A charger and USB-C cable | plugged in under the case; 1.7 A for the LEDs, ~0.6 A per charging remote |
 | 28 | neodymium magnets Ø8 × 1 mm (0.95 mm measured) | 16 in the body (stacks of 2), 8 in the façade, 4 for the kickstand |
 | – | cyanoacrylate or epoxy glue | magnets, connectors |
 | 4 | M2 × 6 screws | power board |
 | 4 | M3 × 10 countersunk screws | self-tapping into the bosses (back plate) |
 | 2 | M3 × 14 screws | kickstand hinge pins (inserted from outside in) |
 | 4 | adhesive foam pads Ø10 × 2 mm | on the pillars, they press the panels |
-| 1 | small cable tie | USB cable strain relief |
 | 2 | wall screws Ø4 max (head ≤ 8 mm) and plugs | 100 mm apart |
 | – | Dupont wires, 0.5 mm² wire for the panels' 5 V | |
 
@@ -70,21 +69,21 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 | Qty | Part | Notes |
 |---|---|---|
 | 2 | adhesive steel plate | under the table, if the underside is not metal |
-| 1 | USB power bank + short USB-C cable (15 cm) | for outdoor tabletop play, plugged through the rear USB-C window |
+| 1 | USB power bank + USB-C cable with a right-angle plug | for outdoor tabletop play, plugged in under the case (a straight plug would hit the table) |
 
 ## Assembly
 
 1. **Façade magnets.** Glue a stack of two Ø8 × 1 magnets into each seat on the front of the body and a single one into each pocket behind the façade, 0.1 mm below the surface. All body magnets with the same pole facing forward, all façade magnets with the opposite pole facing back: check with a loose magnet before the glue sets.
 2. **Top buttons.** Snap the two arcade buttons into the top edge. Screw in the mini buttons: undo on the left, reset on the right (seen from the front).
-3. **Charging connectors.** Solder 4 wires to the flat half of each connector, wired GND / 5 V / 5 V / GND. Run them up the channel of the central block. Glue the connector into its pocket, flush, facing the bay.
+3. **Charging connectors.** Solder 4 wires to the flat half of each connector, wired GND / 5 V / 5 V / GND. Run them up the channel of the central block. Glue the connector into its pocket, flush, facing the bay. Solder 2 × 0.5 mm² wires (red 5 V, black GND) to the USB-C module, run them up the same channel, then slide the module in from the front into its pocket under the block, socket down and flush with the bottom face; a drop of glue holds it (the façade covers it).
 4. **Screen filter.** Body face down: the filter goes to the bottom of the guide frame, white side against the face, grid notches towards you.
 5. **Panels.** LEDs towards the grid. Chain order, seen from the front: 1 bottom right, 2 bottom left, 3 top right, 4 top left.
 6. **Foam & kickstand.** Stick a pad on each of the 4 pillars of the back. Glue 2 Ø8 × 1 magnets into the kickstand crossbar and 2 matching magnets into the back recess, then fit the kickstand with 2 M3 × 14 screws from the outside of the hinge lugs (before mounting the power board).
-7. **Boards.** Snap the Lolin C3 Mini into the back: pins towards the back, USB towards the bottom. Screw the power board (soldered beforehand, see below) onto its 4 posts beside the screen, parts towards you, USB-C module at the bottom (accessible through the rear window).
-8. **Wiring.** See the table below. Leave ~10 cm of slack on every wire from the body to the back. For wall mounting, plug the USB-C cable into the module from below, run it along the bay ceiling under the tie anchor, then lay it in the groove of the bay block (exits at the bottom middle). Outdoors, the rear window lets you unplug it and plug in a USB power bank lying behind the case without opening it.
+7. **Boards.** Snap the Lolin C3 Mini into the back: pins towards the back, USB towards the bottom. Screw the power board (soldered beforehand, see below) onto its 4 posts beside the screen, parts towards you.
+8. **Wiring.** See the table below. Leave ~10 cm of slack on every wire from the body to the back. The 2 wires of the USB-C module go to the 5 V and GND rails of the power board.
 9. **Close.** Four M3 screws: two above the bay, two above the screen.
 10. **Façade.** Offer it up to the body: the 4 pins find their holes and the magnets pull it flat. To remove it, pull it towards you from the bottom edge.
-11. **Wall or table.** On a wall: two screws 100 mm apart, level, standing **5.8 mm** out of the wall (kickstand folded flush). On a table outdoors: pull the kickstand out to its stop (56°, the screen leans back 30°), lay a USB power bank of any size on the table behind it (about 12 cm of room) and plug it in through the rear USB-C window.
+11. **Wall or table.** On a wall: two screws 100 mm apart, level, standing **5.8 mm** out of the wall (kickstand folded flush). On a table outdoors: pull the kickstand out to its stop (56°, the screen leans back 30°), lay a USB power bank of any size on the table behind it (about 12 cm of room) and plug it in under the case with a right-angle plug. On the wall, the charger plugs in at the same place, from below.
 12. **Remotes.** For each one:
     - glue four stacks of 2 magnets into the back;
     - snap the button into the face;
@@ -105,7 +104,7 @@ Everything goes through the **power board**, a 40 × 60 mm perfboard screwed on 
 
 | What | Wires | Connection |
 |---|---|---|
-| power | cable | 5 V 3 A charger, USB-C cable into the module from below; it leaves at the bottom of the case, in the middle |
+| power | USB-C | 5 V 3 A charger plugged in under the case, in the middle, between the remotes (even on the wall); the module's 2 wires (0.5 mm²) go up the central block's channel to the power board's rails |
 | Lolin C3 Mini | 3 | 5V ← 5 V rail · GND ← GND rail · GPIO 4 → 330 Ω on the power board |
 | panel 1 (bottom right, seen from the front) | 3 | DIN ← 330 Ω · 5V, GND ← rails, 0.5 mm² wire. 1000 µF across the rails |
 | panels 2, 3, 4 | 3 each | from the previous one: DOUT → DIN, 5V, GND. Each panel starts at its bottom-right LED (seen from the front), rows right to left; otherwise adapt `panel()` and `xy()` in `firmware/scoreboard/src/scoreboard.cpp` |

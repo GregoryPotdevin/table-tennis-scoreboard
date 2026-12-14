@@ -113,26 +113,30 @@ def main():
     gap = (zc - me.ESP_T - bd["top"]) - z_pb
     check(f"{me.BOARD} parts clear the panels", gap >= 2, f"{gap:.1f} mm")
 
-    # power board: perfboard, parts on top (towards the front), USB-C power module and plug below
+    # power board: perfboard, parts on top (towards the front)
     x0, y0, z1 = cs.PB_X0, cs.PB_Y0, cs.PB_Z1
     pcb = box(x0, x0 + cs.PB[0], y0, y0 + cs.PB[1], z1 - cs.PB[2], z1)
     parts = box(x0 + 1, x0 + cs.PB[0] - 1, y0 + 1, y0 + cs.PB[1] - 1, z1 - cs.PB[2] - cs.PB_PARTS, z1 - cs.PB[2])
-    usbc = box(cs.USBC_X - 4.5, cs.USBC_X + 4.5, y0 - 1, y0 + 11, cs.USBC_Z - 1.75, cs.USBC_Z + 1.75)
-    plug = box(cs.USBC_X - 6, cs.USBC_X + 6, y0 - 22, y0 - 1, cs.USBC_Z - 3.5, cs.USBC_Z + 3.5)   # straight USB-C plug
-    zc_ = (cs.CABLE_Z[0] + cs.CABLE_Z[1]) / 2
-    cable = me.union([                                     # Ø4 cable: down from the plug, along the ceiling, down the groove
-        box(cs.USBC_X - 2, cs.USBC_X + 2, cs.CABLE_Y - 2, y0 - 22, cs.USBC_Z - 2, cs.USBC_Z + 2),
-        box(-2, cs.USBC_X + 2, cs.CABLE_Y - 2, cs.CABLE_Y + 2, cs.USBC_Z - 2, cs.USBC_Z + 2),   # tied under the anchor
-        box(-2, 2, cs.CABLE_Y - 2, cs.CABLE_Y + 2, cs.USBC_Z - 2, zc_ + 2),
-        box(-2, 2, -5, cs.CABLE_Y + 2, zc_ - 2, zc_ + 2)])
-    pb = pcb + parts + usbc + plug
-    overlap(pb + cable, shell + panels + btn + esp, "power board, parts, USB plug and cable / body, panels, buttons, C3 Mini")
-    overlap(parts + usbc + plug + cable, back, "power board parts, plug and cable / back (posts, rim, anchor, bay block)")
+    pb = pcb + parts
+    overlap(pb, shell + panels + btn + esp, "power board and parts / body, panels, buttons, C3 Mini")
+    overlap(parts, back, "power board parts / back (posts, rim, bay block)")
+
+    # USB-C input module in the central block, socket flush with the bottom face
+    pw, pl, pt = cs.USB_PCB
+    rw, rh = cs.USB_REC
+    usb_pcb = box(-pw / 2, pw / 2, cs.USB_OVER, cs.USB_OVER + pl, cs.USB_Z0, cs.USB_Z0 + pt)
+    usb_rec = (cs.rrect(rw, rh, 0.45 * rh).extrude(cs.USB_OVER + 7.35).rotate((-90, 0, 0))   # stadium-shaped shell
+               .translate((0, 0, cs.USB_ZR)))
+    usb = usb_pcb + usb_rec
+    overlap(usb, shell, "USB-C module / body (pocket in the central block)", tol=0.01)
+    overlap(usb, back + panels, "USB-C module / back, panels", tol=0.01)
+    plug = box(-6.2, 6.2, -25.0, 0.0, cs.USB_ZR - 3.3, cs.USB_ZR + 3.3)   # straight plug overmold
+    overlap(plug, shell + back, "USB-C plug from below / body, back", tol=0.01)
     for sx in (-1, 1):
-        v = max((cable ^ cs.remote_envelope(sx, out)).volume() for out in (0, 20, 60))
-        check(f"USB cable clear of the {'left' if sx > 0 else 'right'} remote", v < 0.01, f"{v:.2f} mm3")
-    skin = cs.CABLE_Z[0] - cs.BLOCK_Z
-    check("cable groove behind the remotes' path", skin >= 1.0, f"cable {skin:.1f} mm behind the bay block's face")
+        v = max((usb ^ cs.remote_envelope(sx, out)).volume() for out in (0, 20, 60))
+        check(f"USB-C module clear of the {'left' if sx > 0 else 'right'} remote", v < 0.01, f"{v:.2f} mm3")
+    ledge = cs.USB_OVER
+    check("USB-C module held by a ledge when unplugging", ledge >= 0.8, f"{ledge:.1f} mm ledge each side of the socket")
     check("power board clears the screen's guide frame", x0 > cs.POCKET / 2 + cs.GUIDE + 1, f"{x0 - cs.POCKET / 2 - cs.GUIDE:.1f} mm")
 
     # bay and remotes
@@ -187,7 +191,7 @@ def main():
     # fold-out kickstand + rear USB-C access window
     kick = cs.kickstand()
     overlap(kick, back, "kickstand (closed) / back", tol=0.05)
-    overlap(kick, shell + panels + esp + pb + cable, "kickstand (closed) / shell and internals", tol=0.05)
+    overlap(kick, shell + panels + esp + pb, "kickstand (closed) / shell and internals", tol=0.05)
     kb, bb = kick.bounding_box(), back.bounding_box()
     check("kickstand sits flush with the back (wall mounting)", abs(kb[5] - bb[5]) < 0.05,
           f"kickstand outer z = {kb[5]:.2f} mm, back outer z = {bb[5]:.2f} mm")
@@ -208,10 +212,15 @@ def main():
     kmb, kmk = cs.kickstand_magnets()
     overlap(kmb, back, "kickstand magnets / back (bay block)", tol=0.01)
     overlap(kmk, kick, "kickstand magnets / kickstand (crossbar)", tol=0.01)
-    # check rear USB-C access window exposes the plug without colliding with the power board
-    uw, uh = cs.USBC_WIN
-    win_probe = box(cs.USBC_X - uw / 2 + 1, cs.USBC_X + uw / 2 - 1, cs.PB_Y0 - 1 - uh + 1, cs.PB_Y0 - 2, cs.D, cs.D + cs.BACK_T)
-    overlap(win_probe, back, "rear USB-C window open for power bank plug", tol=0.01)
+    # USB-C plugged in from below on the table: right-angle plug (10 mm below the face) clears the table
+    tilt = hi
+    low_c = case_all.rotate((tilt, 0, 0)).bounding_box()[1]
+    ra = box(-6.2, 6.2, -10.0, 0.0, cs.USB_ZR - 3.3, cs.USB_ZR + 3.3).rotate((tilt, 0, 0))
+    st = box(-6.2, 6.2, -25.0, 0.0, cs.USB_ZR - 3.3, cs.USB_ZR + 3.3).rotate((tilt, 0, 0))
+    gap_ra = ra.bounding_box()[1] - low_c
+    gap_st = st.bounding_box()[1] - low_c
+    check("on a table: right-angle USB-C plug clears the table", gap_ra >= 2.0,
+          f"{gap_ra:.1f} mm (a 25 mm straight plug: {gap_st:+.1f} mm)")
 
     # remote itself
     rok, rrows = rm.checks()

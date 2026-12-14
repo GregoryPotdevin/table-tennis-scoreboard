@@ -44,11 +44,15 @@ FMAG_PLATE_T = 0.95     # plate: one Ø8 x 1 magnet (0.95 mm measured) (leaves F
 FMAG_CLEAR = 0.2        # on the diameter
 FMAG_RECESS = 0.1       # glue the magnets this far below the surface, so the plate sits flat
 PIN_D, PIN_L = 4.0, 1.4 # centring pins on the back of the plate (they carry its weight)
-# USB cable: it leaves at the bottom, in the middle, between the two remotes. Inside, a groove in
-# the back plate's bay block (open towards the bay, the remotes slide past it) and a notch in the
-# bay ceiling and the bottom wall, both open at the back edge: lay the cable in, then close.
-CABLE_W = 6.0          # groove width (USB-C cable up to Ø 5)
-CABLE_Z = (35.0, 41.0) # groove depth, inside the bay block
+# USB-C input: a small 2-pin power module (5.1 kOhm on CC) in the central block between the remotes,
+# its socket flush with the bottom face, near the front: plug in from below with the case on the wall,
+# or on a table (a right-angle plug clears the table). Slid in from the front (the façade hides it),
+# two wires go up the connectors' channel to the power board. Measure yours: sizes vary.
+USB_PCB = (12.0, 12.0, 1.6)      # module board: width (x), length (y), thickness
+USB_REC = (8.94, 3.26)           # USB-C receptacle (standard), mounted on the board's back face
+USB_OVER = 1.0                   # receptacle sticks out past the board's edge (= ledge under the board)
+USB_Z0 = 1.0                     # board's front face (behind the body's front face, under the façade)
+USB_CLR = 0.25
 # power board: a 40 x 60 perfboard on 4 posts of the back, beside the screen on the USB side. It takes the
 # 5 V in (USB-C power module, 5.1 kOhm on CC) and spreads it: panels, Lolin C3 Mini (5V pin), fuses to the
 # charging connectors. It also carries the 1000 uF capacitor and the 330 Ohm data resistor.
@@ -70,9 +74,6 @@ KICK_OPEN = 56.0        # open stop angle (degrees): the screen leans back 30 de
 # the stop: the back plate above each leg is cut along the leg's outer face at KICK_OPEN, so the leg
 # comes to rest flat against it (a face, not an edge)
 KICK_MAG_X = 20.0       # two Ø8 x 0.95 magnet pairs in the bottom crossbar (clear of the central USB groove)
-# rear USB-C access window in the back plate, right over the straight plug below the power board:
-# lets you switch between wall charger and an outdoor USB power bank without opening the case
-USBC_WIN = (20.0, 31.0) # width, height (centred on USBC_X, ending just below PB_Y0)
 
 WALL, FACE, BACK_T, D = me.WALL, me.FACE, me.BACK_T, me.SHELL_D
 POCKET, TOP = me.POCKET, me.TOP_MARGIN
@@ -113,12 +114,10 @@ FWY = FW0 + FACADE_T * np.tan(np.radians(FACADE_CHAMFER[1]))
 KEY_Y = H - 40.0                            # wall keyholes
 ESP_Y_USB = YC - me.ESP_L / 2               # board centred behind the screen, USB towards the bottom
 PB_X0 = W / 2 - WALL - 1.0 - PB[0]          # power board, along the left wall (seen from the front)
-PB_Y0 = CEIL_TOP + 48.2                     # high enough for a straight USB-C plug and the cable's bend below it
+PB_Y0 = CEIL_TOP + 48.2                     # power board, beside the screen
 PB_Z1 = D - PB_POST                         # its back face (solder side, towards the wall)
 PB_HOLES = [(PB_X0 + dx, PB_Y0 + dy) for dx in (2.5, PB[0] - 2.5) for dy in (2.5, PB[1] - 2.5)]
-USBC_X = W / 2 - WALL - 18.0                # power module at the bottom edge, a straight USB-C plug from below;
-USBC_Z = PB_Z1 - PB[2] - 1.75               # the cable bends towards the middle, then down the groove
-CABLE_Y = CEIL_TOP + 7.0                    # height of its run along the bay ceiling, under the tie anchor
+USB_ZR = USB_Z0 + USB_PCB[2] + USB_REC[1] / 2   # receptacle axis depth
 
 
 def outline(z0, z1, inset=0.0):
@@ -176,9 +175,15 @@ def shell():
                     zc - CONN[1] / 2 - 0.1, zc + CONN[1] / 2 + 0.1)
     # wire channel from the connectors up through the ceiling
     c = c - box(-CENTRE / 2 + CONN_DEPTH, CENTRE / 2 - CONN_DEPTH, BAY_MID - 2, CEIL_TOP + 1, zc - 5, zc + 5)
-    # USB cable: notches in the bottom wall and the bay ceiling, open at the back edge
-    for y0, y1 in ((-1, WALL + 0.5), (CEIL - 0.5, CEIL_TOP + 1)):
-        c = c - box(-CABLE_W / 2, CABLE_W / 2, y0, y1, CABLE_Z[0] - 1, D + 1)
+    # USB-C module: pocket open at the front (slid in before the façade), socket opening in the bottom face,
+    # and a channel from its pads up to the connectors' wire channel
+    pw, pl, pt = USB_PCB
+    zb = USB_Z0 + pt + USB_REC[1] + USB_CLR             # back of the receptacle
+    c = c - box(-pw / 2 - USB_CLR, pw / 2 + USB_CLR, USB_OVER, USB_OVER + pl + USB_CLR, -1, zb)
+    c = c - rrect(USB_REC[0] + 2 * USB_CLR, USB_REC[1] + 2 * USB_CLR, 0.45 * USB_REC[1] + USB_CLR) \
+        .extrude(USB_OVER + 2).rotate((-90, 0, 0)).translate((0, -1, USB_ZR))
+    c = c - box(-USB_REC[0] / 2 - USB_CLR, USB_REC[0] / 2 + USB_CLR, -1, USB_OVER + 0.01, -1, USB_ZR)
+    c = c - box(-2, 2, USB_OVER + pl - 3, BAY_MID, USB_Z0 + 1, zc + 5)
     # façade: magnet seats (a ledge behind holds the magnet) and pin holes
     for x, y in FMAG_POS:
         c = c - cyl(x, y, -0.01, FMAG_BODY_T + FMAG_RECESS, FMAG_D + FMAG_CLEAR) - cyl(x, y, 0, FACE + 0.01, FMAG_D - 2)
@@ -307,10 +312,6 @@ def back():
     # power board posts (M2 x 6 screws through 1.6 mm PCB = 4.4 mm into a 5.5 mm pilot)
     for x, y in PB_HOLES:
         feats.append(cyl(x, y, PB_Z1, zi, 5.0))
-    # cable tie anchor under the horizontal cable run (slot along y so the tie wraps around the cable)
-    xa = 20.0
-    feats.append(box(xa - 2.5, xa + 2.5, CABLE_Y - 4, CABLE_Y + 4, zi - 5, zi) -
-                 box(xa - 1.5, xa + 1.5, CABLE_Y - 5, CABLE_Y + 5, zi - 2.2, zi + 0.01))
     # kickstand inner backing shelf (keeps the case enclosed behind the upper leg slots, 13.8 mm bridge)
     # and two pairs of M3 hinge lugs straddling each kickstand knuckle
     kx0, kx1 = KICK_X
@@ -324,11 +325,6 @@ def back():
     d = union([d] + feats)
     for x, y in PB_HOLES:
         d = d - cyl(x, y, PB_Z1 - 1, zi + 0.5, 1.6)
-    # USB cable groove down the bay block, open towards the bay
-    d = d - box(-CABLE_W / 2, CABLE_W / 2, -1, CEIL + 1, BLOCK_Z - 1, CABLE_Z[1])
-    # rear USB-C access window right below the power board (for switching wall cable <-> power bank)
-    uw, uh = USBC_WIN
-    d = d - rrect(uw, uh, 3.0).extrude(BACK_T + 2).translate((USBC_X, PB_Y0 - 1.0 - uh / 2, zi - 1))
     # kickstand flush recess in the back plate (z = D .. D + BACK_T)
     d = d - box(-kx1 - KICK_CLR, kx1 + KICK_CLR, ky0 - KICK_CLR, ky0 + KICK_BAR + KICK_CLR, zi, D + BACK_T + 1)
     # fingernail pull notch just below the bottom crossbar
@@ -436,9 +432,10 @@ def dims():
                 PITCH=me.LED_PITCH, SCREEN=me.SCREEN, STACK=me.STACK, GRID_H=me.GRID_H, DIFF_T=me.DIFF_T,
                 PILLARS=PILLARS, BOSS_POS=BOSS_POS, KEY_X=me.KEY_X, KEY_Y=KEY_Y, KEY_TRAVEL=me.KEY_TRAVEL,
                 ESP_Y=ESP_Y_USB, ESP_L=me.ESP_L, ESP_W=me.ESP_W, ESP_HEIGHT=me.ESP_HEIGHT,
-                CEIL=CEIL, CEIL_TOP=CEIL_TOP, CABLE_W=CABLE_W, CABLE_Z=CABLE_Z, CABLE_Y=CABLE_Y, FOAM=me.FOAM,
+                CEIL=CEIL, CEIL_TOP=CEIL_TOP, FOAM=me.FOAM,
                 FACADE_T=FACADE_T, FMAG_POS=FMAG_POS, PIN_POS=PIN_POS,
-                PB=PB, PB_X0=PB_X0, PB_Y0=PB_Y0, PB_Z1=PB_Z1, PB_PARTS=PB_PARTS, USBC_X=USBC_X, USBC_Z=USBC_Z,
+                PB=PB, PB_X0=PB_X0, PB_Y0=PB_Y0, PB_Z1=PB_Z1, PB_PARTS=PB_PARTS,
+                USB_PCB=USB_PCB, USB_REC=USB_REC, USB_OVER=USB_OVER, USB_Z0=USB_Z0, USB_ZR=USB_ZR,
                 KICK_Y=KICK_Y, KICK_PIVOT_Z=KICK_PIVOT_Z, KICK_OPEN=KICK_OPEN)
 
 
