@@ -185,7 +185,7 @@ h2.sub{font-size:24px;margin:24px 0 10px}
      <input id="rx" type="range" min="0" max="1" step="0.01" value="0" aria-label="Éclater la télécommande">
      <p>Le curseur l'éclate : coque, bouton lumineux, carte, batterie, connecteur, aimants.</p></div>
     <div><h3>Vues</h3><div class="row">
-     <button class="chip" data-v="face">Face</button><button class="chip" data-v="34">3/4</button><button class="chip" data-v="haut">Dessus</button><button class="chip" data-v="dos">Dos</button><button class="chip" data-v="dessous">Dessous</button></div></div>
+     <button class="chip" data-v="face">Face</button><button class="chip" data-v="34">3/4</button><button class="chip" data-v="haut">Dessus</button><button class="chip" data-v="dos">Dos</button><button class="chip" data-v="dessous">Dessous</button><button class="chip" data-v="usb">Prise USB-C</button></div></div>
     <div><h3>Affichage</h3><div class="row"><button class="chip" id="xray" aria-pressed="false">Boîtier transparent</button></div></div>
    </div>
   </div>
@@ -591,9 +591,27 @@ const OPEN=90;
 function tube(pts,c,rad,grp){const cu=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p)));const geo=new T.TubeGeometry(cu,80,rad,8);const m=new T.Mesh(geo,mat(c,{roughness:.5}));m.userData.n=geo.index.count;grp.add(m);return m}
 const zW=zE+16+OPEN,yE=P.ESP_Y+P.ESP_L/2,zc=P.REM_Z0+15.1,zB=P.PB_Z1-P.PB[2]-1+OPEN;
 // module USB-C d'entrée : en haut du tunnel du bloc de la baie (dans le dos), prise vers le bas
-{const [w,l,t]=P.USB_PCB,[rw,rh]=P.USB_REC,ym=P.USB_MOUTH;
- GR.dos.add(at(new T.Mesh(new T.BoxGeometry(w,l,t),mat('#2e7d4f')),0,ym+P.USB_OVER+l/2,P.USB_Z0+t/2));
- GR.dos.add(at(new T.Mesh(new T.BoxGeometry(rw,7.35,rh),METAL()),0,ym+7.35/2,P.USB_ZR));}
+{const [w,l,t]=P.USB_PCB,[rw,rh]=P.USB_REC,ym=P.USB_MOUTH,L=7.35,g=new T.Group();
+ // contour en stade (rayon = demi-épaisseur), extrudé le long de la prise
+ const stad=(W,H,r)=>{const s=new T.Shape(),a=W/2-r,b=H/2;s.moveTo(-a,-b);s.lineTo(a,-b);s.absarc(a,b-r,r,-Math.PI/2,Math.PI/2,false);
+  s.lineTo(-a,b);s.absarc(-a,b-r,r,Math.PI/2,3*Math.PI/2,false);return s};
+ const sh=stad(rw,rh,rh/2*.98);sh.holes.push(stad(rw-.5,rh-.5,(rh-.5)/2*.98));
+ const shell=new T.Mesh(new T.ExtrudeGeometry(sh,{depth:L,bevelEnabled:false,curveSegments:16}),METAL('#d3d6da'));
+ const plast=new T.Mesh(new T.ExtrudeGeometry(stad(rw-.5,rh-.5,(rh-.5)/2*.98),{depth:L-5.4,bevelEnabled:false,curveSegments:16}),mat('#15171a'));
+ plast.position.z=5.4;
+ const tongue=new T.Mesh(new T.BoxGeometry(6.7,.7,4.6),mat('#15171a'));tongue.position.z=5.4-2.3;
+ [-1,1].forEach(sd=>{for(let i=0;i<12;i++){const c=new T.Mesh(new T.BoxGeometry(.25,.06,3.6),METAL('#e0b050'));c.position.set(-2.75+i*.5,sd*.38,5.4-1.9);g.add(c)}});
+ g.add(shell,plast,tongue);
+ // l'extrusion part de z=0 vers +z : on la couche le long de +y, ouverture en bas
+ g.rotation.x=-Math.PI/2;g.position.set(0,ym,P.USB_ZR);
+ // pattes de fixation de la prise sur la carte
+ [-1,1].forEach(sd=>GR.dos.add(at(new T.Mesh(new T.BoxGeometry(.6,2,1.4),METAL('#d3d6da')),sd*(rw/2+.1),ym+L-2.5,P.USB_Z0+t+.7)));
+ GR.dos.add(g);
+ // la carte : vernis vert, 2 grosses pastilles + / −, les 2 résistances de 5,1 kΩ
+ GR.dos.add(at(new T.Mesh(new T.BoxGeometry(w,l,t),mat('#1f6b45',{roughness:.5})),0,ym+P.USB_OVER+l/2,P.USB_Z0+t/2));
+ [[-3,'#e03b2f'],[3,'#1b1b1b']].forEach(([x,c])=>{GR.dos.add(at(new T.Mesh(new T.BoxGeometry(3.4,2.6,.1),METAL('#d9b25a')),x,ym+P.USB_OVER+l-2,P.USB_Z0+t+.05));
+  GR.dos.add(at(new T.Mesh(new T.BoxGeometry(1.6,1.2,1.2),METAL('#c8c8c8')),x,ym+P.USB_OVER+l-2,P.USB_Z0+t+.6))});
+ [-1,1].forEach(sd=>GR.dos.add(at(new T.Mesh(new T.BoxGeometry(1.6,.8,.5),mat('#222')),sd*4.6,ym+P.USB_OVER+l-5.5,P.USB_Z0+t+.25)));}
 // carte d'alimentation (sur le dos) : plaque à trous, condensateur, résistance, 2 polyfusibles
 {const g=GR.esp,X=P.PB_X0,Y=P.PB_Y0,Z=P.PB_Z1-P.PB[2]/2;
  g.add(at(new T.Mesh(new T.BoxGeometry(P.PB[0],P.PB[1],P.PB[2]),mat('#2e7d4f')),X+P.PB[0]/2,Y+P.PB[1]/2,Z));
@@ -663,8 +681,9 @@ Promise.all(['body','facade_blue','facade_white','back','kickstand','diffuser','
 function camAt(p,t,fov=35){cam.fov=fov;cam.updateProjectionMatrix();cam.position.set(p[0]+ROOT.x,p[1]+ROOT.y,p[2]+ROOT.z);ctl.target.set(t[0]+ROOT.x,t[1]+ROOT.y,t[2]+ROOT.z);ctl.update()}
 const SOLO=[[200,P.BAY_MID+190,-150],[0,P.BAY_MID,30]];
 const view34=()=>camAt([P.W*1.5,P.H*1.15,-P.W*1.85],[0,P.H*.45,20]);
-const V={face:()=>camAt([0,P.H/2,-P.W*2.6],[0,P.H/2,0]),34:view34,haut:()=>camAt([P.W*.5,P.H*2.6,-P.W*.9],[0,P.H*.7,20]),dos:()=>camAt([P.W*.9,P.H*.9,P.W*2.1],[0,P.H*.45,20]),dessous:()=>camAt([P.W*.3,-P.H*.55,P.W*.55],[0,8,32])};
-document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>V[b.dataset.v]()));
+const V={face:()=>camAt([0,P.H/2,-P.W*2.6],[0,P.H/2,0]),34:view34,haut:()=>camAt([P.W*.5,P.H*2.6,-P.W*.9],[0,P.H*.7,20]),dos:()=>camAt([P.W*.9,P.H*.9,P.W*2.1],[0,P.H*.45,20]),dessous:()=>camAt([P.W*.3,-P.H*.55,P.W*.55],[0,8,32]),usb:()=>{if(!xray){$('#xray').click();autoX=true}camAt([46,-22,P.USB_ZR+58],[0,P.USB_MOUTH-6,P.USB_ZR],30)}};
+let autoX=false;
+document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.v!=='usb'&&autoX){autoX=false;if(xray)$('#xray').click()}V[b.dataset.v]()}));
 
 // ---------- état de la scène
 const ghost=new T.MeshStandardMaterial({color:'#9fb0ab',transparent:true,opacity:.14,depthWrite:false,side:T.DoubleSide});
