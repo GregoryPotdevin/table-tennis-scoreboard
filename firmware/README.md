@@ -52,8 +52,6 @@ cd firmware/scoreboard && pio run -t upload
      (~0.5 s) until the cyan upload arrow appears.
   3. Connect to Wi-Fi **`Scoreboard-OTA`** (password: **`pingpong`**) and open **`http://192.168.4.1/`**.
   4. Upload `firmware.bin`: the LED matrix shows live green progress and reboots automatically when done.
-- Optional code, off by default: an iDotMatrix 32×32 display over BLE (`DISABLE_BLE`) and an IR remote
-  (`ENABLE_IR`; its pin clashes with the LED pin, see `src/main.cpp`).
 
 ### Tests on a computer
 

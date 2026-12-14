@@ -70,6 +70,7 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 |---|---|---|
 | 2 | adhesive steel plate | under the table, if the underside is not metal |
 | 1 | USB power bank + USB-C cable | for outdoor tabletop play: plugged in under the case, the cable leaves through the rear opening below the kickstand |
+| 1 | passive piezo buzzer (3–5 V) | optional, wired to GPIO 3 and GND (nothing happens if omitted) |
 
 ## Assembly
 
@@ -100,7 +101,7 @@ Under the screen, the white inlay draws a charging circuit: a lightning bolt in 
 
 ### Case wiring
 
-Everything goes through the **power board**, a 40 × 60 mm perfboard screwed on 4 posts of the back beside the screen. It carries the USB-C input module, a 5 V rail and a GND rail, the 1000 µF capacitor, the 330 Ω data resistor and the two fuses, so the current for the LEDs and the remotes does not go through the Lolin C3 Mini.
+Everything goes through the **power board**, a 40 × 60 mm perfboard screwed on 4 posts of the back beside the screen. It carries a 5 V rail and a GND rail, the 1000 µF capacitor, the 330 Ω data resistor and the two fuses, so the current for the LEDs and the remotes does not go through the Lolin C3 Mini.
 
 | What | Wires | Connection |
 |---|---|---|
@@ -110,8 +111,9 @@ Everything goes through the **power board**, a 40 × 60 mm perfboard screwed on 
 | panels 2, 3, 4 | 3 each | from the previous one: DOUT → DIN, 5V, GND. Each panel starts at its bottom-right LED (seen from the front), rows right to left; otherwise adapt `panel()` and `xy()` in `firmware/scoreboard/src/scoreboard.cpp` |
 | left arcade button (seen from the front) | 3 | 4 terminals. Switch: one → GPIO 5, the other → GND rail. LED: + → 5 V rail, − bridged to the switch's GND terminal (short wire at the button). Always on |
 | right arcade button | 3 | the same, switch on GPIO 6 |
-| undo | 2 | GPIO 7 and GND |
-| reset | 2 | GPIO 10 and GND, hold 2 s |
+| undo | 2 | GPIO 7 and GND (also swaps starting server at 0–0) |
+| reset | 2 | GPIO 10 and GND (short tap cycles brightness, hold 2 s resets match, hold at boot enters Wi-Fi OTA) |
+| buzzer (optional) | 2 | passive piezo between GPIO 3 and GND (safe to omit) |
 | charging connectors ×2 | 2 each | at the connector, bridge the two middle pins (5 V) and the two outer pins (GND). 5 V → its 0.75 A fuse → 5 V rail; GND → GND rail |
 
 The C3 Mini is powered through its 5V pin. **Unplug the charger before flashing it over USB**, or the computer's 5 V and the charger's are tied together.
