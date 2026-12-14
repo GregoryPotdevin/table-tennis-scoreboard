@@ -17,6 +17,7 @@
 #include "frame_buffer.h"
 #include "idotmatrix.h"
 #include "ir.h"
+#include "js_engine.h"
 #include "led_screen.h"
 #include "ota_mode.h"
 #include "position.h"
@@ -43,6 +44,7 @@ TTGame game;
 PowerManager powerManager;
 RemoteBatteryTracker remoteBattery;
 AnimationState anim;
+JsAnimEngine jsEngine;
 Buzzer buzzer;
 Preferences prefs;
 
@@ -141,9 +143,16 @@ void setup() {
     scoreboard.setup();
     buzzer.begin(PIN_BUZZER);
 
-    // Hold reset (or both wired buttons) at boot to enter Wi-Fi Web OTA mode
+    if (initJsStorage()) {
+        if (!loadJsFromFlash(jsEngine)) {
+            Serial.print("JS load error (falling back to C++): ");
+            Serial.println(jsEngine.error());
+        }
+    }
+
+    // Hold reset (or both wired buttons) at boot to enter Wi-Fi Web OTA & JS Editor mode
     if (shouldEnterOtaMode(PIN_RESET, PIN_LEFT_BTN, PIN_RIGHT_BTN)) {
-        runOtaMode(scoreboard, ledBuffer, buzzer);
+        runOtaMode(scoreboard, ledBuffer, buzzer, jsEngine);
     }
 
     prefs.begin("ttsb", false);
@@ -653,7 +662,18 @@ void loop() {
     static bool animWasActive = false;
     bool animActive = anim.active(now);
     if (animActive) {
-        renderAnimation(ledBuffer, anim, now);
+        uint32_t el = anim.elapsed(now);
+        bool handledByJs = false;
+        if (anim.type == AnimType::Startup) {
+            handledByJs = jsEngine.renderStartup(ledBuffer, el);
+        } else if (anim.type == AnimType::SideSwap) {
+            handledByJs = jsEngine.renderSideSwap(ledBuffer, el, anim.param);
+        } else if (anim.type == AnimType::Victory) {
+            handledByJs = jsEngine.renderVictory(ledBuffer, el, anim.param);
+        }
+        if (!handledByJs) {
+            renderAnimation(ledBuffer, anim, now);
+        }
         animWasActive = true;
     } else {
         if (animWasActive) {

@@ -46,20 +46,27 @@ cd firmware/scoreboard && pio run -t upload
 - **Progressive & automatic sleep** (`include/power_manager.h`): after 10 min idle the matrix dims smoothly
   over 30 s to standby level; after 20 min idle it fades smoothly to off. Any button or remote press wakes it
   (a press waking a fully off display is consumed so it never scores a stray point).
-- **Wi-Fi OTA update mode** (`include/ota_mode.h`):
-  1. Build the binary with `cd firmware/scoreboard && pio run` (produces `.pio/build/esp32-c3/firmware.bin`).
-  2. Hold **Reset (GPIO 10)** — or **both wired buttons (GPIO 5 + 6)** — while powering on the scoreboard
+- **Wi-Fi OTA & Live JavaScript Editor** (`include/ota_mode.h`, `include/js_engine.h`, `src/elk.c`):
+  1. Hold **Reset (GPIO 10)** — or **both wired buttons (GPIO 5 + 6)** — while powering on the scoreboard
      (~0.5 s) until the cyan upload arrow appears.
-  3. Connect to Wi-Fi **`Scoreboard-OTA`** (password: **`pingpong`**) and open **`http://192.168.4.1/`**.
-  4. Upload `firmware.bin`: the LED matrix shows live green progress and reboots automatically when done.
+  2. Connect to Wi-Fi **`Scoreboard-OTA`** (password: **`pingpong`**) and open **`http://192.168.4.1/`**.
+  3. **Tab 1 — Animations JS (no recompilation)**: edit animations directly in the browser using the embedded
+     [Elk](https://github.com/cesanta/elk) JS engine (12 KB fixed RAM pool, loop-iteration & C-stack guards,
+     saved in LittleFS `/anim.js`). Supports optional hooks `onStartup(t)`, `onSideSwap(t, left)`,
+     `onVictory(t, winner)` and `onDemo(t)` with native helpers `clear`, `pixel`, `hsv`, `rect`, `line`,
+     `sin`, `cos`, `abs`, `floor`, `min`, `max`. Click **Tester** for a live 4 s preview on the LED matrix,
+     **Sauvegarder** to persist, or **C++ par défaut** to revert. Undefined or failing hooks automatically
+     fall back to the built-in C++ animations.
+  4. **Tab 2 — Firmware OTA (`.bin`)**: build with `cd firmware/scoreboard && pio run` and upload
+     `.pio/build/esp32-c3/firmware.bin`. The LED matrix shows live green progress and reboots automatically.
 - Optional code, off by default: an iDotMatrix 32×32 display over BLE (`DISABLE_BLE`) and an IR remote
   (`ENABLE_IR`; its pin clashes with the LED pin, see `src/main.cpp`).
 
 ### Tests on a computer
 
 `host_test/run.sh` builds the game logic, screen layout, wireless undo, power/sleep manager, battery overlay,
-animations and buzzer scheduler with g++ (a small stand-in for `Arduino.h`, compiled in both C++17 and
-GNU++11). No board needed.
+animations, buzzer scheduler and embedded Elk JS engine (including all web-editor presets and infinite-loop
+protection) with gcc/g++ (C++17 & GNU++11). No board needed.
 
 ## `remote/`: the wireless remotes
 
