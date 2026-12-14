@@ -42,7 +42,7 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 | 1 | 330 Ω resistor, 1000 µF 10 V capacitor | LED data line, LED 5 V |
 | 1 | 5 V 3 A charger and USB-C cable | straight plug up to 30 mm long, plugged in under the case; 1.7 A for the LEDs, ~0.6 A per charging remote |
 | 28 | neodymium magnets Ø8 × 1 mm (0.95 mm measured) | 16 in the body (stacks of 2), 8 in the façade, 4 for the kickstand |
-| – | cyanoacrylate or epoxy glue | magnets, connectors |
+| – | gel superglue and epoxy | superglue for the magnets and connectors; epoxy for the USB-C module (every unplug pulls on it) |
 | 4 | M2 × 6 screws | power board |
 | 4 | M3 × 10 countersunk screws | self-tapping into the bosses (back plate) |
 | 2 | M3 × 14 screws | kickstand hinge pins (inserted from outside in) |
@@ -74,16 +74,22 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 ## Assembly
 
 1. **Façade magnets.** Glue a stack of two Ø8 × 1 magnets into each seat on the front of the body and a single one into each pocket behind the façade, 0.1 mm below the surface. All body magnets with the same pole facing forward, all façade magnets with the opposite pole facing back: check with a loose magnet before the glue sets.
-2. **Top buttons.** Snap the two arcade buttons into the top edge. Screw in the mini buttons: undo on the left, reset on the right (seen from the front).
-3. **Charging connectors.** Solder 4 wires to the flat half of each connector, wired GND / 5 V / 5 V / GND. Run them up the channel of the central block. Glue the connector into its pocket, flush, facing the bay.
+2. **Top buttons, pre-wired.** First solder (or crimp spade connectors) ~30 cm wires. Arcade button: yellow on one switch terminal, black on the other, red on the LED +, and a short bridge from the LED − to the black terminal. Mini button: grey on one terminal, black on the other. Snap the arcade buttons into the top edge, screw in the mini buttons: undo on the left, reset on the right (seen from the front). The wires hang inside the body until step 8.
+3. **Charging connectors.** On the flat half of each connector, bridge the two middle pins (5 V) and the two outer pins (GND), then solder 2 wires of ~25 cm: orange to 5 V, black to GND. Body face down, bay towards you: feed the wires through the connector's pocket from the bay side into the 4 mm vertical channel in the middle of the block, then push them up: they come out above the bay ceiling, inside the body. Pull them gently while pushing the connector into its pocket, flush with the block, then glue it (gel superglue). The 4 wires wait for step 8.
 4. **Screen filter.** Body face down: the filter goes to the bottom of the guide frame, white side against the face, grid notches towards you.
-5. **Panels.** LEDs towards the grid. Chain order, seen from the front: 1 bottom right, 2 bottom left, 3 top right, 4 top left.
-6. **Foam & kickstand.** Stick a pad on each of the 4 pillars of the back. Glue 2 Ø8 × 1 magnets into the kickstand crossbar and 2 matching magnets into the back recess, then fit the kickstand with 2 M3 × 14 screws from the outside of the hinge lugs (before mounting the power board). Then the USB-C module: solder 2 × 0.5 mm² wires (red 5 V, black GND) and glue it at the top of the tunnel in the bay block, socket down, wires up.
+5. **Panels.** First chain them on the table: each panel's output to the next one's input (DOUT → DIN, 5 V, GND; the supplied 3-pin leads or 3 wires of 10 cm), 1 → 2 → 3 → 4. On panel 1's input, solder 3 wires of ~30 cm: green on DIN, red (0.5 mm²) on 5 V, black (0.5 mm²) on GND. Then lay them in, LEDs towards the grid. Chain order, seen from the front: 1 bottom right (bottom left with the body face down), 2 bottom left, 3 top right, 4 top left.
+6. **Foam & kickstand.** Stick a pad on each of the 4 pillars of the back. Glue 2 Ø8 × 1 magnets into the kickstand crossbar and 2 matching magnets into the back recess, then fit the kickstand with 2 M3 × 14 screws from the outside of the hinge lugs (before mounting the power board). Then the USB-C module: solder 2 × 0.5 mm² wires of ~25 cm (red 5 V, black GND), lay them in the groove above its pocket and glue it at the top of the tunnel in the bay block, socket down (epoxy preferred: every unplug pulls on it). The wires leave the top of the block; when closing, they drop into the notch in the bay ceiling.
 7. **Boards.** Snap the Lolin C3 Mini into the back: pins towards the back, USB towards the bottom. Screw the power board (soldered beforehand, see below) onto its 4 posts beside the screen, parts towards you.
-8. **Wiring.** See the table below. Leave ~10 cm of slack on every wire from the body to the back. The 2 wires of the USB-C module go through the notch in the bay ceiling to the 5 V and GND rails of the power board.
+8. **Wiring.** Body face down, back lying beside it, inside up: every waiting wire goes from the body to the power board on the back (keep ~10 cm of slack to open the case). In this order:
+    - GND (black): panel 1, both arcade buttons, both mini buttons, both connectors, USB-C module → GND rail;
+    - 5 V (red): panel 1, USB-C module, the arcade buttons' LED + → 5 V rail;
+    - connectors (orange): each to its fuse, the fuse's other leg to the 5 V rail;
+    - C3 Mini, with female Dupont leads: 5V ← 5 V rail, GND ← GND rail, GPIO 4 ← the 330 Ω resistor (its other leg takes panel 1's green wire), GPIO 5 ← left arcade yellow, GPIO 6 ← right arcade yellow, GPIO 7 ← undo grey, GPIO 10 ← reset grey.
+
+    Tape them into 2 bundles (buttons at the top, connectors and panel at the bottom). Details in the table below.
 9. **Close.** Four M3 screws: two above the bay, two above the screen.
 10. **Façade.** Offer it up to the body: the 4 pins find their holes and the magnets pull it flat. To remove it, pull it towards you from the bottom edge.
-11. **Wall or table.** On a wall: two screws 100 mm apart, level, standing **5.8 mm** out of the wall (kickstand folded flush). On a table outdoors: pull the kickstand out to its stop (56°, the screen leans back 30°), lay a USB power bank of any size on the table behind it (about 12 cm of room) plug the cable in under the case (a straight plug goes all the way into the tunnel) and lead it out through the rear opening below the kickstand's crossbar. On the wall, same socket, the cable goes straight down.
+11. **Wall or table.** On a wall: two screws 100 mm apart, level, standing **5.8 mm** out of the wall (kickstand folded flush). On a table outdoors: pull the kickstand out to its stop (56°, the screen leans back 30°), lay a USB power bank of any size on the table behind it (about 12 cm of room), plug the cable in under the case (a straight plug goes all the way into the tunnel) and lead it out through the rear opening below the kickstand's crossbar. On the wall, same socket, the cable goes straight down.
 12. **Remotes.** For each one:
     - glue four stacks of 2 magnets into the back;
     - snap the button into the face;
@@ -100,7 +106,7 @@ Under the screen, the white inlay draws a charging circuit: a lightning bolt in 
 
 ### Case wiring
 
-Everything goes through the **power board**, a 40 × 60 mm perfboard screwed on 4 posts of the back beside the screen. It carries the USB-C input module, a 5 V rail and a GND rail, the 1000 µF capacitor, the 330 Ω data resistor and the two fuses, so the current for the LEDs and the remotes does not go through the Lolin C3 Mini.
+Everything goes through the **power board**, a 40 × 60 mm perfboard screwed on 4 posts of the back beside the screen. It carries a 5 V rail and a GND rail, the 1000 µF capacitor, the 330 Ω data resistor and the two fuses, so the current for the LEDs and the remotes does not go through the Lolin C3 Mini.
 
 | What | Wires | Connection |
 |---|---|---|
