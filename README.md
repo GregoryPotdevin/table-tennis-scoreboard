@@ -11,7 +11,7 @@ A home-made wall scoreboard:
 
 ## Printed parts (`enclosure/stl/`)
 
-The case is 229 × 194.6 × 46.6 mm: a black body that holds everything, and a 1.6 mm blue and white façade held on by magnets, that you can take off and reprint without touching the rest. A remote is 105 × 44 × 31 mm. Every part prints without supports (tuned for a Bambu Lab P2S). Weights and times are estimates from the volumes: trust your slicer.
+The case is 225 × 194.6 × 46.6 mm: a black body that holds everything, and a 1.6 mm blue and white façade held on by magnets, that you can take off and reprint without touching the rest. A remote is 103 × 44 × 31 mm. Every part prints without supports (tuned for a Bambu Lab P2S). Weights and times are estimates from the volumes: trust your slicer.
 
 | Plate | File | Material | On the bed | ≈ Weight / time |
 |---|---|---|---|---|
@@ -54,7 +54,7 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 | Qty | Part | Notes |
 |---|---|---|
 | 1 | ESP32 LOLIN32 REV1 TYPE-C | has a LiPo charger |
-| 1 | 1S LiPo 503035, ~500 mAh, JST PH 2.0 | check the plug polarity |
+| 1 | 1S LiPo 54 × 34.5 mm (603450 size, ~1000 mAh), JST PH 2.0 | up to 10 mm thick fits; check the plug polarity |
 | 1 | 30 mm illuminated snap-in arcade button, white, 5 V LED | the same as on the case |
 | 1 | spring half of the pogo connector | |
 | 1 | short USB-C cable with an angled plug, cut | connector → board, no soldering on the charger |

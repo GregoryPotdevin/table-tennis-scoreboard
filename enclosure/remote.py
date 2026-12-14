@@ -2,7 +2,7 @@
 """
 Remote: a bar that slides into the bay under the screen, where it charges.
 
-Inside: Lolin32 Lite (USB-C), 1S LiPo under the board, a 30 mm illuminated arcade button
+Inside: ESP32 LOLIN32 REV1 TYPE-C (48 mm), 1S LiPo (54 x 34.5 mm) under the board, a 30 mm illuminated arcade button
 (snap-in, 5 V LED) at the outer end, the spring side of the 4-pin magnetic charging connector
 at the inner end, four stacks of two magnets in the back, two near each end, to stick it to the two metal plates
 under the table (they run along the remote, 24 mm apart).
@@ -25,16 +25,16 @@ BTN_BODY = (27.0, 26.0)                # body + microswitch + spade terminals + 
 # magnetic pogo connector, 4 pins, flange with 2 holes ("5V 1A 4P with hole"): spring side here
 CONN = (4.5, 26.0)                     # face, y x z (flange included)
 CONN_DEPTH = 6.0
-BOARD = (50.0, 25.4)                   # Lolin32 Lite, USB-C
+BOARD = (48.0, 25.4)                   # ESP32 LOLIN32 REV1 TYPE-C: 48 mm measured
 BOARD_X0 = 16.0                        # its USB-C end; a right-angle USB-C plug before it
 BOARD_Z = (6.0, 13.0)                  # envelope of the board and its parts
-BATT = (35.0, 30.0, 5.0)               # 503035 LiPo, ~500 mAh, under the board
-BATT_X0 = 20.0
+BATT = (54.0, 34.5, 6.0)               # 1S LiPo, 54 x 34.5 mm measured (603450-size, ~1000 mAh); thickness assumed
+BATT_X0 = 8.0                          # past the connector holder (x < 7), clear of the button body
 BATT_Z0 = 14.5
 WALL, FACE, BACK = 2.0, 2.0, 2.8       # back: a 1.9 mm magnet stack + 0.8 mm skin
 MAG_D, MAG_T = 8.0, 1.9               # two Ø8 x 1 magnets stacked: 1.9 mm measured
 MAG_GAP = 24.0                         # across: one row on each metal plate under the table
-MAG_X = (10.0, 68.0)                   # along: near the connector end and near the button (its body from ~70)
+MAG_X = (10.0, 68.0)                   # along: near the connector end and near the button (its body from ~68)
 EDGE_R = 1.5                           # radius of the four long edges
 H = 44.0                               # the Ø33 collar slides in the front slot of the bay, 4+ mm lips
 BTN_X = BOARD_X0 + BOARD[0] + 0.5 + BTN_CLIPS[0] / 2   # button centre, just past the board, at the outer end
