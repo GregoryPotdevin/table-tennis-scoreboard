@@ -83,4 +83,6 @@ PlatformIO projects for the scoreboard and the remotes; see [firmware/README.md]
 
 - Enclosure of the magnetic remotes (with the connector of the charging docks)
 - Wiring between the panels in the assembly guide
+- Concept study: arcade buttons beside the screen, undo/reset buttons and a docking bay for the remotes (`enclosure/concepts/docking_bay.py`)
+- Optional battery indicator on the remotes ([design-notes/remote-battery-indicator.md](design-notes/remote-battery-indicator.md))
 - 3D view, assembly guide and downloads on GitHub Pages
