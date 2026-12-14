@@ -35,7 +35,7 @@ WALL         = 2.4        # side wall thickness
 FACE         = 2.4        # front face thickness
 CORNER_R     = 6.0        # radius of the vertical edges
 TOP_MARGIN   = 12.0       # above the screen
-SHELL_D      = 45.0       # shell depth (without the back): the Ø38 nut of the top buttons stands in it
+SHELL_D      = 42.0       # shell depth (without the back): the buttons on the top edge stand in it
 BACK_T       = 3.0        # back plate thickness
 LIP          = 1.5        # overlap of the window over the diffuser (per side)
 LIP_T        = 1.0        # thickness of the lip in front of the diffuser (thinner = wider viewing angle)

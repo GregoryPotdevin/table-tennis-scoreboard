@@ -124,7 +124,7 @@ def main():
     check("finger groove behind the remote's end", reach >= 10, f"{reach:.1f} mm of its back reachable")
     gap = cs.W / 2 - (cs.CENTRE / 2 + cs.CLR + cs.REM_L)
     check("remote end flush with the side", 0 <= gap <= 3, f"{gap:.1f} mm recessed")
-    zc = cs.REM_Z0 + cs.REM_T / 2
+    zc = cs.REM_Z0 + rm.CONN_Z
     body = me.union([box(sx * (cs.CENTRE / 2 - CONN_BODY), sx * cs.CENTRE / 2,
                          cs.BAY_MID - cs.CONN[0] / 2, cs.BAY_MID + cs.CONN[0] / 2, zc - cs.CONN[1] / 2,
                          zc + cs.CONN[1] / 2) for sx in (-1, 1)])

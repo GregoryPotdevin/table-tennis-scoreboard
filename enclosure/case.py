@@ -21,13 +21,14 @@ from matrix_enclosure import box, cyl, rrect, union, CrossSection, Manifold, Q
 # bay for the remotes (see remote.py for their size)
 CLR = 0.5               # clearance around a remote in the bay
 CENTRE = 16.0           # central block holding the two charging connectors
-CONN = (4.0, 15.0)      # connector face y x z: flat side of an Adafruit 5360, measure yours
-CONN_DEPTH = 5.6
+CONN = rm.CONN          # connector face y x z: flat side of the 4-pin magnetic pogo pair, flange included
+CONN_DEPTH = 6.0
 DISCS = False           # steel discs for the remotes' magnets: not needed (the connector magnets hold
 DISC_D, DISC_T = 12.0, 1.5   # the remote) and they add friction when pulling it out
 FINGER = (14.0, 20.0, 7.0)   # finger groove behind the outer end of each remote: length, height, depth
 # buttons on the top edge
-ARC_HOLE, ARC_NUT, ARC_DEPTH = 30.0, 38.0, 40.0     # 30 mm arcade: hole, nut, depth with spade terminals
+# 30 mm illuminated arcade buttons, snap-in, the same as in the remotes (sizes in remote.py: measure yours)
+ARC_HOLE, ARC_NUT, ARC_DEPTH = rm.BTN_HOLE, rm.BTN_CLIPS[0], rm.BTN_BODY[1] + 6   # hole, clips, depth + LED wires
 MINI_HOLE, MINI_NUT, MINI_DEPTH = 12.0, 16.0, 24.0  # 12 mm momentary push buttons
 MINI_X = 30.0           # mini buttons this far from the centre, above the screen
 MINI_Z = 21.0           # their depth (behind the panels)
@@ -50,7 +51,7 @@ POCKET_Y0 = CEIL_TOP + GUIDE + 0.2
 H = round(POCKET_Y0 + POCKET + TOP, 1)
 YC = POCKET_Y0 + POCKET / 2                 # screen centre
 COLUMN_X = (POCKET / 2 + GUIDE + W / 2 - WALL) / 2    # middle of the free column beside the screen
-ARC_X = COLUMN_X - 3.0                      # arcade buttons, clear of the rounded inner corners
+ARC_X = COLUMN_X - 1.0                      # arcade buttons, clear of the rounded inner corners
 ARC_Z = (FACE + D - 3) / 2                  # centred between the face and the back rim
 BAY_MID = WALL + BAY_H / 2
 REM_Z0 = FACE + 0.2                         # front face of a docked remote
@@ -99,10 +100,10 @@ def shell():
         c = c + cyl(x, y, FACE, D, me.BOSS_D) - cyl(x, y, D - 16, D + 1, me.SCREW_PILOT)
     c = c - box(-POCKET / 2, POCKET / 2, YC - POCKET / 2, YC + POCKET / 2, me.LIP_T, FACE + 0.01)
     c = c - me.window_cut(me.WINDOW / 2, YC)
-    zc = REM_Z0 + REM_T / 2
+    zc = REM_Z0 + rm.CONN_Z
     for sx in (-1, 1):
-        # top edge: arcade (flat-topped teardrop, the bridge hides under the Ø34 bezel) and mini buttons
-        c = c - ycyl(sx * ARC_X, ARC_Z, H - WALL - 1, H + 1, ARC_HOLE, teardrop=True, cap=16.5)
+        # top edge: arcade (flat-topped teardrop, the bridge hides under the bezel) and mini buttons
+        c = c - ycyl(sx * ARC_X, ARC_Z, H - WALL - 1, H + 1, ARC_HOLE, teardrop=True, cap=rm.BEZEL / 2 - 0.5)
         c = c - ycyl(sx * MINI_X, MINI_Z, H - WALL - 1, H + 1, MINI_HOLE, teardrop=True)
         # side openings of the bay: open towards the back, so nothing to bridge when printing face down
         c = c - box(sx * (W / 2 - WALL - 1), sx * (W / 2 + 1), WALL, CEIL, FACE, D + 1)
@@ -232,9 +233,9 @@ def remote_envelope(sx=1, out=0.0):
 
 
 def buttons():
-    """envelopes of the buttons behind the top edge: nut and body (switch + terminals)"""
-    return union([ycyl(sx * ARC_X, ARC_Z, H - WALL - 6, H - WALL, ARC_NUT) +
-                  ycyl(sx * ARC_X, ARC_Z, H - WALL - ARC_DEPTH, H - WALL, 24) +
+    """envelopes of the buttons behind the top edge: snap-in clips, then body (switch, terminals, LED)"""
+    return union([ycyl(sx * ARC_X, ARC_Z, H - WALL - rm.BTN_CLIPS[1], H - WALL, ARC_NUT) +
+                  ycyl(sx * ARC_X, ARC_Z, H - WALL - ARC_DEPTH, H - WALL, rm.BTN_BODY[0]) +
                   ycyl(sx * MINI_X, MINI_Z, H - WALL - 3, H - WALL, MINI_NUT) +
                   ycyl(sx * MINI_X, MINI_Z, H - WALL - MINI_DEPTH, H - WALL, 12)
                   for sx in (-1, 1)])
@@ -244,7 +245,7 @@ def dims():
     """the numbers the web page needs"""
     return dict(W=W, H=H, D=D, BACK_T=BACK_T, YC=YC, BAY_MID=BAY_MID, CENTRE=CENTRE, CLR=CLR,
                 REM_L=REM_L, REM_H=REM_H, REM_T=REM_T, REM_Z0=REM_Z0, WALL=WALL, LIP_T=me.LIP_T,
-                BAY_X0=CENTRE / 2 + CLR, REM_Y0=WALL + CLR, R_BTN_X=rm.BTN_X, R_LED_X=rm.LED_X, R_T=rm.T,
+                BAY_X0=CENTRE / 2 + CLR, REM_Y0=WALL + CLR, R_BTN_X=rm.BTN_X, R_T=rm.T,
                 ARC_X=ARC_X, ARC_Z=ARC_Z, MINI_X=MINI_X, MINI_Z=MINI_Z, LABELS=LABELS)
 
 

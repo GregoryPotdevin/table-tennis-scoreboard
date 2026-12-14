@@ -2,9 +2,9 @@
 """
 Remote: a bar that slides into the bay under the screen, where it charges.
 
-Inside: Lolin32 Lite, 1S LiPo, low-profile 24 mm arcade button, the spring side of the
-magnetic charging connector at the inner end, two magnets in the back (for the bay and
-under the table), optional RGB LED (battery indicator).
+Inside: Lolin32 Lite (USB-C), 1S LiPo under the board, a 30 mm illuminated arcade button
+(snap-in, 5 V LED) at the outer end, the spring side of the 4-pin magnetic charging connector
+at the inner end, four magnets in the back to stick it under the table.
 
 Local frame: x along the remote from its inner end (connector, x = 0) to its outer end,
 y from its bottom to its top, z from the front face (z = 0) to the magnet face (z = T).
@@ -16,25 +16,31 @@ import matrix_enclosure as me
 from matrix_enclosure import box, cyl, union, Manifold, Q
 
 # ------------------------------------------------------------------ PARAMETERS
-L, H, T = 100.0, 40.0, 26.0
-WALL, FACE, BACK = 2.0, 2.0, 3.6       # back: 3 mm magnets + 0.6 mm skin
+# 30 mm illuminated arcade button, snap-in (sizes assumed: measure yours)
+BTN_HOLE = 30.0                        # panel hole
+BEZEL, BEZEL_T, CAP = 33.0, 3.0, 5.0   # collar in front of the face, and how far the cap stands above it
+BTN_CLIPS = (33.0, 12.0)               # snap-in clips behind the face: envelope diameter, length
+BTN_BODY = (27.0, 26.0)                # body + microswitch + spade terminals + LED holder: diameter, depth
+# magnetic pogo connector, 4 pins, flange with 2 holes ("5V 1A 4P with hole"): spring side here
+CONN = (4.5, 26.0)                     # face, y x z (flange included)
+CONN_DEPTH = 6.0
+BOARD = (50.0, 25.4)                   # Lolin32 Lite, USB-C
+BOARD_X0 = 16.0                        # its USB-C end; a right-angle USB-C plug before it
+BOARD_Z = (6.0, 13.0)                  # envelope of the board and its parts
+BATT = (35.0, 30.0, 5.0)               # 503035 LiPo, ~500 mAh, under the board
+BATT_X0 = 20.0
+BATT_Z0 = 14.5
+WALL, FACE, BACK = 2.0, 2.0, 2.8       # back: 2 mm magnets + 0.8 mm skin
+MAG_D, MAG_T = 8.0, 2.0
 EDGE_R = 1.5                           # radius of the four long edges
-BTN_X = 78.6                           # button centre: towards the outer end, it shows in the front slot
-BTN_HOLE, BEZEL, CAP = 24.0, 28.0, 5.5 # low-profile 24 mm arcade button
-BTN_DEPTH = 12.0                       # behind the face, switch included (low profile)
-LED_X, LED_D = 95.5, 5.0               # optional RGB LED, flush in the face
-MAG_D, MAG_T = 10.0, 3.0
-MAG_X = (0.25 * L, 0.75 * L)           # to stick it under the table
-CONN = (4.0, 15.0)                     # spring side of the Adafruit 5360, face y x z
-CONN_DEPTH = 5.6
-BOARD = (50.0, 25.4)                   # Lolin32 Lite
-BOARD_X0 = 14.0                        # its micro-USB end, a right-angle micro-USB plug before it
-BOARD_Z = (8.0, 15.0)                  # envelope of the board and its parts
-BATT = (35.0, 30.0, 5.0)               # 503035 LiPo, ~500 mAh, behind the button
-BATT_X0 = 58.0
-BATT_Z0 = 16.0
+L = round(BOARD_X0 + BOARD[0] + 2 + BTN_CLIPS[0] / 2 + BTN_CLIPS[0] / 2 + 1, 0)   # board, then the button
+H = 44.0                               # the Ø33 collar slides in the front slot of the bay, 4+ mm lips
+T = round(FACE + BTN_BODY[1] + BACK + 0.2, 0)
+BTN_X = L - WALL - BTN_CLIPS[0] / 2 - 0.5   # button centre, at the outer end: it shows in the front slot
+CONN_Z = (FACE + T - BACK) / 2              # connector centre, between the face and the back
+MAG_POS = [(x, y) for x in (22.0, 58.0) for y in (H / 2 - 11, H / 2 + 11)]   # four magnets
 SCREW_PILOT, SCREW_CLEAR, BOSS_D = 1.7, 2.4, 5.0   # M2 x 8 screws
-BOSSES = [(x, y) for x in (4.5, L - 3.5) for y in (6.0, H - 6.0)]
+BOSSES = [(x, y) for x in (4.5, L - 3.5) for y in (5.0, H - 5.0)]
 RING = (0.5, 2.5)                      # white edge on the face, inset from the outline
 
 
@@ -56,7 +62,7 @@ def front_shell():
     c = body() ^ box(-1, L + 1, -1, H + 1, -1, split)
     c = c - box(WALL, L - WALL, WALL, H - WALL, FACE, split + 1)
     # connector holder at the inner end
-    zc = T / 2
+    zc = CONN_Z
     c = c + box(WALL - 0.01, CONN_DEPTH + 1.0, H / 2 - 6, H / 2 + 6, FACE, split - 0.2)
     c = c - box(-1, CONN_DEPTH, H / 2 - CONN[0] / 2 - 0.1, H / 2 + CONN[0] / 2 + 0.1,
                 zc - CONN[1] / 2 - 0.1, zc + CONN[1] / 2 + 0.1)
@@ -64,7 +70,6 @@ def front_shell():
     for x, y in BOSSES:
         c = c + cyl(x, y, FACE - 0.01, split, BOSS_D) - cyl(x, y, split - 8, split + 1, SCREW_PILOT)
     c = c - cyl(BTN_X, H / 2, -1, FACE + 1, BTN_HOLE)
-    c = c - cyl(LED_X, H / 2, -1, FACE + 1, LED_D + 0.2)
     return c
 
 
@@ -78,8 +83,8 @@ def back():
         lip = lip - cyl(x, y, split - 3, split + 1, BOSS_D + 1.6)
     lip = lip - box(-1, CONN_DEPTH + 1.6, H / 2 - 6.8, H / 2 + 6.8, split - 3, split + 1)
     b = b + lip
-    for x in MAG_X:      # magnet pockets, open inside (up when printing), 0.6 mm skin outside
-        b = b - cyl(x, H / 2, split - 3, T - 0.6, MAG_D + 0.2)
+    for x, y in MAG_POS:  # magnet pockets, open inside (up when printing), 0.8 mm skin outside
+        b = b - cyl(x, y, split - 3, T - 0.8, MAG_D + 0.2)
     for x, y in BOSSES:
         b = b - cyl(x, y, split - 1, T + 1, SCREW_CLEAR) - cyl(x, y, T - 1.3, T + 0.01, SCREW_CLEAR, 4.2)
     return b
@@ -95,17 +100,18 @@ def facade_colours(c):
 
 def internals():
     """purchased parts, as simple envelopes"""
-    zc = T / 2
-    btn = {"bezel": cyl(BTN_X, H / 2, -2.5, 0, BEZEL), "cap": cyl(BTN_X, H / 2, -2.5 - CAP, -2.5, BTN_HOLE - 1),
-           "switch": cyl(BTN_X, H / 2, FACE, FACE + BTN_DEPTH, BTN_HOLE)}
+    zc = CONN_Z
+    btn = {"bezel": cyl(BTN_X, H / 2, -BEZEL_T, 0, BEZEL),
+           "cap": cyl(BTN_X, H / 2, -BEZEL_T - CAP, -BEZEL_T, BEZEL - 9),
+           "switch": cyl(BTN_X, H / 2, FACE, FACE + BTN_CLIPS[1], BTN_CLIPS[0]) +
+                     cyl(BTN_X, H / 2, FACE, FACE + BTN_BODY[1], BTN_BODY[0])}
     return {
         **btn,
         "board": box(BOARD_X0, BOARD_X0 + BOARD[0], H / 2 - BOARD[1] / 2, H / 2 + BOARD[1] / 2, BOARD_Z[0], BOARD_Z[1]),
-        "usb_plug": box(CONN_DEPTH + 1.5, BOARD_X0, H / 2 - 5.5, H / 2 + 5.5, BOARD_Z[0], BOARD_Z[0] + 7),
+        "usb_plug": box(CONN_DEPTH + 1.5, BOARD_X0, H / 2 - 5.5, H / 2 + 5.5, BOARD_Z[0], BOARD_Z[0] + 6),
         "battery": box(BATT_X0, BATT_X0 + BATT[0], H / 2 - BATT[1] / 2, H / 2 + BATT[1] / 2, BATT_Z0, BATT_Z0 + BATT[2]),
         "connector": box(0, CONN_DEPTH, H / 2 - CONN[0] / 2, H / 2 + CONN[0] / 2, zc - CONN[1] / 2, zc + CONN[1] / 2),
-        "led": cyl(LED_X, H / 2, 0, 9, LED_D),
-        "magnets": union([cyl(x, H / 2, T - 0.6 - MAG_T, T - 0.6, MAG_D) for x in MAG_X]),
+        "magnets": union([cyl(x, y, T - 0.8 - MAG_T, T - 0.8, MAG_D) for x, y in MAG_POS]),
     }
 
 
@@ -133,7 +139,7 @@ def checks():
     worst = max(((I[a] ^ I[b]).volume(), a, b) for k, a in enumerate(names) for b in names[k + 1:]
                 if {a, b} not in ({"bezel", "cap"}, {"bezel", "switch"}, {"cap", "switch"}))
     chk("purchased parts / each other", worst[0] < 0.5, f"worst {worst[1]} / {worst[2]}: {worst[0]:.1f} mm3")
-    skin = 0.6
+    skin = 0.8
     chk("magnets close to the back face", skin <= 0.8, f"{skin} mm of plastic")
     return ok, rows
 
