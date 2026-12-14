@@ -6,7 +6,8 @@ and a bay under the screen where the two remotes slide in from the sides and cha
 Not a finished part: the remote is a placeholder box (REM_*) until its real dimensions are known.
 Same frame as matrix_enclosure.py: x horizontal, y up from the bottom, z depth (0 = front face).
 
-Usage: python3 docking_bay.py [SITE_DIR]   checks the fit, and writes SITE_DIR/mesh/ for the viewer
+Usage: [ARC_POS=face|top] python3 docking_bay.py [SITE_DIR]
+       checks the fit, and writes SITE_DIR/mesh/ for the viewer
 """
 import json
 import os
@@ -38,8 +39,15 @@ MINI_POS = "top"        # "face" (under the arcade buttons) or "top" (on the top
 MINI_TOP_Z = 21.0       # "top": depth of the buttons in the top edge
 LABELS = {1: "undo", -1: "reset"}   # side (+x = left seen from the front) -> label in the white inlay
 LABEL_SIZE = 6.0        # font size (bold), ~4.5 mm tall
+# where the arcade buttons go: "face" (beside the screen) or "top" (on the top edge, above the same spot)
+ARC_POS = os.environ.get("ARC_POS", "top")
+ARC_EXTRA_D = 3.0       # "top": the case gets this much deeper, the Ø38 nut stands in the depth
+MINI_TOP_X = 30.0       # "top": the mini buttons move towards the centre, above the screen
 
-WALL, FACE, D, BACK_T = me.WALL, me.FACE, me.SHELL_D, me.BACK_T
+WALL, FACE, BACK_T = me.WALL, me.FACE, me.BACK_T
+D = me.SHELL_D + (ARC_EXTRA_D if ARC_POS == "top" else 0.0)
+if ARC_POS == "top":
+    MINI_POS = "top"
 POCKET, TOP = me.POCKET, me.TOP_MARGIN
 GUIDE = 1.6             # guide frame around the panels
 BAY_H = REM_H + 2 * CLR
@@ -52,13 +60,18 @@ H = round(POCKET_Y0 + POCKET + TOP, 1)
 YC = POCKET_Y0 + POCKET / 2
 BTN_X = (POCKET / 2 + GUIDE + W / 2 - WALL) / 2
 MINI_Y = YC - MINI_DY
+MINI_X = MINI_TOP_X if ARC_POS == "top" else BTN_X
+ARC_X = BTN_X - (3.0 if ARC_POS == "top" else 0.0)   # "top": clear of the rounded inner corner
+ARC_Z = (FACE + D - 3) / 2                # "top": depth of the arcade buttons, centred between face and back rim
 BAY_MID = WALL + BAY_H / 2
 REM_Z0 = FACE + 0.2                       # front face of a docked remote
 BLOCK_Z = REM_Z0 + REM_T + 0.2            # front of the bay block of the back
 REM_BX = CENTRE / 2 + CLR + rm.BTN_X      # x of a docked remote's button
 SLOT_H = REM_BEZEL + 1.5
-BOSS_POS = [(sx * (W / 2 - WALL - me.BOSS_D / 2 + 0.5), y) for sx in (-1, 1)
-            for y in (CEIL_TOP + me.BOSS_D / 2 + 0.5, H - WALL - me.BOSS_D / 2 + 0.5)]
+BOSS_X = W / 2 - WALL - me.BOSS_D / 2 + 0.5
+BOSS_POS = [(sx * BOSS_X, CEIL_TOP + me.BOSS_D / 2 + 0.5) for sx in (-1, 1)] + \
+           [(sx * (BOSS_X if ARC_POS == "face" else POCKET / 2 - 6), H - WALL - me.BOSS_D / 2 + 0.5) for sx in (-1, 1)]
+# (with the arcade buttons on top, the top screw bosses move in, above the screen, out of the nut's way)
 PILLARS = [(sx * me.SCREEN / 4, YC + sy * me.SCREEN / 4) for sx in (-1, 1) for sy in (-1, 1)]
 Z_PANEL_BACK = me.LIP_T + me.STACK
 
@@ -72,11 +85,13 @@ def outline(z0, z1, inset=0.0):
 
 
 # ------------------------------------------------------------------ PARTS
-def ycyl(x, z, y0, y1, d, teardrop=False):
-    """cylinder along y; teardrop = pointed towards +z (up when printing face down), prints without support"""
+def ycyl(x, z, y0, y1, d, teardrop=False, cap=None):
+    """cylinder along y; teardrop = pointed towards +z (up when printing face down), prints without support;
+    cap = cut the point flat this far from the centre (a short bridge), to stay hidden under a bezel"""
     r = d / 2
     a = np.linspace(0, 2 * np.pi, Q, endpoint=False)
-    pts = [(x + r * np.cos(t), z + r * np.sin(t)) for t in a] + ([(x, z + r * 1.414)] if teardrop else [])
+    tip = [(x, z + r * 1.414)] if cap is None else [(x - (r * 1.414 - cap), z + cap), (x + (r * 1.414 - cap), z + cap)]
+    pts = [(x + r * np.cos(t), z + r * np.sin(t)) for t in a] + (tip if teardrop else [])
     return Manifold.hull_points(np.array([(px, y, pz) for px, pz in pts for y in (y0, y1)]))
 
 
@@ -94,11 +109,14 @@ def shell(mini=None):
     c = c - box(-POCKET / 2, POCKET / 2, YC - POCKET / 2, YC + POCKET / 2, me.LIP_T, FACE + 0.01)
     c = c - me.window_cut(me.WINDOW / 2, YC)
     for sx in (-1, 1):
-        c = c - cyl(sx * BTN_X, YC, -1, FACE + 1, ARC_HOLE)
+        if ARC_POS == "face":
+            c = c - cyl(sx * BTN_X, YC, -1, FACE + 1, ARC_HOLE)
+        else:    # flat-topped teardrop: the bridge stays under the Ø34 bezel
+            c = c - ycyl(sx * ARC_X, ARC_Z, H - WALL - 1, H + 1, ARC_HOLE, teardrop=True, cap=16.5)
         if mini == "face":
             c = c - cyl(sx * BTN_X, MINI_Y, -1, FACE + 1, MINI_HOLE)
         else:
-            c = c - ycyl(sx * BTN_X, MINI_TOP_Z, H - WALL - 1, H + 1, MINI_HOLE, teardrop=True)
+            c = c - ycyl(sx * MINI_X, MINI_TOP_Z, H - WALL - 1, H + 1, MINI_HOLE, teardrop=True)
         # side openings of the bay: open towards the back, so nothing to bridge when printing face down
         x0, x1 = sorted((sx * (W / 2 - WALL - 1), sx * (W / 2 + 1)))
         c = c - box(x0, x1, WALL, CEIL, FACE, D + 1)
@@ -131,6 +149,24 @@ def text_cs(txt, x, ytop, size=LABEL_SIZE):
     return CrossSection(polys).mirror((1, 0)).translate((x, 0))
 
 
+def label_line(txt, x, ytop, size=LABEL_SIZE, gap=1.2, aw=3.6, stem=1.1):
+    """one line, arrow pointing up then the text (as read from the front), centred on x, mirrored"""
+    from matplotlib.textpath import TextPath
+    from matplotlib.font_manager import FontProperties
+    tp = TextPath((0, 0), txt, size=size, prop=FontProperties(family="DejaVu Sans", weight="bold"))
+    e = tp.get_extents()
+    th = e.y1 - e.y0
+    tw = e.x1 - e.x0
+    x0 = -(aw + gap + tw) / 2                                         # left edge of the arrow
+    polys = [np.column_stack((p[:, 0] - e.x0 + x0 + aw + gap, p[:, 1] - e.y1 + ytop)) for p in tp.to_polygons()]
+    area = sum(0.5 * np.sum(q[:-1, 0] * q[1:, 1] - q[1:, 0] * q[:-1, 1]) for q in polys)
+    if area < 0:
+        polys = [q[::-1] for q in polys]
+    xa = x0 + aw / 2
+    cs = CrossSection(polys) + arrow_cs(xa, ytop, h=th, w=aw, stem=stem)
+    return cs.mirror((1, 0)).translate((x, 0))
+
+
 def arrow_cs(x, ytip, h=7.0, w=4.6, stem=1.2):
     head = CrossSection([np.array([(x, ytip), (x - w / 2, ytip - w * 0.8), (x + w / 2, ytip - w * 0.8)])])
     return head + CrossSection.square((stem, h - w * 0.8 + 0.2)).translate((x - stem / 2, ytip - h))
@@ -142,6 +178,9 @@ def labels(mini):
         x = sx * BTN_X
         if mini == "face":
             out.append(text_cs(txt, x, MINI_Y - 9.5))
+        elif ARC_POS == "top":       # one line in the band above the screen, under the button
+            band0, band1 = YC + POCKET / 2 + 1.5 + me.DECO_LINE / 2, H - 3.5     # white frame .. white edge
+            out.append(label_line(txt, sx * MINI_X, (band0 + band1) / 2 + 2.3))
         else:
             tip = H - 6.5
             out += [arrow_cs(x, tip), text_cs(txt, x, tip - 8.5)]
@@ -178,6 +217,9 @@ def back():
         rim = rim - cyl(x, y, zi - 5, zi + 1, me.BOSS_D + 3)
     rim = rim - box(-W, W, -1, CEIL_TOP + 0.5, zi - 5, zi + 1)                     # no rim along the bay
     rim = rim - box(W / 2 - 8, W, CEIL_TOP + 11, CEIL_TOP + 27, zi - 5, zi + 1)    # cable notch
+    if ARC_POS == "top":                                                            # room for the arcade nuts
+        for sx in (-1, 1):
+            rim = rim - box(sx * ARC_X - ARC_NUT / 2 - 1, sx * ARC_X + ARC_NUT / 2 + 1, H - 12, H + 1, zi - 5, zi + 1)
     feats.append(rim)
     # bay block: closes the back of the bay, holds the steel discs; flush with the sides
     feats.append(box(-W / 2 + 0.6, W / 2 - 0.6, WALL + 0.2, CEIL - 0.2, BLOCK_Z, zi))
@@ -199,7 +241,8 @@ def back():
         d = d - box(x - me.KEY_SLOT / 2, x + me.KEY_SLOT / 2, yk, yk + me.KEY_TRAVEL, zi - 5, D + BACK_T + 1)
         d = d - cyl(x, yk + me.KEY_TRAVEL, zi - 5, D + BACK_T + 1, me.KEY_SLOT)
         # relief behind the arcade button for its spade terminals
-        d = d - cyl(sx * BTN_X, YC, zi - 1, D + BACK_T + 1, 26.0)
+        if ARC_POS == "face":
+            d = d - cyl(sx * BTN_X, YC, zi - 1, D + BACK_T + 1, 26.0)
         # steel disc pockets, open towards the remote (top side when printing)
         for f in ((0.25, 0.75) if DISCS else ()):
             xd = sx * (CENTRE / 2 + CLR + f * REM_L)
@@ -244,12 +287,16 @@ def checks(S, B):
     gap = W / 2 - (CENTRE / 2 + CLR + REM_L)
     chk("remote end flush with the side", 0 <= gap <= 3, f"{gap:.1f} mm recessed")
     # arcade and mini buttons behind the face
-    btn = union([cyl(sx * BTN_X, YC, FACE, FACE + 6, ARC_NUT) + cyl(sx * BTN_X, YC, FACE, FACE + ARC_DEPTH, 24)
-                 for sx in (-1, 1)] +
+    arc = [(cyl(sx * BTN_X, YC, FACE, FACE + 6, ARC_NUT) + cyl(sx * BTN_X, YC, FACE, FACE + ARC_DEPTH, 24))
+           if ARC_POS == "face" else
+           (ycyl(sx * ARC_X, ARC_Z, H - WALL - 6, H - WALL, ARC_NUT) +
+            ycyl(sx * ARC_X, ARC_Z, H - WALL - ARC_DEPTH, H - WALL, 24))
+           for sx in (-1, 1)]
+    btn = union(arc +
                 [(cyl(sx * BTN_X, MINI_Y, FACE, FACE + 3, MINI_NUT) + cyl(sx * BTN_X, MINI_Y, FACE, FACE + MINI_DEPTH, 12))
                  if MINI_POS == "face" else
-                 (ycyl(sx * BTN_X, MINI_TOP_Z, H - WALL - 3, H - WALL, MINI_NUT) +
-                  ycyl(sx * BTN_X, MINI_TOP_Z, H - WALL - MINI_DEPTH, H - WALL, 12))
+                 (ycyl(sx * MINI_X, MINI_TOP_Z, H - WALL - 3, H - WALL, MINI_NUT) +
+                  ycyl(sx * MINI_X, MINI_TOP_Z, H - WALL - MINI_DEPTH, H - WALL, 12))
                  for sx in (-1, 1)])
     chk("buttons / shell, back", vol(btn ^ (S + B)) < 0.5, f"{vol(btn ^ (S + B)):.1f} mm3")
     panels = box(-me.SCREEN / 2, me.SCREEN / 2, YC - me.SCREEN / 2, YC + me.SCREEN / 2,
@@ -272,16 +319,16 @@ def write_json(m, path):
 
 def main():
     S, B = shell(), back()
-    print(f"Case: {W} x {H} x {D + BACK_T} mm (current design: {me.W} x {me.H} x {D + BACK_T})")
+    print(f"Case: {W} x {H} x {D + BACK_T} mm (current design: {me.W} x {me.H} x {me.SHELL_D + BACK_T})")
     ok = checks(S, B)
     if len(sys.argv) > 1:
         out = os.path.join(sys.argv[1], "mesh")
         os.makedirs(out, exist_ok=True)
-        parts = {"back": B,
+        # one set per placement of the arcade buttons (run with ARC_POS=face and ARC_POS=top)
+        parts = {f"back_{ARC_POS}": B,
                  "grid": me.grid().translate((0, YC, me.LIP_T + me.DIFF_T))}
-        for mini in ("face", "top"):          # both placements of the mini buttons, for the page
-            for k, m in zip(("black", "blue", "white"), facade_colours(shell(mini), mini)):
-                parts[f"shell_{k}_{mini}"] = m
+        for k, m in zip(("black", "blue", "white"), facade_colours(S)):
+            parts[f"shell_{k}_{ARC_POS}"] = m
         for k, m in parts.items():
             write_json(m, os.path.join(out, k + ".json"))
         # the remote, in its own frame (the page places it): printed parts then purchased parts
@@ -293,8 +340,9 @@ def main():
         dims = dict(W=W, H=H, D=D, BACK_T=BACK_T, YC=YC, BTN_X=BTN_X, MINI_Y=MINI_Y, BAY_MID=BAY_MID,
                     CENTRE=CENTRE, CLR=CLR, REM_L=REM_L, REM_H=REM_H, REM_T=REM_T, REM_Z0=REM_Z0,
                     WALL=WALL, LIP_T=me.LIP_T, old_W=me.W, old_H=me.H, BAY_X0=CENTRE / 2 + CLR, REM_Y0=WALL + CLR,
-                    R_BTN_X=rm.BTN_X, MINI_TOP_Z=MINI_TOP_Z, MINI_POS=MINI_POS, LABELS=LABELS, R_LED_X=rm.LED_X, R_T=rm.T, remote_parts=list(rparts))
-        with open(os.path.join(out, "dims.json"), "w") as f:
+                    R_BTN_X=rm.BTN_X, MINI_TOP_Z=MINI_TOP_Z, MINI_POS=MINI_POS,
+                    ARC_POS=ARC_POS, ARC_X=ARC_X, ARC_Z=ARC_Z, MINI_X=MINI_X, LABELS=LABELS, R_LED_X=rm.LED_X, R_T=rm.T, remote_parts=list(rparts))
+        with open(os.path.join(out, f"dims_{ARC_POS}.json"), "w") as f:
             json.dump(dims, f)
         print(f"meshes written to {out}")
     sys.exit(0 if ok else 1)
