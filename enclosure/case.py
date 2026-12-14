@@ -57,6 +57,20 @@ PB_POST = 5.0           # posts: room for the solder joints under the board
 PB_PARTS = 16.0         # tallest part on top (1000 uF 10 V: Ø10 x 13)
 PB_HOLE = 2.0           # corner holes, centre 2.5 mm from the edges (M2 x 6 screws)
 VENTS = 9               # slots in the back plate, above the board
+# fold-out kickstand: U-frame flush in the back plate (wall mounting unchanged), hinged on two M3 x 14
+# screws from the outside in, hard stop at ~30 deg (~20 deg tilt on a table), held shut by 2 magnet pairs
+KICK_X = (42.0, 55.0)   # inner and outer |x| of the two legs (clear of the pillars at +/-32.5 and PB at 69.1)
+KICK_Y = (4.0, 118.0)   # bottom edge and hinge axis y (114 mm long)
+KICK_BAR = 13.0         # height of the bottom crossbar
+KICK_CLR = 0.4          # clearance in the back-plate pocket
+KICK_KNUCKLE = (45.0, 50.0)   # |x| of each hinge knuckle (straddled by lugs on the back plate)
+KICK_PIVOT_Z = 41.2     # hinge axis z (inside D = 42 so the outer face sits flush at D + BACK_T = 45)
+KICK_TOP_GAP = 1.85     # top-of-leg reveal below KICK_Y[1]: clears 0..30 deg and stops against y = KICK_Y[1]
+KICK_OPEN = 30.0        # open stop angle (degrees)
+KICK_MAG_X = 20.0       # two Ø8 x 0.95 magnet pairs in the bottom crossbar (clear of the central USB groove)
+# rear USB-C access window in the back plate, right over the straight plug below the power board:
+# lets you switch between wall charger and an outdoor USB power bank without opening the case
+USBC_WIN = (20.0, 31.0) # width, height (centred on USBC_X, ending just below PB_Y0)
 
 WALL, FACE, BACK_T, D = me.WALL, me.FACE, me.BACK_T, me.SHELL_D
 POCKET, TOP = me.POCKET, me.TOP_MARGIN
@@ -121,6 +135,14 @@ def ycyl(x, z, y0, y1, d, teardrop=False, cap=None):
     tip = [(x, z + r * 1.414)] if cap is None else [(x - (r * 1.414 - cap), z + cap), (x + (r * 1.414 - cap), z + cap)]
     pts = [(x + r * np.cos(t), z + r * np.sin(t)) for t in a] + (tip if teardrop else [])
     return Manifold.hull_points(np.array([(px, y, pz) for px, pz in pts for y in (y0, y1)]))
+
+
+def xcyl(y, z, x0, x1, d, teardrop=False):
+    """cylinder along x; teardrop = pointed towards -z (up when printing the back/kickstand wall-side down)"""
+    r = d / 2
+    a = np.linspace(0, 2 * np.pi, Q, endpoint=False)
+    pts = [(y + r * np.cos(t), z + r * np.sin(t)) for t in a] + ([(y, z - r * 1.414)] if teardrop else [])
+    return Manifold.hull_points(np.array([(x, py, pz) for py, pz in pts for x in (x0, x1)]))
 
 
 # ------------------------------------------------------------------ FRONT SHELL
@@ -287,11 +309,37 @@ def back():
     xa = 20.0
     feats.append(box(xa - 2.5, xa + 2.5, CABLE_Y - 4, CABLE_Y + 4, zi - 5, zi) -
                  box(xa - 1.5, xa + 1.5, CABLE_Y - 5, CABLE_Y + 5, zi - 2.2, zi + 0.01))
+    # kickstand inner backing shelf (keeps the case enclosed behind the upper leg slots, 13.8 mm bridge)
+    # and two pairs of M3 hinge lugs straddling each kickstand knuckle
+    kx0, kx1 = KICK_X
+    ky0, ky1 = KICK_Y
+    kn0, kn1 = KICK_KNUCKLE
+    for sx in (-1, 1):
+        feats.append(box(sx * (kx0 - 1.8), sx * (kx1 + 1.8), CEIL_TOP + 0.2, ky1 + 3.5, zi - 1.2, zi))
+        # inner lug (self-tapping M3 pilot) and outer lug (M3 clearance), rising towards -z
+        feats.append(box(sx * (kn0 - 5.4), sx * (kn0 - 0.4), ky1 - 3.2, ky1 + 3.5, KICK_PIVOT_Z - 3.5, zi))
+        feats.append(box(sx * (kn1 + 0.4), sx * (kn1 + 4.0), ky1 - 3.2, ky1 + 3.5, KICK_PIVOT_Z - 3.5, zi))
     d = union([d] + feats)
     for x, y in PB_HOLES:
         d = d - cyl(x, y, PB_Z1 - 1, zi + 0.5, 1.6)
     # USB cable groove down the bay block, open towards the bay
     d = d - box(-CABLE_W / 2, CABLE_W / 2, -1, CEIL + 1, BLOCK_Z - 1, CABLE_Z[1])
+    # rear USB-C access window right below the power board (for switching wall cable <-> power bank)
+    uw, uh = USBC_WIN
+    d = d - rrect(uw, uh, 3.0).extrude(BACK_T + 2).translate((USBC_X, PB_Y0 - 1.0 - uh / 2, zi - 1))
+    # kickstand flush recess in the back plate (z = D .. D + BACK_T)
+    d = d - box(-kx1 - KICK_CLR, kx1 + KICK_CLR, ky0 - KICK_CLR, ky0 + KICK_BAR + KICK_CLR, zi, D + BACK_T + 1)
+    # fingernail pull notch just below the bottom crossbar
+    d = d - box(-10.0, 10.0, ky0 - 2.6, ky0 + 0.5, D + BACK_T - 1.8, D + BACK_T + 1)
+    for sx in (-1, 1):
+        d = d - box(sx * (kx0 - KICK_CLR), sx * (kx1 + KICK_CLR), ky0 - KICK_CLR, ky1, zi, D + BACK_T + 1)
+        # pass-through slot in the backing shelf for the hinge knuckle to swing cleanly
+        d = d - box(sx * (kn0 - 0.4), sx * (kn1 + 0.4), ky1 - 4.2, ky1 + 3.6, KICK_PIVOT_Z - 3.6, D + BACK_T + 1)
+        # horizontal M3 hinge pin holes along x (outer lug clearance, inner lug self-tapping pilot)
+        d = d - xcyl(ky1, KICK_PIVOT_Z, sx * (kn1 + 0.2), sx * (kn1 + 4.2), me.SCREW_CLEAR, teardrop=True)
+        d = d - xcyl(ky1, KICK_PIVOT_Z, sx * (kn0 - 5.6), sx * (kn0 - 0.2), me.SCREW_PILOT, teardrop=True)
+        # magnet seat in the bay block to snap the kickstand shut
+        d = d - cyl(sx * KICK_MAG_X, ky0 + KICK_BAR / 2, zi - FMAG_PLATE_T - FMAG_RECESS, zi + 0.1, FMAG_D + FMAG_CLEAR)
     # countersunk M3 screw holes (head towards the wall)
     for x, y in BOSS_POS:
         d = d - cyl(x, y, D - 1, D + BACK_T + 1, me.SCREW_CLEAR)
@@ -316,6 +364,43 @@ def back():
         x = (i - (VENTS - 1) / 2) * 6
         d = d - box(x - 1.5, x + 1.5, H - 38, H - 16, zi - 1, D + BACK_T + 1)
     return d
+
+
+# ------------------------------------------------------------------ KICKSTAND
+def kickstand():
+    """fold-out U-kickstand in its closed (assembly) position: flush with z = D + BACK_T"""
+    kx0, kx1 = KICK_X
+    ky0, ky1 = KICK_Y
+    kn0, kn1 = KICK_KNUCKLE
+    leg_top = ky1 - KICK_TOP_GAP
+    parts = [box(-kx1, kx1, ky0, ky0 + KICK_BAR, D, D + BACK_T)]
+    for sx in (-1, 1):
+        parts.append(box(sx * kx0, sx * kx1, ky0, leg_top, D, D + BACK_T))
+        # hinge knuckle rising towards -z from the top of the leg to the pivot cylinder
+        parts.append(xcyl(ky1, KICK_PIVOT_Z, sx * kn0, sx * kn1, 6.0))
+        parts.append(box(sx * kn0, sx * kn1, leg_top - 1.5, ky1, KICK_PIVOT_Z, D + BACK_T - 0.8))
+    k = union(parts)
+    for sx in (-1, 1):
+        k = k - xcyl(ky1, KICK_PIVOT_Z, sx * (kn0 - 0.5), sx * (kn1 + 0.5), me.SCREW_CLEAR, teardrop=True)
+        # magnet pocket on the inner face of the crossbar (open up when printing wall-side down)
+        k = k - cyl(sx * KICK_MAG_X, ky0 + KICK_BAR / 2, D - 0.05, D + FMAG_PLATE_T + FMAG_RECESS, FMAG_D + FMAG_CLEAR)
+    return k
+
+
+def place_kickstand(angle=0.0):
+    """kickstand rotated open by `angle` degrees (0 = flush in the back, KICK_OPEN = deployed)"""
+    m = kickstand()
+    if not angle:
+        return m
+    ky1 = KICK_Y[1]
+    return m.translate((0, -ky1, -KICK_PIVOT_Z)).rotate((-angle, 0, 0)).translate((0, ky1, KICK_PIVOT_Z))
+
+
+def kickstand_magnets():
+    """the two magnet pairs holding the kickstand closed: (in the back plate, in the kickstand)"""
+    ym = KICK_Y[0] + KICK_BAR / 2
+    return (union([cyl(sx * KICK_MAG_X, ym, D - FMAG_RECESS - FMAG_PLATE_T, D - FMAG_RECESS, FMAG_D) for sx in (-1, 1)]),
+            union([cyl(sx * KICK_MAG_X, ym, D + FMAG_RECESS, D + FMAG_RECESS + FMAG_PLATE_T, FMAG_D) for sx in (-1, 1)]))
 
 
 # ------------------------------------------------------------------ REMOTES IN THE BAY
@@ -349,7 +434,8 @@ def dims():
                 ESP_Y=ESP_Y_USB, ESP_L=me.ESP_L, ESP_W=me.ESP_W, ESP_HEIGHT=me.ESP_HEIGHT,
                 CEIL=CEIL, CEIL_TOP=CEIL_TOP, CABLE_W=CABLE_W, CABLE_Z=CABLE_Z, CABLE_Y=CABLE_Y, FOAM=me.FOAM,
                 FACADE_T=FACADE_T, FMAG_POS=FMAG_POS, PIN_POS=PIN_POS,
-                PB=PB, PB_X0=PB_X0, PB_Y0=PB_Y0, PB_Z1=PB_Z1, PB_PARTS=PB_PARTS, USBC_X=USBC_X, USBC_Z=USBC_Z)
+                PB=PB, PB_X0=PB_X0, PB_Y0=PB_Y0, PB_Z1=PB_Z1, PB_PARTS=PB_PARTS, USBC_X=USBC_X, USBC_Z=USBC_Z,
+                KICK_Y=KICK_Y, KICK_PIVOT_Z=KICK_PIVOT_Z, KICK_OPEN=KICK_OPEN)
 
 
 if __name__ == "__main__":

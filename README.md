@@ -16,7 +16,8 @@ The case is 225 × 194.6 × 46.6 mm: a black body that holds everything, and a 1
 | Plate | File | Material | On the bed | ≈ Weight / time |
 |---|---|---|---|---|
 | 1 | `1_case_body` | black PLA, no colour change | front face down | 125 g / 4 h 40 |
-| 2 | `4_case_back` | PLA | wall side down | 111 g / 4 h |
+| 2 | `4_case_back` | PLA | wall side down | 105 g / 3 h 50 |
+| 2 | `7_kickstand` | PLA (same plate as the back) | outer face down, hinges up | 12 g / 25 min |
 | 3 | `multicolour/2a_facade_blue`, `2b_facade_white` | PLA blue, white (AMS), one object, 100 % infill | front face down, pins up | 40 g / 1 h 30 |
 | 4 | `multicolour/3b_screen_diffuser_white`, `3a_screen_grid_black` | PLA white then matte black (AMS), one object: the grid prints on the diffuser | diffuser down, notches up | 50 g / 2 h 30 |
 | 5 | `remote/multicolour/5a…5c_remote_*` ×2 | PLA black, blue, white (AMS) | face down | 23 g / 1 h 10 each |
@@ -40,10 +41,11 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 | 2 | 0.75 A resettable fuse (PTC, trips at 1.5 A) | one per connector: a charging remote draws ~0.6 A |
 | 1 | 330 Ω resistor, 1000 µF 10 V capacitor | LED data line, LED 5 V |
 | 1 | 5 V 3 A charger and USB-C cable | straight plugs, Ø 5 mm max; 1.7 A for the LEDs, ~0.6 A per charging remote |
-| 24 | neodymium magnets Ø8 × 1 mm (0.95 mm measured) | 16 in the body (stacks of 2), 8 in the façade |
+| 28 | neodymium magnets Ø8 × 1 mm (0.95 mm measured) | 16 in the body (stacks of 2), 8 in the façade, 4 for the kickstand |
 | – | cyanoacrylate or epoxy glue | magnets, connectors |
 | 4 | M2 × 6 screws | power board |
-| 4 | M3 × 10 countersunk screws | self-tapping into the bosses |
+| 4 | M3 × 10 countersunk screws | self-tapping into the bosses (back plate) |
+| 2 | M3 × 14 screws | kickstand hinge pins (inserted from outside in) |
 | 4 | adhesive foam pads Ø10 × 2 mm | on the pillars, they press the panels |
 | 1 | small cable tie | USB cable strain relief |
 | 2 | wall screws Ø4 max (head ≤ 8 mm) and plugs | 100 mm apart |
@@ -68,6 +70,7 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 | Qty | Part | Notes |
 |---|---|---|
 | 2 | adhesive steel plate | under the table, if the underside is not metal |
+| 1 | USB power bank + short USB-C cable (15 cm) | for outdoor tabletop play, plugged through the rear USB-C window |
 
 ## Assembly
 
@@ -76,12 +79,12 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 3. **Charging connectors.** Solder 4 wires to the flat half of each connector, wired GND / 5 V / 5 V / GND. Run them up the channel of the central block. Glue the connector into its pocket, flush, facing the bay.
 4. **Screen filter.** Body face down: the filter goes to the bottom of the guide frame, white side against the face, grid notches towards you.
 5. **Panels.** LEDs towards the grid. Chain order, seen from the front: 1 bottom right, 2 bottom left, 3 top right, 4 top left.
-6. **Foam.** Stick a pad on each of the 4 pillars of the back.
-7. **Boards.** Snap the Lolin C3 Mini into the back: pins towards the back, USB towards the bottom. Screw the power board (soldered beforehand, see below) onto its 4 posts beside the screen, parts towards you, USB-C module at the bottom.
-8. **Wiring.** See the table below. Leave ~10 cm of slack on every wire from the body to the back. Plug the USB-C cable into the module from below, run it along the bay ceiling under the tie anchor, then lay it in the groove of the bay block: it leaves at the bottom, in the middle, between the two remotes.
+6. **Foam & kickstand.** Stick a pad on each of the 4 pillars of the back. Glue 2 Ø8 × 1 magnets into the kickstand crossbar and 2 matching magnets into the back recess, then fit the kickstand with 2 M3 × 14 screws from the outside of the hinge lugs (before mounting the power board).
+7. **Boards.** Snap the Lolin C3 Mini into the back: pins towards the back, USB towards the bottom. Screw the power board (soldered beforehand, see below) onto its 4 posts beside the screen, parts towards you, USB-C module at the bottom (accessible through the rear window).
+8. **Wiring.** See the table below. Leave ~10 cm of slack on every wire from the body to the back. For wall mounting, plug the USB-C cable into the module from below, run it along the bay ceiling under the tie anchor, then lay it in the groove of the bay block (exits at the bottom middle). Outdoors, the rear window lets you unplug it and plug in a USB power bank tucked behind the kickstand without opening the case.
 9. **Close.** Four M3 screws: two above the bay, two above the screen.
 10. **Façade.** Offer it up to the body: the 4 pins find their holes and the magnets pull it flat. To remove it, pull it towards you from the bottom edge.
-11. **Wall.** Two screws 100 mm apart, level, standing **5.8 mm** out of the wall. Hook the keyholes and let the case slide down 10 mm: the screws end 30 mm below the top edge. Leave ~13 cm free on each side to slide the remotes out.
+11. **Wall or table.** On a wall: two screws 100 mm apart, level, standing **5.8 mm** out of the wall (kickstand folded flush). On a table outdoors: pull the kickstand out to its 30° stop (~20° tilt) and tuck a USB power bank behind it.
 12. **Remotes.** For each one:
     - glue four stacks of 2 magnets into the back;
     - snap the button into the face;
