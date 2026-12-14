@@ -1,22 +1,27 @@
-
 #include <ArduinoBLE.h>
 // #include <EasyButton.h>
+#include <FastLED.h>
+#include <Preferences.h>
 #include <WiFi.h>
 #include <esp_coexist.h>
 #include <esp_now.h>
-#include <FastLED.h>
 
 #include <IRremote.hpp>
 
 #include "EasyButton.h"
 #include "WirelessButton.h"
+#include "animations.h"
+#include "buzzer.h"
 #include "color.h"
 #include "font.h"
 #include "frame_buffer.h"
 #include "idotmatrix.h"
 #include "ir.h"
 #include "led_screen.h"
+#include "ota_mode.h"
 #include "position.h"
+#include "power_manager.h"
+#include "remote_battery.h"
 #include "scoreboard.h"
 #include "tt_game.h"
 
@@ -35,26 +40,40 @@ BLECharacteristic screenCharacteristic;
 IDotMatrix screen(&screenCharacteristic, 32, 32);
 
 TTGame game;
+PowerManager powerManager;
+RemoteBatteryTracker remoteBattery;
+AnimationState anim;
+Buzzer buzzer;
+Preferences prefs;
 
 FrameBuffer<16> ledBuffer;
 FrameBuffer<32> frameBuffer;
-EasyButton leftButton(5, 35, true);
-EasyButton rightButton(6, 35, true);
+
+#define PIN_LEFT_BTN 5
+#define PIN_RIGHT_BTN 6
 // optional small buttons (GPIO to GND); nothing happens if they are not fitted
 #define PIN_UNDO 7
 #define PIN_RESET 10
-#define RESET_HOLD_MS 2000  // hold reset this long to start a new match
+#define RESET_HOLD_MS 2000        // hold reset this long to start a new match
+#define RESET_SHORT_MAX_MS 800    // short tap on reset cycles brightness
+#define REMOTE_UNDO_HOLD_MS 1200  // hold a remote button this long to undo
+
+EasyButton leftButton(PIN_LEFT_BTN, 35, true);
+EasyButton rightButton(PIN_RIGHT_BTN, 35, true);
 EasyButton undoButton(PIN_UNDO, 35, true);
 EasyButton resetButton(PIN_RESET, 35, true);
 
 // After a set: its final score stays up, the winner's points blinking
 #define SET_END_MS 3000
+#define MATCH_END_BLINK_MS 1500
 #define BLINK_MS 250
 struct {
     int set = -1;  // -1: showing the current set
     int winner = -1;
     unsigned long at = 0;
+    unsigned long durationMs = SET_END_MS;
     int phase = 0;
+    bool isMatchEnd = false;
 } setEnd;
 
 WirelessButton leftWirelessButton;
@@ -76,6 +95,40 @@ int tick = 0;
 void setupBLE();
 void setupButtons();
 void setupWireless();
+void sendButtonState(bool isPressed);
+void setupEspNow();
+void commitScreen(IDotMatrix &screen, FrameBuffer<32> &frameBuffer);
+
+// Wake from auto-sleep. Returns true if the screen was completely off
+// (so the wake press can be consumed without scoring or undoing).
+bool handleWake(uint32_t now) {
+    bool wasAsleep = powerManager.wake(now);
+    if (wasAsleep) {
+        scoreboard.setBrightness(powerManager.targetBrightness());
+        buzzer.play(SoundEffect::Brightness, now);
+        mustRefresh = true;
+    }
+    return wasAsleep;
+}
+
+void resetMatch(uint32_t now) {
+    game.reset();
+    setEnd.set = -1;
+    anim.stop();
+    debounce.leftButtonTime = 0;
+    debounce.rightButtonTime = 0;
+    buzzer.play(SoundEffect::Reset, now);
+    mustRefresh = true;
+}
+
+void cycleBrightness(uint32_t now) {
+    uint8_t lvl = powerManager.cycleBrightness(now);
+    prefs.putUChar("bright", lvl);
+    scoreboard.setBrightness(powerManager.targetBrightness());
+    anim.start(AnimType::Brightness, now, ANIM_BRIGHTNESS_MS, lvl);
+    buzzer.play(SoundEffect::Brightness, now);
+    mustRefresh = true;
+}
 
 void setup() {
     Serial.begin(115200);
@@ -86,6 +139,18 @@ void setup() {
     frameBuffer.init();
     ledBuffer.init();
     scoreboard.setup();
+    buzzer.begin(PIN_BUZZER);
+
+    // Hold reset (or both wired buttons) at boot to enter Wi-Fi Web OTA mode
+    if (shouldEnterOtaMode(PIN_RESET, PIN_LEFT_BTN, PIN_RIGHT_BTN)) {
+        runOtaMode(scoreboard, ledBuffer, buzzer);
+    }
+
+    prefs.begin("ttsb", false);
+    uint8_t savedBrightness = prefs.getUChar("bright", 0);
+    uint32_t now = millis();
+    powerManager.begin(savedBrightness, now);
+    scoreboard.setBrightness(powerManager.targetBrightness());
 
     mustRefresh = true;
 
@@ -102,25 +167,49 @@ void setup() {
     // printActiveIRProtocols(&Serial);
     // Serial.println("");
 
+    anim.start(AnimType::Startup, millis(), ANIM_STARTUP_MS);
+    buzzer.play(SoundEffect::Startup, millis());
 
     Serial.println("Ready !");
 }
 
-void sendButtonState(bool isPressed);
-
 void scorePoint(Side side) {
-    int set = game.currentSet;
+    uint32_t now = millis();
+    anim.stop();
+
+    int prevSet = game.currentSet;
+    bool prevSwapped = game.endsSwapped(prevSet);
     bool wasOver = game.isFinished();
     int scorer = game.player(side);
+
     game.addSidePoint(side);
-    if (!wasOver && (game.currentSet != set || game.isFinished())) {
-        // that point won the set (or the match): show its score for a moment
-        setEnd.set = set;
+
+    if (!wasOver && game.isFinished()) {
+        // Match won: brief winning score blink, then victory animation
+        setEnd.set = prevSet;
         setEnd.winner = scorer;
-        setEnd.at = millis();
+        setEnd.at = now;
+        setEnd.durationMs = MATCH_END_BLINK_MS;
         setEnd.phase = 0;
-    } else {
+        setEnd.isMatchEnd = true;
+        buzzer.play(SoundEffect::MatchWin, now);
+    } else if (!wasOver && game.currentSet != prevSet) {
+        // Set won: blink its final score, then animate end swap
+        setEnd.set = prevSet;
+        setEnd.winner = scorer;
+        setEnd.at = now;
+        setEnd.durationMs = SET_END_MS;
+        setEnd.phase = 0;
+        setEnd.isMatchEnd = false;
+        buzzer.play(SoundEffect::SetWin, now);
+    } else if (!wasOver && game.endsSwapped(game.currentSet) != prevSwapped) {
+        // Deciding set reached 5 points: animate end swap immediately
+        setEnd.set = -1;
+        anim.start(AnimType::SideSwap, now, ANIM_SIDE_SWAP_MS, game.player(SIDE_LEFT));
+        buzzer.play(SoundEffect::SideSwap, now);
+    } else if (!wasOver) {
         setEnd.set = -1;  // a point in the new set ends that display
+        buzzer.play(SoundEffect::Point, now);
     }
     mustRefresh = true;
 }
@@ -129,10 +218,11 @@ void onLeftButtonPressed() {
     if (state != STATE_PLAYING) return;
 
     unsigned long now = millis();
+    if (handleWake(now)) return;
     // sendButtonState(true);
-    if (now - debounce.leftButtonTime > 2000) {
+    if (debounce.leftButtonTime == 0 || now - debounce.leftButtonTime > 2000) {
         scorePoint(SIDE_LEFT);
-        debounce.leftButtonTime = now;
+        debounce.leftButtonTime = now | 1;
     }
 }
 
@@ -140,16 +230,29 @@ void onRightButtonPressed() {
     if (state != STATE_PLAYING) return;
 
     unsigned long now = millis();
-    if (now - debounce.rightButtonTime > 2000) {
+    if (handleWake(now)) return;
+    if (debounce.rightButtonTime == 0 || now - debounce.rightButtonTime > 2000) {
         scorePoint(SIDE_RIGHT);
-        debounce.rightButtonTime = now;
+        debounce.rightButtonTime = now | 1;
     }
 }
 
 void onUndoPressed() {
     if (state != STATE_PLAYING) return;
+
+    uint32_t now = millis();
+    if (handleWake(now)) return;
+    anim.stop();
+
     if (game.undo()) {
         setEnd.set = -1;
+        debounce.leftButtonTime = 0;
+        debounce.rightButtonTime = 0;
+        buzzer.play(SoundEffect::Undo, now);
+        mustRefresh = true;
+    } else if (game.swapFirstService()) {
+        // At 0-0 in set 1: swap starting server
+        buzzer.play(SoundEffect::ServerSwap, now);
         mustRefresh = true;
     }
 }
@@ -167,6 +270,8 @@ void setupButtons() {
     rightWirelessButton.begin();
     leftWirelessButton.onPressed(onLeftButtonPressed);
     rightWirelessButton.onPressed(onRightButtonPressed);
+    leftWirelessButton.onLongPressed(onUndoPressed, REMOTE_UNDO_HOLD_MS);
+    rightWirelessButton.onLongPressed(onUndoPressed, REMOTE_UNDO_HOLD_MS);
 }
 
 void setupBLE() {
@@ -241,31 +346,60 @@ uint8_t button1Mac[] = {0xf8, 0xb3, 0xb7, 0x7c, 0x20, 0xb0};
 uint8_t button2Mac[] = {0xf8, 0xb3, 0xb7, 0x7c, 0x36, 0x00};
 
 // ESP-NOW messages arrive in the Wi-Fi task, while loop() runs on its own:
-// the callback only records them here, loop() applies them to the game.
-volatile bool wirelessMsg[2] = {false, false};      // a message is waiting
-volatile bool wirelessPressed[2] = {false, false};  // last state received
-volatile bool wirelessPressEdge[2] = {false, false};  // a press, even short
+// the callback only records them under rxMux, loop() applies them to the game.
+struct RxSlot {
+    bool buttonMsg = false;
+    bool pressed = false;
+    bool pressEdge = false;
+    bool hasButtonBatt = false;
+    uint8_t buttonBatt = 100;
 
-#define MSG_TYPE_BUTTON_STATE 0  // type sent by firmware/remote
+    bool helloMsg = false;
+    uint8_t helloBatt = 100;
+
+    bool statusMsg = false;
+    uint8_t statusBatt = 100;
+    bool statusDocked = false;
+    bool statusCharged = false;
+};
+
+portMUX_TYPE rxMux = portMUX_INITIALIZER_UNLOCKED;
+RxSlot rxSlots[2];
 
 void OnDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
-    if (len < 2 || incomingData[0] != MSG_TYPE_BUTTON_STATE) return;
+    if (len < 2) return;
 
-    bool isPressed = incomingData[1] != 0;
     int side = -1;
     if (memcmp(mac_addr, button1Mac, sizeof(button1Mac)) == 0) {
         side = SIDE_LEFT;
     } else if (memcmp(mac_addr, button2Mac, sizeof(button2Mac)) == 0) {
         side = SIDE_RIGHT;
     }
-    if (side >= 0) {
-        wirelessPressed[side] = isPressed;
-        if (isPressed) wirelessPressEdge[side] = true;
-        wirelessMsg[side] = true;
-    }
-}
+    if (side < 0) return;
 
-void setupEspNow();
+    uint8_t type = incomingData[0];
+    portENTER_CRITICAL(&rxMux);
+    RxSlot &slot = rxSlots[side];
+    if (type == MSG_TYPE_BUTTON_STATE && len >= 2) {
+        bool isPressed = incomingData[1] != 0;
+        slot.pressed = isPressed;
+        if (isPressed) slot.pressEdge = true;
+        if (len >= 3) {
+            slot.hasButtonBatt = true;
+            slot.buttonBatt = incomingData[2];
+        }
+        slot.buttonMsg = true;
+    } else if (type == MSG_TYPE_HELLO && len >= 2) {
+        slot.helloBatt = incomingData[1];
+        slot.helloMsg = true;
+    } else if (type == MSG_TYPE_STATUS && len >= 4) {
+        slot.statusBatt = incomingData[1];
+        slot.statusDocked = incomingData[2] != 0;
+        slot.statusCharged = incomingData[3] != 0;
+        slot.statusMsg = true;
+    }
+    portEXIT_CRITICAL(&rxMux);
+}
 
 void setupWireless() {
     setupEspNow();
@@ -277,8 +411,6 @@ void setupWireless() {
         Serial.println("Error registering callback");
     }
 }
-
-void commitScreen(IDotMatrix &screen, FrameBuffer<32> &frameBuffer);
 
 void drawDigit5x7(Position position, Color color, int digit) {
     digit %= 10;
@@ -305,10 +437,9 @@ void drawPoints(Position position, Color color, int score) {
     drawDigit3x5Double(Position(position.x + 7, position.y), color, score % 10);
 }
 
-
 Color playerColors[2] = {Color(255, 16, 16), Color(16, 16, 255)};
 
-void redrawScreen() {
+void redrawScreen(uint32_t now, uint32_t resetHeldMs) {
     TTPlayerCurrentInfo leftState = game.playerState(SIDE_LEFT);
     TTPlayerCurrentInfo rightState = game.playerState(SIDE_RIGHT);
 
@@ -320,6 +451,10 @@ void redrawScreen() {
         drawLedScreen(ledBuffer, game, setEnd.set, setEnd.winner, setEnd.phase & 1);
     } else {
         drawLedScreen(ledBuffer, game, game.currentSet, -1, false);
+    }
+    drawBatteryOverlay(ledBuffer, remoteBattery, now);
+    if (resetHeldMs >= 250) {
+        drawResetHoldBar(ledBuffer, resetHeldMs, RESET_HOLD_MS);
     }
 
 // #else
@@ -363,25 +498,15 @@ void receive_ir_data() {
 }
 
 void loop() {
-    // Serial.println("tick");
-    // Serial.println("tick");
     tick++;
-
-    // if ((tick % 100) == 0) {
-    //     Serial.print("PIN 5 ");
-    //     Serial.println(digitalRead(5));
-    //     Serial.print("PIN 6 ");
-    //     Serial.println(digitalRead(6));
-    //     Serial.print("BLE ");
-    //     Serial.println(bleDevice.connected());
-    // }
+    uint32_t now = millis();
 
 #ifndef DISABLE_BLE
     if ((tick % 10) == 0) {
-        auto now = millis();
+        auto bleStart = millis();
         setupDevice();
         Serial.print("setupDevice took ");
-        Serial.println(millis() - now);
+        Serial.println(millis() - bleStart);
     }
 #endif
 
@@ -390,28 +515,51 @@ void loop() {
     undoButton.read();
     resetButton.read();
 
-    // reset button: held RESET_HOLD_MS starts a new match (once per press)
+    // reset button:
+    //   - short tap (< 800 ms): cycle brightness (indoor / shade / outdoor)
+    //   - hold 2 s: start a new match (with progress bar on row 15)
     static unsigned long resetDownAt = 0;
     static bool resetDone = false;
+    static bool resetConsumedAsWake = false;
+    uint32_t resetHeldMs = 0;
     if (resetButton.isPressed()) {
         if (!resetDownAt) {
-            resetDownAt = millis() | 1;
-        } else if (!resetDone && millis() - resetDownAt > RESET_HOLD_MS) {
-            game.reset();
-            setEnd.set = -1;
-            mustRefresh = true;
-            resetDone = true;
+            resetDownAt = now | 1;
+            resetDone = false;
+            resetConsumedAsWake = handleWake(now);
+        } else if (!resetConsumedAsWake) {
+            resetHeldMs = now - resetDownAt;
+            if (!resetDone && resetHeldMs >= RESET_HOLD_MS) {
+                resetMatch(now);
+                resetDone = true;
+            } else if (!resetDone && resetHeldMs >= 250) {
+                mustRefresh = true;
+            }
         }
-    } else {
+    } else if (resetDownAt) {
+        uint32_t held = now - resetDownAt;
+        if (!resetConsumedAsWake && !resetDone && held < RESET_SHORT_MAX_MS) {
+            cycleBrightness(now);
+        } else if (!resetDone && held >= 250) {
+            mustRefresh = true;  // clear partial reset bar
+        }
         resetDownAt = 0;
         resetDone = false;
+        resetConsumedAsWake = false;
     }
 
-    // end of a set: blink the winner's points, then show the new set
+    // end of a set: blink the winner's points, then play side-swap or victory animation
     if (setEnd.set >= 0) {
-        unsigned long t = millis() - setEnd.at;
-        if (t > SET_END_MS) {
+        unsigned long t = now - setEnd.at;
+        if (t >= setEnd.durationMs) {
+            bool wasMatchEnd = setEnd.isMatchEnd;
             setEnd.set = -1;
+            if (wasMatchEnd && game.isFinished()) {
+                anim.start(AnimType::Victory, now, ANIM_VICTORY_MS, game.winner());
+            } else if (!game.isFinished()) {
+                anim.start(AnimType::SideSwap, now, ANIM_SIDE_SWAP_MS, game.player(SIDE_LEFT));
+                buzzer.play(SoundEffect::SideSwap, now);
+            }
             mustRefresh = true;
         } else if ((int)(t / BLINK_MS) != setEnd.phase) {
             setEnd.phase = t / BLINK_MS;
@@ -419,20 +567,56 @@ void loop() {
         }
     }
 
-    // Apply the ESP-NOW messages recorded by OnDataRecv
-    WirelessButton *wireless[2] = {&leftWirelessButton, &rightWirelessButton};
+    // Drain ESP-NOW messages recorded by OnDataRecv
+    RxSlot pending[2];
+    portENTER_CRITICAL(&rxMux);
     for (int side = 0; side < 2; side++) {
-        if (!wirelessMsg[side]) continue;
-        wirelessMsg[side] = false;
-        // a press then a release between two loops must still count
-        if (wirelessPressEdge[side]) {
-            wirelessPressEdge[side] = false;
-            wireless[side]->updateWirelessState(true);
-        }
-        wireless[side]->updateWirelessState(wirelessPressed[side]);
+        pending[side] = rxSlots[side];
+        rxSlots[side] = RxSlot{};
     }
-    leftWirelessButton.update();
-    rightWirelessButton.update();
+    portEXIT_CRITICAL(&rxMux);
+
+    WirelessButton *wireless[2] = {&leftWirelessButton, &rightWirelessButton};
+    for (int i = 0; i < 2; i++) {
+        Side side = (Side)i;
+        const RxSlot &slot = pending[i];
+
+        if (slot.helloMsg) {
+            remoteBattery.onHelloMsg(side, slot.helloBatt, now);
+            powerManager.wake(now);  // taking a remote out of the bay wakes the display
+            mustRefresh = true;
+        }
+        if (slot.statusMsg) {
+            bool visualChanged = false;
+            bool dockChanged = remoteBattery.onStatusMsg(side, slot.statusBatt, slot.statusDocked,
+                                                         slot.statusCharged, now, &visualChanged);
+            if (dockChanged) {
+                powerManager.wake(now);  // plugging a remote in wakes to show its battery bar
+            }
+            if (visualChanged) mustRefresh = true;
+        }
+        if (slot.buttonMsg) {
+            remoteBattery.onButtonMsg(side, slot.hasButtonBatt, slot.buttonBatt, now);
+            // If completely asleep, consume the press immediately on press-down to wake cleanly
+            bool wokeOnDown = false;
+            if (slot.pressEdge && powerManager.isSleeping(now)) {
+                handleWake(now);
+                wokeOnDown = true;
+            }
+            // A press then a release between two loops must still count
+            if (slot.pressEdge) {
+                wireless[i]->updateWirelessState(true, now);
+                if (wokeOnDown) wireless[i]->cancelPress();
+            }
+            wireless[i]->updateWirelessState(slot.pressed, now);
+        }
+    }
+    leftWirelessButton.update(now);
+    rightWirelessButton.update(now);
+
+    if (remoteBattery.update(now)) {
+        mustRefresh = true;
+    }
 
 #ifdef ENABLE_IR
     // IR_RECEIVE_PIN is GPIO 4, the same pin as the LED data line
@@ -445,6 +629,8 @@ void loop() {
             if ((leftButton.isPressed() && rightButton.isPressed()) ||
                 (leftWirelessButton.isPressed() &&
                  rightWirelessButton.isPressed())) {
+                leftWirelessButton.cancelPress();
+                rightWirelessButton.cancelPress();
                 state = STATE_RESETING;
             }
             break;
@@ -453,38 +639,55 @@ void loop() {
                 !leftWirelessButton.isPressed() &&
                 !rightWirelessButton.isPressed()) {
                 state = STATE_PLAYING;
-                game.reset();
-                setEnd.set = -1;
-                mustRefresh = true;
+                resetMatch(now);
             }
             break;
     }
 
-    if (mustRefresh) {
-        // if (leftButton.isPressed()) {
-        // game.addPoint(random(0, 2));
-        redrawScreen();
-#ifndef DISABLE_BLE
-        if (bleDevice.connected() && screenCharacteristic) {
-            // Before sending BLE command
-            esp_coex_status_bit_set(ESP_COEX_ST_TYPE_BLE,
-                                    ESP_COEX_BLE_ST_MESH_CONFIG);
+    buzzer.update(now);
 
-            commitScreen(screen, frameBuffer);
-            // After sending
-            esp_coex_status_bit_clear(ESP_COEX_ST_TYPE_BLE,
-                                      ESP_COEX_BLE_ST_MESH_CONFIG);
-        } else
-#endif
-        {
-            Serial.println("printBuffer");
-            // frameBuffer.printBuffer();
-            ledBuffer.printBuffer();
+    // Progressive dimming & auto-sleep
+    uint8_t br = powerManager.effectiveBrightness(now);
+    scoreboard.setBrightness(br);
+
+    static bool animWasActive = false;
+    bool animActive = anim.active(now);
+    if (animActive) {
+        renderAnimation(ledBuffer, anim, now);
+        animWasActive = true;
+    } else {
+        if (animWasActive) {
+            anim.stop();
+            animWasActive = false;
+            mustRefresh = true;
         }
-        mustRefresh = false;
+        bool batteryBlink = (br > 0) && remoteBattery.hasActiveBlink();
+        if (mustRefresh || batteryBlink) {
+            redrawScreen(now, resetDone ? 0 : resetHeldMs);
+            if (mustRefresh) {
+#ifndef DISABLE_BLE
+                if (bleDevice.connected() && screenCharacteristic) {
+                    // Before sending BLE command
+                    esp_coex_status_bit_set(ESP_COEX_ST_TYPE_BLE,
+                                            ESP_COEX_BLE_ST_MESH_CONFIG);
+
+                    commitScreen(screen, frameBuffer);
+                    // After sending
+                    esp_coex_status_bit_clear(ESP_COEX_ST_TYPE_BLE,
+                                              ESP_COEX_BLE_ST_MESH_CONFIG);
+                } else
+#endif
+                {
+                    Serial.println("printBuffer");
+                    // frameBuffer.printBuffer();
+                    ledBuffer.printBuffer();
+                }
+                mustRefresh = false;
+            }
+        }
     }
 
     scoreboard.draw(ledBuffer.nextBuffer);
 
-    FastLED.delay(50);
+    FastLED.delay(25);
 }

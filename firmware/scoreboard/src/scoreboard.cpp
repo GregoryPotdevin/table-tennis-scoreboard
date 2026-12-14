@@ -38,10 +38,10 @@ void clearLeds(){
 }
 
 void Scoreboard::setup() {
-    delay(1000);
+    delay(300);
     FastLED.addLeds<CHIPSET, PIN_LED, COLOR_ORDER>(leds, NUM_LEDS)
         .setCorrection(TypicalLEDStrip);
-    FastLED.setBrightness(BRIGHTNESS);
+    setBrightness(BRIGHTNESS);
     // 256 LEDs at full white draw ~15 A: FastLED dims the frame if it would
     // draw more than the 5 V supply can give (adjust to your power supply).
     FastLED.setMaxPowerInVoltsAndMilliamps(5, 1700);  // + 2 charging remotes (~0.6 A each) < 3 A
@@ -57,6 +57,12 @@ void Scoreboard::setup() {
     //     FastLED.delay(50);
     //     }
     // }
+}
+
+void Scoreboard::setBrightness(uint8_t brightness) {
+    if (brightness == currentBrightness) return;
+    currentBrightness = brightness;
+    FastLED.setBrightness(brightness);
 }
 
 void Scoreboard::draw(Color *screen) {
