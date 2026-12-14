@@ -45,7 +45,14 @@ FMAG_CLEAR = 0.2        # on the diameter
 FMAG_RECESS = 0.1       # glue the magnets this far below the surface, so the plate sits flat
 PIN_D, PIN_L = 4.0, 1.4 # centring pins on the back of the plate (they carry its weight)
 # USB cable: notch in the left wall (seen from the front), above the bay
-USB_NOTCH = (12.0, 26.0, 14.0)      # from y = CEIL_TOP + 12 to + 26, 14 mm deep from the back edge
+USB_NOTCH = (34.0, 48.0, 14.0)      # from y = CEIL_TOP + 34 to + 48, 14 mm deep from the back edge
+# power board: a 40 x 60 perfboard on 4 posts of the back, beside the screen on the USB side. It takes the
+# 5 V in (USB-C power module, 5.1 kOhm on CC) and spreads it: panels, Lolin C3 Mini (5V pin), fuses to the
+# charging connectors. It also carries the 1000 uF capacitor and the 330 Ohm data resistor.
+PB = (40.0, 60.0, 1.6)  # width, height, thickness
+PB_POST = 5.0           # posts: room for the solder joints under the board
+PB_PARTS = 16.0         # tallest part on top (1000 uF 10 V: Ø10 x 13)
+PB_HOLE = 2.0           # corner holes, centre 2.5 mm from the edges (M2 x 6 screws)
 VENTS = 9               # slots in the back plate, above the board
 
 WALL, FACE, BACK_T, D = me.WALL, me.FACE, me.BACK_T, me.SHELL_D
@@ -84,6 +91,12 @@ FWX = FW0 + FACADE_T * np.tan(np.radians(FACADE_CHAMFER[0]))   # ... at its fron
 FWY = FW0 + FACADE_T * np.tan(np.radians(FACADE_CHAMFER[1]))
 KEY_Y = H - 40.0                            # wall keyholes
 ESP_Y_USB = YC - me.ESP_L / 2               # board centred behind the screen, USB towards the bottom
+PB_X0 = W / 2 - WALL - 2.0 - PB[0]          # power board, along the left wall (seen from the front)
+PB_Y0 = CEIL_TOP + USB_NOTCH[1] + 0.2       # right above the notch: the cable leaves the angled plug into it
+PB_Z1 = D - PB_POST                         # its back face (solder side, towards the wall)
+PB_HOLES = [(PB_X0 + dx, PB_Y0 + dy) for dx in (2.5, PB[0] - 2.5) for dy in (2.5, PB[1] - 2.5)]
+USBC_X = W / 2 - WALL - 18.0                # power module at the bottom edge: an angled USB-C plug from below,
+USBC_Z = PB_Z1 - PB[2] - 1.75               # its cable straight out to the notch, over the tie anchor
 
 
 def outline(z0, z1, inset=0.0):
@@ -239,9 +252,12 @@ def back():
         feats.append(box(sx * me.KEY_X - 8, sx * me.KEY_X + 8, KEY_Y - 8, KEY_Y + me.KEY_TRAVEL + 10, zi - 4, zi))
     # Lolin C3 Mini cradle, centred behind the screen
     feats += me.esp32_cradle(zi, ESP_Y_USB)
+    # power board posts (M2 pilot holes)
+    for x, y in PB_HOLES:
+        feats.append(cyl(x, y, PB_Z1, zi, 5.0) - cyl(x, y, PB_Z1 - 1, zi - 1.5, 1.6))
     # cable tie anchor next to the USB notch
     ya = CEIL_TOP + (USB_NOTCH[0] + USB_NOTCH[1]) / 2 - 2.5
-    xa = W / 2 - WALL - 16
+    xa = W / 2 - WALL - 6
     feats.append(box(xa - 4, xa + 4, ya, ya + 5, zi - 5, zi) - box(xa - 5, xa + 5, ya + 1, ya + 4, zi - 2.2, zi + 0.01))
     d = union([d] + feats)
     # countersunk M3 screw holes (head towards the wall)
@@ -300,7 +316,8 @@ def dims():
                 PILLARS=PILLARS, BOSS_POS=BOSS_POS, KEY_X=me.KEY_X, KEY_Y=KEY_Y, KEY_TRAVEL=me.KEY_TRAVEL,
                 ESP_Y=ESP_Y_USB, ESP_L=me.ESP_L, ESP_W=me.ESP_W, ESP_HEIGHT=me.ESP_HEIGHT,
                 CEIL_TOP=CEIL_TOP, USB_NOTCH=USB_NOTCH, FOAM=me.FOAM,
-                FACADE_T=FACADE_T, FMAG_POS=FMAG_POS, PIN_POS=PIN_POS)
+                FACADE_T=FACADE_T, FMAG_POS=FMAG_POS, PIN_POS=PIN_POS,
+                PB=PB, PB_X0=PB_X0, PB_Y0=PB_Y0, PB_Z1=PB_Z1, PB_PARTS=PB_PARTS, USBC_X=USBC_X, USBC_Z=USBC_Z)
 
 
 if __name__ == "__main__":

@@ -204,19 +204,22 @@ h2.sub{font-size:24px;margin:24px 0 10px}
    <h2 class="sub">Les 13 étapes</h2>
    <ol class="steps" id="steps"></ol>
    <h2 class="sub">Câblage du boîtier</h2>
-   <div class="scroll"><table class="wire"><thead><tr><th>Quoi</th><th>Lolin C3 Mini</th><th>Comment</th></tr></thead><tbody>
-    <tr><td>Panneaux LED, data</td><td>GPIO 4</td><td>Par une résistance de 330 Ω vers le DIN du panneau 1, puis DOUT → DIN de panneau en panneau. Ordre vu de face : 1 en bas à droite, 2 en bas à gauche, 3 en haut à droite, 4 en haut à gauche. Chaque panneau commence en bas à droite (vu de face), lignes de droite à gauche. Si le tien diffère, ajuste <code>panel()</code> et <code>xy()</code> dans <code>scoreboard.cpp</code>.</td></tr>
-    <tr><td>Panneaux LED, 5 V et masse</td><td>5V, GND</td><td>Vers chaque panneau, en fil de 0,5 mm². Condensateur de 1000 µF entre 5 V et masse au panneau 1. Le firmware limite le courant à 2 A.</td></tr>
-    <tr><td>Bouton arcade gauche (vu de face)</td><td>GPIO 5</td><td>Contact entre la broche et GND. Sa LED : rouge au 5 V, noir à GND, toujours allumée.</td></tr>
-    <tr><td>Bouton arcade droit</td><td>GPIO 6</td><td>Idem.</td></tr>
-    <tr><td>Mini bouton « undo » (à gauche)</td><td>GPIO 7</td><td>Entre la broche et GND. Retire le dernier point.</td></tr>
-    <tr><td>Mini bouton « reset » (à droite)</td><td>GPIO 10</td><td>Entre la broche et GND. Appui de 2 s : nouveau match.</td></tr>
-    <tr><td>Connecteurs de charge ×2</td><td>5V, GND</td><td>5 V → polyfusible 0,5 A → les 2 broches du milieu ; masse → les 2 broches extérieures. Masse / 5 V / 5 V / masse : symétrique, donc la télécommande de droite peut entrer tête en bas.</td></tr>
-    <tr><td>Alimentation</td><td>USB-C</td><td>Chargeur 5 V 3 A. Le câble entre par l'encoche du flanc gauche, au-dessus de la baie, et se serre au passe-collier du dos.</td></tr>
+   <p>Tout passe par la <b>carte d'alimentation</b> : une plaque à trous de 40 × 60 mm vissée sur 4 plots du dos, à côté de l'écran, au-dessus de l'encoche du câble. Elle porte le module USB-C d'entrée, un rail 5 V et un rail masse, le condensateur de 1000 µF, la résistance de 330 Ω et les 2 polyfusibles. Le courant des LEDs et des télécommandes ne traverse donc pas le Lolin C3 Mini. Laisse ~10 cm de mou à chaque fil qui va du corps au dos, pour pouvoir ouvrir.</p>
+   <div class="scroll"><table class="wire"><thead><tr><th>Quoi</th><th>Fils</th><th>Branchement</th></tr></thead><tbody>
+    <tr><td>Alimentation</td><td>câble</td><td>Chargeur 5 V 3 A et câble USB-C à prise coudée, branché dans le module USB-C par dessous ; le câble sort tout droit par l'encoche du flanc gauche et se serre au passe-collier.</td></tr>
+    <tr><td>Lolin C3 Mini</td><td>3</td><td>5V ← rail 5 V · GND ← rail masse · GPIO 4 → résistance de 330 Ω sur la carte.</td></tr>
+    <tr><td>Panneau 1 (en bas à droite vu de face)</td><td>3</td><td>DIN ← sortie de la 330 Ω · 5V et GND ← rails, en 0,5 mm². Le 1000 µF est sur la carte, entre les rails.</td></tr>
+    <tr><td>Panneaux 2, 3, 4</td><td>3 chacun</td><td>Depuis le précédent : DOUT → DIN, 5V → 5V, GND → GND. Ordre vu de face : 1 en bas à droite, 2 en bas à gauche, 3 en haut à droite, 4 en haut à gauche. Chaque panneau commence en bas à droite, lignes de droite à gauche ; sinon ajuste <code>panel()</code> et <code>xy()</code> dans <code>scoreboard.cpp</code>.</td></tr>
+    <tr><td>Bouton arcade gauche (vu de face)</td><td>3</td><td>4 cosses. Contact : une cosse → GPIO 5, l'autre → rail masse. LED : + → rail 5 V, − ponté sur la cosse de masse du contact (fil court au bouton). Toujours allumée.</td></tr>
+    <tr><td>Bouton arcade droit</td><td>3</td><td>Pareil, contact sur GPIO 6.</td></tr>
+    <tr><td>Mini bouton « undo » (à gauche)</td><td>2</td><td>GPIO 7 et rail masse. Retire le dernier point.</td></tr>
+    <tr><td>Mini bouton « reset » (à droite)</td><td>2</td><td>GPIO 10 et rail masse. Appui de 2 s : nouveau match.</td></tr>
+    <tr><td>Connecteurs de charge ×2</td><td>2 chacun</td><td>Au connecteur, relie les 2 broches du milieu (5 V) et les 2 extérieures (masse). 5 V → son polyfusible 0,75 A → rail 5 V ; masse → rail masse. Symétrique : la télécommande de droite entre tête en bas.</td></tr>
    </tbody></table></div>
+   <p class="warn"><b>Mise à jour du firmware.</b> Le C3 Mini est alimenté par sa broche 5V. Pour le reprogrammer par USB, <b>débranche d'abord le chargeur</b> : sinon le 5 V de l'ordinateur et celui du chargeur se retrouvent reliés.</p>
    <h2 class="sub">Câblage d'une télécommande</h2>
    <div class="scroll"><table class="wire"><thead><tr><th>Quoi</th><th>LOLIN32</th><th>Comment</th></tr></thead><tbody>
-    <tr><td>Contact du bouton</td><td>GPIO 12</td><td>Entre la broche et GND. Il réveille la carte.</td></tr>
+    <tr><td>Contact du bouton</td><td>GPIO 27</td><td>Entre la broche et GND. Il réveille la carte. Pas GPIO 12 : c'est une broche de démarrage, tirée au 3,3 V elle peut empêcher la carte de démarrer.</td></tr>
     <tr><td>LED du bouton</td><td>GPIO 25</td><td>Rouge (+) au + de la batterie. Noir (−) au collecteur d'un NPN (S8050 ou 2N2222), émetteur à GND, base ← 1 kΩ ← GPIO 25, et 100 kΩ de la base à GND pour qu'elle reste éteinte pendant le sommeil.</td></tr>
     <tr><td>Détection de charge</td><td>GPIO 33</td><td>5 V du connecteur → 680 kΩ → GPIO 33 → 1 MΩ → GND, 100 nF de GPIO 33 à GND. Branchée, la carte se réveille.</td></tr>
     <tr><td>Niveau de batterie</td><td>GPIO 35</td><td>+ batterie → 1 MΩ → GPIO 35 → 1 MΩ → GND, 100 nF de GPIO 35 à GND. Le + batterie se prend sur la prise JST, au dos de la carte.</td></tr>
@@ -408,8 +411,8 @@ const STEPS=[
  ['Pose le filtre d\'écran','Corps posé face contre la table : le filtre va au fond du cadre de guidage, côté blanc contre la face, encoches de la grille vers toi.','le filtre d\'écran'],
  ['Pose les 4 panneaux','LEDs vers la grille, dans l\'ordre de chaînage : 1 en bas à droite (vu de face), 2 en bas à gauche, 3 en haut à droite, 4 en haut à gauche.','4 panneaux LED'],
  ['Colle la mousse','Une pastille de 2 mm au bout de chacun des 4 piliers du dos : elle s\'écrase de 0,5 mm à la fermeture et plaque chaque panneau.','4 pastilles de mousse'],
- ['Clipse le Lolin C3 Mini','Broches vers le dos, prise USB vers le bas : glisse le haut dans les rainures, puis appuie jusqu\'au clic des crochets.','le Lolin C3 Mini'],
- ['Câble','Voir les tableaux de câblage plus bas : panneaux (GPIO 4), boutons (GPIO 5, 6, 7, 10), connecteurs par leurs polyfusibles. Le câble USB entre par l\'encoche du flanc gauche ; serre-le au passe-collier.','fils Dupont, 330 Ω, 1000 µF, 2 polyfusibles, câble USB-C, collier'],
+ ['Clipse le Lolin C3 Mini, visse la carte d\'alimentation','C3 Mini : broches vers le dos, prise USB vers le bas ; glisse le haut dans les rainures, puis appuie jusqu\'au clic des crochets. Carte d\'alimentation (soudée avant, voir le câblage) : composants vers toi, module USB-C en bas, 4 vis M2 sur les plots à côté de l\'écran.','le Lolin C3 Mini, la carte d\'alimentation, 4 vis M2 × 6'],
+ ['Câble','Voir le tableau plus bas : 2 fils par mini bouton, 3 par bouton arcade, 2 par connecteur, 3 vers le panneau 1 et 3 vers le C3 Mini ; toutes les masses et tous les 5 V se rejoignent sur la carte d\'alimentation. Laisse ~10 cm de mou pour ouvrir. Le câble USB-C coudé se branche sous la carte et sort par l\'encoche du flanc gauche ; serre-le au passe-collier.','fils Dupont, fil 0,5 mm², câble USB-C coudé, collier'],
  ['Ferme avec 4 vis M3','Le rebord du dos se centre dans le corps. Deux vis au-dessus de la baie, deux au-dessus de l\'écran, sans forcer.','4 vis M3 × 10'],
  ['Pose la façade','Présente-la devant le corps : les 4 pions entrent dans leurs trous, les aimants la plaquent. Pour l\'enlever, tire-la vers toi par le bas.','la façade'],
  ['Accroche au mur','Deux vis à 100 mm d\'écart qui dépassent de 5,8 mm. Engage les têtes dans les ronds des trous de serrure, puis laisse descendre le boîtier de 10 mm.','2 vis murales + chevilles'],
@@ -418,8 +421,8 @@ const STEPS=[
 ];
 const BOM=[
  ['Pièces imprimées',[[1,'Corps du boîtier','PLA noir','1–10'],[1,'Façade','PLA bleu et blanc','1, 10'],[1,'Filtre d\'écran (diffuseur + grille)','PLA blanc et noir mat','4'],[1,'Dos','PLA','6–11'],[2,'Face de télécommande','PLA noir, bleu, blanc','12'],[2,'Dos de télécommande','PLA noir','12']]],
- ['Boîtier · électronique',[[4,'Panneau WS2812B 8×8 rigide','65 × 65 mm (en stock : 10)','5, 8'],[1,'Lolin C3 Mini','34,3 × 25,4 mm','7, 8'],[2,'Bouton arcade 30 mm lumineux à clipser, blanc','LED 5 V (pas 12 V)','2, 8'],[2,'Bouton poussoir 12 mm, momentané, métal, tête plate','profondeur ≤ 24 mm','2, 8'],[2,'Connecteur magnétique pogo 4 broches 5 V 1 A','paire : la moitié plate ici, celle à ressorts dans la télécommande','3, 8'],[2,'Polyfusible 0,5 A','un par connecteur','8'],[1,'Résistance 330 Ω + condensateur 1000 µF 10 V','ligne data et 5 V des panneaux','8'],[1,'Câble USB-C + chargeur 5 V 3 A','2 A pour les LEDs, 0,5 A par télécommande','8'],[0,'Fils Dupont femelle, fil 0,5 mm²','data, boutons ; 5 V des panneaux','8']]],
- ['Boîtier · quincaillerie',[[24,'Aimant néodyme Ø 8 × 1 mm','16 dans le corps (piles de 2), 8 dans la façade','1'],[4,'Vis M3 × 10 tête fraisée','autotaraudeuses dans le plastique','9'],[4,'Pastille de mousse ou feutre adhésif','Ø 10 mm, 2 mm d\'épaisseur','6'],[1,'Petit collier de serrage','pour le câble USB','8'],[2,'Vis murale Ø 4 mm max + cheville','tête de 8 mm max','11']]],
+ ['Boîtier · électronique',[[4,'Panneau WS2812B 8×8 rigide','65 × 65 mm (en stock : 10)','5, 8'],[1,'Lolin C3 Mini','34,3 × 25,4 mm','7, 8'],[2,'Bouton arcade 30 mm lumineux à clipser, blanc','LED 5 V (pas 12 V)','2, 8'],[2,'Bouton poussoir 12 mm, momentané, métal, tête plate','profondeur ≤ 24 mm','2, 8'],[2,'Connecteur magnétique pogo 4 broches 5 V 1 A','paire : la moitié plate ici, celle à ressorts dans la télécommande','3, 8'],[1,'Plaque à trous 40 × 60 mm','carte d\'alimentation, trous de fixation aux coins','7, 8'],[1,'Module USB-C femelle d\'alimentation','2 broches 5 V / GND, résistances de 5,1 kΩ sur CC','8'],[2,'Polyfusible 0,75 A (déclenche à 1,5 A)','un par connecteur : une télécommande tire ~0,6 A en charge','8'],[1,'Résistance 330 Ω + condensateur 1000 µF 10 V','ligne data et 5 V des panneaux, sur la carte','8'],[1,'Chargeur 5 V 3 A + câble USB-C à prise coudée','2 A pour les LEDs, ~0,6 A par télécommande','8'],[0,'Fils Dupont femelle, fil 0,5 mm²','data, boutons ; 5 V des panneaux','8']]],
+ ['Boîtier · quincaillerie',[[24,'Aimant néodyme Ø 8 × 1 mm','16 dans le corps (piles de 2), 8 dans la façade','1'],[4,'Vis M3 × 10 tête fraisée','autotaraudeuses dans le plastique','9'],[4,'Vis M2 × 6','carte d\'alimentation','7'],[4,'Pastille de mousse ou feutre adhésif','Ø 10 mm, 2 mm d\'épaisseur','6'],[1,'Petit collier de serrage','pour le câble USB','8'],[2,'Vis murale Ø 4 mm max + cheville','tête de 8 mm max','11']]],
  ['Par télécommande (×2)',[[1,'ESP32 LOLIN32 REV1 TYPE-C','chargeur LiPo intégré (en stock : 4)','12'],[1,'Batterie LiPo 1S 503035, ~500 mAh','prise JST PH 2.0 : vérifie la polarité','12'],[1,'Bouton arcade 30 mm lumineux, blanc','le même que sur le boîtier','12'],[1,'Câble USB-C court à prise coudée','coupé, relie le connecteur à la carte','12'],[4,'Aimant néodyme Ø 8 × 1 mm','2 piles de 2 dans le dos, 24 mm d\'entraxe','12'],[4,'Vis M2 × 8','autotaraudeuses','12'],[1,'Transistor NPN S8050 ou 2N2222 + 1 kΩ + 100 kΩ','pilote la LED du bouton','12'],[3,'Résistance 1 MΩ, + 1 × 680 kΩ et 2 × 100 nF','mesure de la batterie, détection de charge','12']]],
  ['En option',[[2,'Plaquette d\'acier adhésive','sous la table, si le dessous n\'est pas en métal','–']]]
 ];
@@ -528,19 +531,41 @@ P.BOSS_POS.forEach(([x,y])=>{const g=new T.Group();g.position.set(x,y,0);
 // fils et câble, dos ouvert (tubes qui « poussent » pendant l'animation)
 const OPEN=90;
 function tube(pts,c,rad,grp){const cu=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p)));const geo=new T.TubeGeometry(cu,80,rad,8);const m=new T.Mesh(geo,mat(c,{roughness:.5}));m.userData.n=geo.index.count;grp.add(m);return m}
-const zW=zE+16+OPEN,yE=P.ESP_Y+P.ESP_L/2,zc=P.REM_Z0+15.1;
+const zW=zE+16+OPEN,yE=P.ESP_Y+P.ESP_L/2,zc=P.REM_Z0+15.1,zB=P.PB_Z1-P.PB[2]-1+OPEN;
+// carte d'alimentation (sur le dos) : plaque à trous, module USB-C, condensateur, résistance, 2 polyfusibles
+{const g=GR.esp,X=P.PB_X0,Y=P.PB_Y0,Z=P.PB_Z1-P.PB[2]/2;
+ g.add(at(new T.Mesh(new T.BoxGeometry(P.PB[0],P.PB[1],P.PB[2]),mat('#2e7d4f')),X+P.PB[0]/2,Y+P.PB[1]/2,Z));
+ g.add(at(new T.Mesh(new T.BoxGeometry(9,12,3.5),METAL()),P.USBC_X,Y+5,P.USBC_Z));
+ g.add(at(new T.Mesh(cylZ(5,13,24),mat('#1d3f8a')),X+12,Y+44,Z-.8-6.5));
+ g.add(at(new T.Mesh(new T.BoxGeometry(6,2.2,2.2),mat('#c9a66b')),X+12,Y+26,Z-2));
+ [0,1].forEach(k=>g.add(at(new T.Mesh(cylZ(3.5,2,20),mat('#e2b616')),X+28,Y+20+k*10,Z-6)));
+ [[X+30,'#e03b2f'],[X+35,'#1b1b1b']].forEach(([x,c])=>g.add(at(new T.Mesh(new T.BoxGeometry(2.5,40,1),mat(c)),x,Y+34,Z-1.3)));}
+// un fil : du composant dans le corps (z vers l'avant) à la carte sur le dos ouvert, avec une boucle de service
+const pb=(dx,dy)=>[P.PB_X0+dx,P.PB_Y0+dy,zB],ep=(s,dy)=>[s*11.4,yE+dy,zW];
+function wire(c,a,b,r=.8){const m=[(a[0]+b[0])/2,(a[1]+b[1])/2,62];return tube([a,[a[0],a[1],a[2]+10],m,[b[0],b[1],b[2]-12],b],c,r,GR.fils)}
+const RED='#e03b2f',BLK='#1b1b1b',GRN='#2fbf4a',YEL='#f0c419',GRY='#9aa3ab',ORG='#ff8a3a';
+const yT=P.H-P.WALL-24,yC=P.CEIL_TOP+6,PC=E/4;   // bas des boutons, haut du canal du bloc central
 const WIRES=[
- tube([[-11.4,yE-6,zW],[-30,yE-10,60],[-50,P.YC-50,zP+14],[-60,P.YC-58,zP+1]],'#2fbf4a',1,GR.fils),
- tube([[-11.4,yE-2,zW],[-34,yE-8,62],[-56,P.YC-52,zP+14],[-62,P.YC-60,zP+1]],'#e03b2f',1.2,GR.fils),
- tube([[11.4,yE-2,zW],[0,yE-10,64],[-50,P.YC-56,zP+16],[-58,P.YC-62,zP+1]],'#1b1b1b',1.2,GR.fils),
- tube([[11.4,yE+6,zW],[40,P.H-40,70],[P.ARC_X,P.H-40,P.ARC_Z+10],[P.ARC_X,P.H-30,P.ARC_Z]],'#f0c419',1,GR.fils),
- tube([[-11.4,yE+6,zW],[-40,P.H-40,70],[-P.ARC_X,P.H-40,P.ARC_Z+10],[-P.ARC_X,P.H-30,P.ARC_Z]],'#f0c419',1,GR.fils),
- tube([[11.4,yE+10,zW],[24,P.H-30,64],[P.MINI_X,P.H-28,P.MINI_Z+6],[P.MINI_X,P.H-26,P.MINI_Z]],'#9aa3ab',1,GR.fils),
- tube([[-11.4,yE+10,zW],[-24,P.H-30,64],[-P.MINI_X,P.H-28,P.MINI_Z+6],[-P.MINI_X,P.H-26,P.MINI_Z]],'#9aa3ab',1,GR.fils),
- tube([[-11.4,yE-10,zW],[-6,P.CEIL_TOP+30,60],[0,P.CEIL_TOP+6,zc+4],[0,P.BAY_MID+3,zc]],'#ff8a3a',1,GR.fils)
+ // carte d'alim ↔ Lolin C3 Mini : 5 V, masse, data (GPIO 4 → 330 Ω)
+ tube([pb(30,30),[60,yE-6,zW-8],ep(1,-6)],RED,.8,GR.fils),
+ tube([pb(35,26),[60,yE-2,zW-8],ep(1,-2)],BLK,.8,GR.fils),
+ tube([ep(1,2),[50,yE+4,zW-8],pb(9,26)],GRN,.8,GR.fils),
+ // carte d'alim → panneau 1 (en bas à droite vu de face) : data, 5 V, masse
+ wire(GRN,[-E/2+4,P.YC-E/2+6,zP+1],pb(15,26)),wire(RED,[-E/2+6,P.YC-E/2+4,zP+1],pb(30,14),1.1),wire(BLK,[-E/2+8,P.YC-E/2+2,zP+1],pb(35,10),1.1),
+ // boutons arcade : contact (GPIO 5 / 6), masse, + LED ; − LED ponté sur la masse au bouton
+ ...[1,-1].flatMap(s=>{const x=s*P.ARC_X,z=P.ARC_Z+4;return [wire(YEL,[x-4,yT,z],ep(-1,s>0?6:8)),wire(BLK,[x,yT,z],pb(35,56)),wire(RED,[x+4,yT,z],pb(30,56))]}),
+ // mini boutons : contact (GPIO 7 / 10) et masse
+ ...[1,-1].flatMap(s=>{const x=s*P.MINI_X,y=P.H-P.WALL-23,z=P.MINI_Z;return [wire(GRY,[x-1.5,y,z],ep(-1,s>0?10:12)),wire(BLK,[x+1.5,y,z],pb(35,52))]}),
+ // connecteurs de charge (bloc central) : 5 V par un polyfusible chacun, masse
+ ...[-1,1].flatMap(s=>[tube([[s*1,P.BAY_MID+3,zc],[s*1,yC,zc+4],[30+s*4,yC+20,60],pb(28,20+(s>0?10:0))],ORG,.8,GR.fils),
+   tube([[s*3,P.BAY_MID+3,zc],[s*3,yC,zc+4],[34+s*4,yC+18,60],pb(35,16)],BLK,.8,GR.fils)])
 ];
-const yU=P.CEIL_TOP+(P.USB_NOTCH[0]+P.USB_NOTCH[1])/2;
-const CABLE=tube([[P.W/2+80,yU-30,P.D-7],[P.W/2+20,yU,P.D-7],[P.W/2-10,yU,P.D-7],[30,yU+10,60],[0,P.ESP_Y-8,zE-3+OPEN]],'#2a2d31',2,GR.cable);
+// liaisons entre panneaux (DOUT → DIN, 5 V, masse) : 1 → 2 → 3 → 4
+[[[-6,P.YC-PC],[6,P.YC-PC]],[[E/2-6,P.YC-4],[-E/2+6,P.YC+4]],[[-6,P.YC+PC],[6,P.YC+PC]]].forEach(([a,b])=>
+ [GRN,RED,BLK].forEach((c,k)=>WIRES.push(tube([[a[0],a[1]+k*3,zP+1],[(a[0]+b[0])/2,(a[1]+b[1])/2+k*3,zP+7],[b[0],b[1]+k*3,zP+1]],c,.8,GR.fils))));
+const yU=P.CEIL_TOP+(P.USB_NOTCH[0]+P.USB_NOTCH[1])/2,zU=P.USBC_Z+OPEN;
+const CABLE=tube([[P.W/2+80,yU-40,zU],[P.W/2+30,yU,zU],[P.W/2-8,yU,zU],[P.USBC_X+6,yU,zU]],'#2a2d31',2,GR.cable);
+GR.cable.add(at(new T.Mesh(new T.BoxGeometry(12,12,7),mat('#2a2d31')),P.USBC_X,P.PB_Y0-7,zU));
 
 // ---------- télécommandes : couleur, éclatement [dx, dz] dans leur repère
 const RP={front_black:['#2b2f35',0,0],front_blue:['#1f5fbf',0,0],front_white:['#f2f2ee',0,0],back:['#2b2f35',0,80],magnets:[METAL,0,100],
@@ -614,8 +639,8 @@ const ANIM=[
  {show:CASE,cam:[[170,P.YC+260,280],[0,P.YC,0]],f:u=>{panels.forEach((p,k)=>p.position.z=70*(1-ease(clamp(u*1.8-k*.25))))}},
  {show:['dos','mousse'],cam:[[-280,P.YC+210,-320],[0,P.YC-20,30]],f:u=>{GR.mousse.position.z=-40*(1-ease(u))}},
  {show:['dos','mousse','esp'],cam:[[-190,P.YC+110,-200],[0,P.YC-10,30]],f:u=>{GR.esp.position.z=-40*(1-ease(u));GR.esp.position.y=8*(1-ease(clamp(u*2)))}},
- {show:[...CASE,...BACK,'fils','cable'],cam:[[P.W*2.3,P.H*.85,70],[0,P.H*.5,60]],f:u=>{BACK.forEach(k=>GR[k].position.z=OPEN);
-   [...WIRES,CABLE].forEach((w,i)=>w.geometry.setDrawRange(0,Math.floor(w.userData.n*ease(clamp(u*1.4-i*.05))/6)*6))}},
+ {show:[...CASE,...BACK,'fils','cable'],cam:[[P.W*1.3,P.H*1.7,80],[0,P.H*.45,70]],f:u=>{BACK.forEach(k=>GR[k].position.z=OPEN);
+   [...WIRES,CABLE].forEach((w,i)=>w.geometry.setDrawRange(0,Math.floor(w.userData.n*ease(clamp(u*1.6-i*.02))/6)*6))}},
  {show:[...CASE,...BACK,'vis'],cam:[[260,280,380],[0,P.H/2,30]],f:u=>{const k=1-ease(clamp(u*1.7));BACK.forEach(g=>GR[g].position.z=OPEN*k);
    const s=clamp(u*2.4-1.3);GR.vis.children.forEach(v=>{v.position.z=25*(1-ease(s));v.rotation.z=(1-s)*14})}},
  {show:[...ALL,'tel'],cam:[[-330,P.H*.8,-420],[0,P.H/2,-20]],f:u=>{GR.facade.position.z=-80*(1-ease(clamp(u*1.4)))}},

@@ -34,7 +34,7 @@ checks the rules, undo and the layout, including 20–20. No board needed.
 
 ## `remote/`: the wireless remotes
 
-- Board: **Lolin32** (Lite), one button on **GPIO 12** to GND, status LED on GPIO 22.
+- Board: **Lolin32** (Lite), one button on **GPIO 27** to GND (not GPIO 12: a strapping pin), status LED on GPIO 22.
 - Sends its button state over ESP-NOW to the scoreboard's MAC address (`broadcastAddress` in
   `src/main.cpp`), every 250 ms while pressed, then goes to deep sleep after 2 s; the button wakes it up.
 - To find a board's MAC address, enable `DEBUG` and call `printMacAddress()`.

@@ -35,11 +35,14 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 | 2 | 30 mm illuminated snap-in arcade button, white | **5 V LED** (a 12 V LED stays dark) |
 | 2 | 12 mm momentary push button, metal, flat head | ≤ 24 mm deep, nut ≤ 16 mm |
 | 2 | magnetic pogo connector pair, 4 pins, 5 V 1 A | flat half in the case, spring half in the remote |
-| 2 | 0.5 A resettable fuse (PTC) | one per connector |
+| 1 | 40 × 60 mm perfboard | the power board, corner holes |
+| 1 | USB-C female power module, 2 pins | 5 V / GND, 5.1 kΩ on CC |
+| 2 | 0.75 A resettable fuse (PTC, trips at 1.5 A) | one per connector: a charging remote draws ~0.6 A |
 | 1 | 330 Ω resistor, 1000 µF 10 V capacitor | LED data line, LED 5 V |
-| 1 | USB-C cable and 5 V 3 A charger | 2 A for the LEDs, 0.5 A per remote |
+| 1 | 5 V 3 A charger and USB-C cable with an angled plug | 2 A for the LEDs, ~0.6 A per remote |
 | 24 | neodymium magnets Ø8 × 1 mm (0.95 mm measured) | 16 in the body (stacks of 2), 8 in the façade |
 | – | cyanoacrylate or epoxy glue | magnets, connectors |
+| 4 | M2 × 6 screws | power board |
 | 4 | M3 × 10 countersunk screws | self-tapping into the bosses |
 | 4 | adhesive foam pads Ø10 × 2 mm | on the pillars, they press the panels |
 | 1 | small cable tie | USB cable strain relief |
@@ -68,8 +71,8 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 4. **Screen filter.** Body face down: the filter goes to the bottom of the guide frame, white side against the face, grid notches towards you.
 5. **Panels.** LEDs towards the grid. Chain order, seen from the front: 1 bottom right, 2 bottom left, 3 top right, 4 top left.
 6. **Foam.** Stick a pad on each of the 4 pillars of the back.
-7. **Board.** Snap the Lolin C3 Mini into the back: pins towards the back, USB towards the bottom.
-8. **Wiring.** See the table below. The USB cable enters through the notch in the left side, above the bay; tie it to the anchor.
+7. **Boards.** Snap the Lolin C3 Mini into the back: pins towards the back, USB towards the bottom. Screw the power board (soldered beforehand, see below) onto its 4 posts beside the screen, parts towards you, USB-C module at the bottom.
+8. **Wiring.** See the table below. Leave ~10 cm of slack on every wire from the body to the back. Plug the angled USB-C cable into the module from below: it leaves straight through the notch in the left side; tie it to the anchor.
 9. **Close.** Four M3 screws: two above the bay, two above the screen.
 10. **Façade.** Offer it up to the body: the 4 pins find their holes and the magnets pull it flat. To remove it, pull it towards you from the bottom edge.
 11. **Wall.** Two screws 100 mm apart, level, standing **5.8 mm** out of the wall. Hook the keyholes and let the case slide down 10 mm: the screws end 30 mm below the top edge. Leave ~13 cm free on each side to slide the remotes out.
@@ -84,6 +87,42 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 ### Removable façade
 
 All the structure is in the black body: the 1 mm lip in front of the diffuser, the guide frame, the bay. The façade is only a 1.6 mm skin, so no light can leak between the two. 8 magnet pairs spread around the edge hold it flat (~0.5 kg each, ~4 kg for a 40 g plate); 4 Ø4 pins centre it and carry its weight. Its window is chamfered at 67° on the sides, so a player at the end of the table still sees the last LED column, and the white labels are 5.6 mm tall.
+
+### Case wiring
+
+Everything goes through the **power board**, a 40 × 60 mm perfboard screwed on 4 posts of the back beside the screen, above the cable notch. It carries the USB-C input module, a 5 V rail and a GND rail, the 1000 µF capacitor, the 330 Ω data resistor and the two fuses, so the current for the LEDs and the remotes does not go through the Lolin C3 Mini.
+
+| What | Wires | Connection |
+|---|---|---|
+| power | cable | 5 V 3 A charger, USB-C cable with an angled plug into the module, out through the notch |
+| Lolin C3 Mini | 3 | 5V ← 5 V rail · GND ← GND rail · GPIO 4 → 330 Ω on the power board |
+| panel 1 (bottom right, seen from the front) | 3 | DIN ← 330 Ω · 5V, GND ← rails, 0.5 mm² wire. 1000 µF across the rails |
+| panels 2, 3, 4 | 3 each | from the previous one: DOUT → DIN, 5V, GND. Each panel starts at its bottom-right LED (seen from the front), rows right to left; otherwise adapt `panel()` and `xy()` in `firmware/scoreboard/src/scoreboard.cpp` |
+| left arcade button (seen from the front) | 3 | 4 terminals. Switch: one → GPIO 5, the other → GND rail. LED: + → 5 V rail, − bridged to the switch's GND terminal (short wire at the button). Always on |
+| right arcade button | 3 | the same, switch on GPIO 6 |
+| undo | 2 | GPIO 7 and GND |
+| reset | 2 | GPIO 10 and GND, hold 2 s |
+| charging connectors ×2 | 2 each | at the connector, bridge the two middle pins (5 V) and the two outer pins (GND). 5 V → its 0.75 A fuse → 5 V rail; GND → GND rail |
+
+The C3 Mini is powered through its 5V pin. **Unplug the charger before flashing it over USB**, or the computer's 5 V and the charger's are tied together.
+
+### Remote wiring (LOLIN32)
+
+| What | Pin | How |
+|---|---|---|
+| button contact | GPIO 27 | to GND (wakes the board). Not GPIO 12: a strapping pin, held high it can stop the board from booting |
+| button LED | GPIO 25 | LED + to battery +. LED − to the NPN collector, emitter to GND. Base ← 1 kΩ ← GPIO 25; 100 kΩ from base to GND |
+| plug detection | GPIO 33 | connector 5 V → 680 kΩ → GPIO 33 → 1 MΩ → GND, 100 nF across |
+| battery level | GPIO 35 | battery + → 1 MΩ → GPIO 35 → 1 MΩ → GND, 100 nF across |
+| charging | USB-C | connector GND / 5 V / 5 V / GND → cut USB-C cable (red 5 V, black GND) plugged into the board |
+
+A "5 V" LED has its resistor built in and is dimmer at 3.7–4.2 V. Try it on the battery before closing; if it is too pale, replace its resistor with 47 Ω.
+
+Button LED behaviour (remote firmware, coming next):
+- docked and charging: the LED breathes;
+- docked and full: steady;
+- taken out: on for 5 s, then the remote sleeps;
+- each press: one flash when the scoreboard got it, three quick flashes when it did not.
 
 > **Power**: 256 LEDs at full white can draw ~15 A. The firmware limits them with `FastLED.setMaxPowerInVoltsAndMilliamps(5, 2000)`.
 

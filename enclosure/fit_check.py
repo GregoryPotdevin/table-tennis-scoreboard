@@ -113,6 +113,22 @@ def main():
     gap = (zc - me.ESP_T - bd["top"]) - z_pb
     check(f"{me.BOARD} parts clear the panels", gap >= 2, f"{gap:.1f} mm")
 
+    # power board: perfboard, parts on top (towards the front), USB-C power module and plug below
+    x0, y0, z1 = cs.PB_X0, cs.PB_Y0, cs.PB_Z1
+    pcb = box(x0, x0 + cs.PB[0], y0, y0 + cs.PB[1], z1 - cs.PB[2], z1)
+    parts = box(x0 + 1, x0 + cs.PB[0] - 1, y0 + 1, y0 + cs.PB[1] - 1, z1 - cs.PB[2] - cs.PB_PARTS, z1 - cs.PB[2])
+    usbc = box(cs.USBC_X - 4.5, cs.USBC_X + 4.5, y0 - 1, y0 + 11, cs.USBC_Z - 1.75, cs.USBC_Z + 1.75)
+    plug = box(cs.USBC_X - 6, cs.USBC_X + 6, y0 - 13, y0 - 1, cs.USBC_Z - 3.5, cs.USBC_Z + 3.5)   # angled USB-C plug
+    cable = box(cs.USBC_X + 6, cs.W / 2 + 5, y0 - 9, y0 - 5, cs.USBC_Z - 2, cs.USBC_Z + 2)       # Ø4 cable to the notch
+    pb = pcb + parts + usbc + plug
+    overlap(pb + cable, shell + panels + btn + esp, "power board, parts, USB-C plug and cable / body, panels, buttons, C3 Mini", tol=0.5)
+    overlap(parts + usbc + plug + cable, back, "power board parts, plug and cable / back (posts, rim, anchor)")
+    yn = (cs.CEIL_TOP + cs.USB_NOTCH[0], cs.CEIL_TOP + cs.USB_NOTCH[1])
+    zn = (cs.D - cs.USB_NOTCH[2], cs.D)
+    check("USB cable goes straight out through the notch", yn[0] + 2 <= y0 - 9 and y0 - 5 <= yn[1] - 2 and zn[0] + 2 <= cs.USBC_Z - 2,
+          f"cable y {y0 - 9:.0f}-{y0 - 5:.0f} in notch y {yn[0]:.0f}-{yn[1]:.0f}, z {cs.USBC_Z:.1f} in {zn[0]:.0f}-{zn[1]:.0f}")
+    check("power board clears the screen's guide frame", x0 > cs.POCKET / 2 + cs.GUIDE + 1, f"{x0 - cs.POCKET / 2 - cs.GUIDE:.1f} mm")
+
     # bay and remotes
     for sx in (-1, 1):
         v = max(((shell + back) ^ cs.remote_envelope(sx, out)).volume() for out in np.arange(0, cs.REM_L + 10, 5))

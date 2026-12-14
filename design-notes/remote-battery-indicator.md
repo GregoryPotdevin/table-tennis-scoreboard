@@ -18,7 +18,7 @@ Show at a glance that a remote is plugged in and charging, and that a press reac
 - The 100 kΩ pull-down keeps the transistor off in deep sleep: the LED draws nothing.
 - The board has no battery measurement of its own, hence the divider. 2 × 1 MΩ draws ~2 µA.
 - Only ADC1 pins (GPIO 32–39) can be read while ESP-NOW is on: GPIO 35 for the battery.
-- GPIO 33 is an RTC pin. It wakes the board from deep sleep (ext1, any high) when the remote is docked, alongside the button wake-up on GPIO 12 (ext0).
+- GPIO 33 is an RTC pin. It wakes the board from deep sleep (ext1, any high) when the remote is docked, alongside the button wake-up on GPIO 27 (ext0).
 
 ## Behaviour
 

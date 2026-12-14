@@ -1,9 +1,12 @@
+#include "driver/rtc_io.h"
 #include <Arduino.h>
 #include <WiFi.h>
 #include <esp_now.h>
 
 #define LED_INDICATOR 22
-#define PIN_BUTTON 12
+// GPIO 27: an RTC pin (wakes from deep sleep) that is not a strapping pin. GPIO 12, used
+// before, sets the flash voltage at reset: held high by the pull-up, the board may not boot.
+#define PIN_BUTTON 27
 // #define DEBUG
 
 uint32_t lastButtonState = 0;
@@ -93,7 +96,6 @@ void setup() {
 
 void setupButton() {
     pinMode(PIN_BUTTON, INPUT_PULLUP);
-    // rtc_gpio_hold_en(GPIO_NUM_13);
 }
 
 /* Main */
@@ -222,7 +224,10 @@ void loop() {
             digitalWrite(LED_INDICATOR, HIGH);
 
             // // Time to sleep
-            esp_sleep_enable_ext0_wakeup(GPIO_NUM_12, LOW);
+            // the digital pull-up is off in deep sleep: keep the RTC one on so the pin does not float
+            rtc_gpio_pullup_en(GPIO_NUM_27);
+            rtc_gpio_pulldown_dis(GPIO_NUM_27);
+            esp_sleep_enable_ext0_wakeup(GPIO_NUM_27, LOW);
 
             // // // // esp_sleep_enable_timer_wakeup(10000000);
             // esp_light_sleep_start();
