@@ -167,21 +167,22 @@ static void testBatteryOverlay() {
 
     b.clear();
     drawBatteryOverlay(b, tracker, 0);
-    CHECK(b.nextBuffer[15 * 16 + 0].g > 100);
-    CHECK(b.nextBuffer[15 * 16 + 4].g > 100);  // 5th bar lit high
-    CHECK(b.nextBuffer[15 * 16 + 5] == Color());
-    // Pulse low phase dims top bar (col 4)
+    CHECK(b.nextBuffer[15 * 16 + 0].g > 200);
+    CHECK(b.nextBuffer[15 * 16 + 4].g > 200);  // 5th bar lit high
+    CHECK(b.nextBuffer[15 * 16 + 5] == BATTERY_TRACK_DARK_GREEN);  // dark green track shows full width
+    // Pulse low phase dims top bar (col 4) while staying above dark green track
     b.clear();
     drawBatteryOverlay(b, tracker, CHARGE_PULSE_MS);
     CHECK(b.nextBuffer[15 * 16 + 4].g < b.nextBuffer[15 * 16 + 0].g);
+    CHECK(b.nextBuffer[15 * 16 + 4].g > BATTERY_TRACK_DARK_GREEN.g);
 
-    // Charged -> all 6 bars solid green, no pulse
+    // Charged -> all 6 bars solid bright green, no pulse
     tracker.onStatusMsg(SIDE_LEFT, 100, true, true, 10000);
     CHECK(!tracker.hasActiveBlink());
     b.clear();
     drawBatteryOverlay(b, tracker, CHARGE_PULSE_MS);
     for (int x = 0; x < 6; x++) {
-        CHECK(b.nextBuffer[15 * 16 + x] == Color(0, 170, 0));
+        CHECK(b.nextBuffer[15 * 16 + x] == Color(0, 230, 0));
     }
 
     // Right remote undocked and low battery (15%) -> blinking red dot at (15, 15)
@@ -212,12 +213,14 @@ static void testAnimations() {
     FrameBuffer<16> b;
     b.init();
 
-    // Startup animation produces lit frames across both rally and wipe phases
+    // Startup animation produces lit frames across all 3 rallies and curtain wipe
     renderStartupAnim(b, 0);
     CHECK(countLitPixels(b) > 10);
-    renderStartupAnim(b, 550);
+    renderStartupAnim(b, 700);
     CHECK(countLitPixels(b) > 10);
-    renderStartupAnim(b, 1300);
+    renderStartupAnim(b, 1450);
+    CHECK(countLitPixels(b) > 10);
+    renderStartupAnim(b, 2400);
     CHECK(countLitPixels(b) > 10);
 
     // Side swap animation draws moving red/blue chevrons

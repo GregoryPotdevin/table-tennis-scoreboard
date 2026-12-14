@@ -16,7 +16,7 @@
 
 enum class AnimType : uint8_t { None, Startup, SideSwap, Victory, Brightness };
 
-static constexpr uint32_t ANIM_STARTUP_MS = 1600;
+static constexpr uint32_t ANIM_STARTUP_MS = 2800;
 static constexpr uint32_t ANIM_SIDE_SWAP_MS = 900;
 static constexpr uint32_t ANIM_VICTORY_MS = 3600;
 static constexpr uint32_t ANIM_BRIGHTNESS_MS = 1200;
@@ -57,59 +57,109 @@ inline Color animScale(Color c, uint8_t num, uint8_t den) {
 }
 
 // ------------------------------------------------------------------ Startup
-// 0..1100 ms: ping-pong rally across center net
-// 1100..1600 ms: color wipe expanding outward from the net
+// 0..2100 ms: 3 smooth ping-pong rallies across a dashed center net
+// 2100..2800 ms: red/blue curtain opening from center into the 0-0 screen
 inline void renderStartupAnim(FrameBuffer<16> &b, uint32_t elapsedMs) {
     b.clear();
     const Color red = LED_PLAYER_COLORS[0];
     const Color blue = LED_PLAYER_COLORS[1];
 
-    if (elapsedMs < 1100) {
-        // Dashed center net
+    if (elapsedMs < 2100) {
+        // Subtle dashed center net
         for (int y = 1; y < 15; y += 2) {
             animPutPixel(b, 7, y, Color(35, 35, 35));
             animPutPixel(b, 8, y, Color(35, 35, 35));
         }
 
-        // Ball bounces left -> right -> left over 1100 ms (22 steps)
-        int step = (int)((elapsedMs * 24) / 1100);  // 0..23
-        int bx = (step <= 11) ? (2 + step) : (13 - (step - 12));
-        // Gentle parabolic/triangle arc in Y (between y=4 and y=11)
-        int arcPhase = step % 12;
-        int by = 8 - (arcPhase <= 6 ? arcPhase / 2 : (12 - arcPhase) / 2);
-        if (step >= 12) by = 14 - by;  // mirror return trajectory
+        // 3 continuous rallies of 700 ms each: L->R, R->L, L->R
+        static const uint32_t LEG_MS = 700;
+        static const int hitY[4] = {6, 10, 4, 8};  // Y at each paddle contact
+        int leg = (int)(elapsedMs / LEG_MS);
+        if (leg > 2) leg = 2;
+        int u = (int)(((elapsedMs - (uint32_t)leg * LEG_MS) * 1000UL) / LEG_MS);  // 0..999
+        bool goingRight = (leg % 2) == 0;
 
-        // Left & right paddles track ball height smoothly
-        int leftPy = by - 1;
-        int rightPy = by - 1;
-        if (leftPy < 2) leftPy = 2;
-        if (leftPy > 10) leftPy = 10;
-        if (rightPy < 2) rightPy = 2;
-        if (rightPy > 10) rightPy = 10;
+        // Helper for ball position at fractional progress p in 0..1000
+        auto ballPos = [&](int curLeg, int p, int &ox, int &oy) {
+            bool right = (curLeg % 2) == 0;
+            int xStart = right ? 2 : 13;
+            int xEnd = right ? 13 : 2;
+            ox = xStart + ((xEnd - xStart) * p) / 1000;
+            int yStart = hitY[curLeg];
+            int yEnd = hitY[curLeg + 1];
+            int yLin = yStart * 100 + ((yEnd - yStart) * p) / 10;  // x100
+            // Smooth parabolic arc peaking 3 px above straight line at mid-court
+            int arc = (300 * 4 * p * (1000 - p)) / 1000000;
+            oy = (yLin - arc + 50) / 100;
+            if (oy < 1) oy = 1;
+            if (oy > 14) oy = 14;
+        };
+
+        // Independent paddle tracking: each paddle glides smoothly toward its next hit
+        int leftCenter, rightCenter;
+        if (leg == 0) {
+            leftCenter = hitY[0];
+            rightCenter = 7 + ((hitY[1] - 7) * u) / 1000;
+        } else if (leg == 1) {
+            leftCenter = hitY[0] + ((hitY[2] - hitY[0]) * u) / 1000;
+            rightCenter = hitY[1];
+        } else {
+            leftCenter = hitY[2];
+            rightCenter = hitY[1] + ((hitY[3] - hitY[1]) * u) / 1000;
+        }
+        int leftPy = leftCenter - 2;
+        int rightPy = rightCenter - 2;
+        if (leftPy < 1) leftPy = 1;
+        if (leftPy > 11) leftPy = 11;
+        if (rightPy < 1) rightPy = 1;
+        if (rightPy > 11) rightPy = 11;
+
+        // Brief bright impact flash on the paddle that just struck the ball
+        bool leftFlash = (leg == 0 && u < 160) || (leg == 2 && u < 160);
+        bool rightFlash = (leg == 1 && u < 160) || (leg == 2 && u > 860);
+        Color cLeft = leftFlash ? Color(255, 160, 160) : red;
+        Color cRight = rightFlash ? Color(160, 180, 255) : blue;
         for (int dy = 0; dy < 4; dy++) {
-            animPutPixel(b, 1, leftPy + dy, red);
-            animPutPixel(b, 14, rightPy + dy, blue);
+            animPutPixel(b, 1, leftPy + dy, cLeft);
+            animPutPixel(b, 14, rightPy + dy, cRight);
         }
 
-        // Ball trail
-        int dir = (step <= 11) ? -1 : 1;
-        animPutPixel(b, bx + dir * 2, by, Color(50, 45, 20));
-        animPutPixel(b, bx + dir, by, Color(140, 130, 60));
-        // Bright white/gold ball
-        animPutPixel(b, bx, by, Color(255, 245, 180));
+        // Smooth 3-step fading ball trail
+        static const int trailLag[3] = {160, 80, 0};
+        static const Color trailCol[3] = {
+            Color(45, 40, 15),
+            Color(145, 130, 55),
+            Color(255, 245, 185),
+        };
+        for (int t = 0; t < 3; t++) {
+            int p = u - trailLag[t];
+            int tLeg = leg;
+            if (p < 0) {
+                if (tLeg == 0) continue;
+                tLeg--;
+                p += 1000;
+            }
+            int tx = 0, ty = 0;
+            ballPos(tLeg, p, tx, ty);
+            animPutPixel(b, tx, ty, trailCol[t]);
+        }
+        (void)goingRight;
     } else {
-        uint32_t t = elapsedMs - 1100;  // 0..500
-        int reach = (int)((t * 8) / 500);
-        uint8_t fade = (t < 300) ? 255 : (uint8_t)(255 - ((t - 300) * 255) / 200);
+        // Curtain wipe expanding outward from the net, then gentle fade out
+        uint32_t t = elapsedMs - 2100;  // 0..700
+        int reach = (int)((t * 8) / 420);
+        if (reach > 8) reach = 8;
+        uint8_t fade = (t < 420) ? 255 : (uint8_t)(255 - ((t - 420) * 255) / 280);
         Color cr = animScale(red, fade, 255);
         Color cb = animScale(blue, fade, 255);
-        int lx = 7 - reach;
-        int rx = 8 + reach;
-        for (int y = 2; y <= 13; y++) {
-            animPutPixel(b, lx, y, cr);
-            animPutPixel(b, lx + 1, y, animScale(cr, 1, 3));
-            animPutPixel(b, rx, y, cb);
-            animPutPixel(b, rx - 1, y, animScale(cb, 1, 3));
+        for (int dx = 0; dx < reach; dx++) {
+            uint8_t tail = (dx == reach - 1) ? 255 : (dx == reach - 2 ? 120 : 45);
+            Color cL = animScale(cr, tail, 255);
+            Color cR = animScale(cb, tail, 255);
+            for (int y = 2; y <= 13; y++) {
+                animPutPixel(b, 7 - dx, y, cL);
+                animPutPixel(b, 8 + dx, y, cR);
+            }
         }
     }
 }

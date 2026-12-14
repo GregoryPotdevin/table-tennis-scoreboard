@@ -119,13 +119,17 @@ inline int batteryBarCount(uint8_t percent, bool charged) {
     return bars;
 }
 
+static const Color BATTERY_TRACK_DARK_GREEN(0, 42, 0);
+
 inline Color batteryBarColor(uint8_t percent, bool charged) {
-    if (charged || percent >= 60) return Color(0, 170, 0);
-    if (percent >= REMOTE_BATT_LOW_PCT) return Color(190, 130, 0);
-    return Color(210, 0, 0);
+    if (charged || percent >= 60) return Color(0, 230, 0);
+    if (percent >= REMOTE_BATT_LOW_PCT) return Color(235, 160, 0);
+    return Color(255, 20, 0);
 }
 
 // Overlay battery indicators onto row 15 without touching rows 0..14.
+// Docked: full 6-LED width shown in dark green background, filled portion in bright
+// green/yellow/red so the percentage is immediately readable.
 inline void drawBatteryOverlay(FrameBuffer<16> &b, const RemoteBatteryTracker &tracker,
                                uint32_t now) {
     const int y = 15;
@@ -138,11 +142,14 @@ inline void drawBatteryOverlay(FrameBuffer<16> &b, const RemoteBatteryTracker &t
             int bars = batteryBarCount(s.percent, s.charged);
             Color c = batteryBarColor(s.percent, s.charged);
             bool pulseHigh = ((now / CHARGE_PULSE_MS) & 1) == 0;
-            for (int k = 0; k < bars; k++) {
+            for (int k = 0; k < 6; k++) {
                 int x = (side == SIDE_LEFT) ? k : (15 - k);
-                Color px = c;
-                if (!s.charged && k == bars - 1 && !pulseHigh) {
-                    px = Color(c.r / 4, c.g / 4, c.b / 4);
+                Color px = BATTERY_TRACK_DARK_GREEN;
+                if (k < bars) {
+                    px = c;
+                    if (!s.charged && k == bars - 1 && !pulseHigh) {
+                        px = Color(c.r / 3, c.g / 3, c.b / 3);
+                    }
                 }
                 b.drawPixel(Position(x, y), px);
             }
