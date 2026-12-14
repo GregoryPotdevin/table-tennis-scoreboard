@@ -85,6 +85,19 @@ int main() {
     const uint8_t *b = (const uint8_t *)&m;
     CHECK(b[0] == 0 && b[1] == 1 && b[2] == 80);
     CHECK(sizeof(HelloMsg) == 2);
+    CHECK(sizeof(StatusMsg) == 4);
+    StatusMsg s{MSG_STATUS, 65, 1, 0};
+    const uint8_t *sb = (const uint8_t *)&s;
+    CHECK(sb[0] == 2 && sb[1] == 65 && sb[2] == 1 && sb[3] == 0);
+
+    // docked status reporting
+    CHECK(!shouldSendDockedStatus(1000, false, false, false, false, 80, 80, 0, false));
+    CHECK(shouldSendDockedStatus(1000, true, false, false, false, 80, 80, 0, true));      // just docked
+    CHECK(shouldSendDockedStatus(1000, true, true, false, false, 80, 80, 0, false));      // first send
+    CHECK(!shouldSendDockedStatus(3000, true, true, false, false, 80, 80, 1000, true));   // < 5 s, unchanged
+    CHECK(shouldSendDockedStatus(3000, true, true, false, false, 81, 80, 1000, true));    // battery changed
+    CHECK(shouldSendDockedStatus(3000, true, true, true, false, 80, 80, 1000, true));     // charged changed
+    CHECK(shouldSendDockedStatus(6000, true, true, false, false, 80, 80, 1000, true));    // >= 5 s interval
 
     printf(fails ? "\n%d failed\n" : "\nall tests passed\n", fails);
     return fails ? 1 : 0;

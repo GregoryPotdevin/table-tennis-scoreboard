@@ -86,9 +86,9 @@ inline bool maySleep(uint32_t now, bool docked, bool pressed, uint32_t lastActiv
 }
 
 // ------------------------------------------------------------------ messages
-// Byte 0: type. The scoreboard reads bytes 0-1 of a button message and ignores other
-// types, so the battery byte and the hello message work with its current firmware.
-enum MessageType : uint8_t { MSG_BUTTON_STATE = 0, MSG_HELLO = 1 };
+// Byte 0: type. The scoreboard reads bytes 0-1 of a button message and ignores unknown
+// types, so the battery byte, hello and status messages remain backward-compatible.
+enum MessageType : uint8_t { MSG_BUTTON_STATE = 0, MSG_HELLO = 1, MSG_STATUS = 2 };
 
 struct __attribute__((packed)) ButtonMsg {
     uint8_t type;      // MSG_BUTTON_STATE
@@ -100,5 +100,24 @@ struct __attribute__((packed)) HelloMsg {
     uint8_t type;      // MSG_HELLO: taken out of the bay
     uint8_t battery;   // %
 };
+
+struct __attribute__((packed)) StatusMsg {
+    uint8_t type;      // MSG_STATUS: docked/charging battery report
+    uint8_t battery;   // % (0..100)
+    uint8_t docked;    // 1 if docked on 5 V, 0 if undocked
+    uint8_t charged;   // 1 if docked and battery >= BATT_DONE_MV
+};
+
+const uint32_t DOCK_STATUS_INTERVAL_MS = 5000;  // keepalive while docked
+
+// Should the remote send a StatusMsg now? Only while docked (undocking sends HelloMsg).
+inline bool shouldSendDockedStatus(uint32_t now, bool docked, bool prevDocked, bool charged,
+                                   bool prevCharged, uint8_t battPct, uint8_t lastSentBattPct,
+                                   uint32_t lastStatusSend, bool hasSentStatus) {
+    if (!docked) return false;
+    if (!prevDocked || !hasSentStatus) return true;
+    if (charged != prevCharged || battPct != lastSentBattPct) return true;
+    return now - lastStatusSend >= DOCK_STATUS_INTERVAL_MS;
+}
 
 }  // namespace remote
