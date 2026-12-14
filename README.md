@@ -58,7 +58,7 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 | 1 | 30 mm illuminated snap-in arcade button, white, 5 V LED | the same as on the case |
 | 1 | spring half of the pogo connector | |
 | 1 | short USB-C cable with an angled plug, cut | connector → board, no soldering on the charger |
-| 8 | neodymium magnets Ø8 × 1 mm | four stacks of 2 in the back, on a 24 mm square |
+| 8 | neodymium magnets Ø8 × 1 mm | four stacks of 2 in the back, two near each end |
 | 4 | M2 × 8 self-tapping screws | |
 | 1 | NPN transistor (S8050 or 2N2222), 1 kΩ and 100 kΩ resistors | drives the button LED |
 | 3 + 1 | 1 MΩ resistors + one 680 kΩ, two 100 nF capacitors | battery level, plug detection |
@@ -134,7 +134,7 @@ The sizes of the bought parts are assumed: measure yours.
   - pogo connector: `CONN`;
   - board: `BOARD`;
   - battery: `BATT`;
-  - magnets: `MAG_D`, `MAG_T` (a stack of two, 1.9 mm), and `MAG_GAP`, the 24 mm square of the four stacks, set for the two metal plates under the table.
+  - magnets: `MAG_D`, `MAG_T` (a stack of two, 1.9 mm), `MAG_GAP` (24 mm between the two rows, one on each metal plate under the table) and `MAG_X` (the stacks near each end, 58 mm apart).
 - `enclosure/matrix_enclosure.py`: LED pitch, screen stack, ESP32 board, wall keyholes.
 - `enclosure/case.py`: the case itself; façade magnets `FMAG_D`, `FMAG_BODY_T`, `FMAG_PLATE_T`, their positions `FMAG_POS`, the pins `PIN_D`, `PIN_POS`, the plate thickness `FACADE_T`.
 
