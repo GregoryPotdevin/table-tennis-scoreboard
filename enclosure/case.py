@@ -30,7 +30,7 @@ FINGER = (14.0, 20.0, 7.0)   # finger groove behind the outer end of each remote
 # buttons on the top edge
 # 30 mm illuminated arcade buttons, snap-in, the same as in the remotes (sizes in remote.py: measure yours)
 ARC_HOLE, ARC_NUT, ARC_DEPTH = rm.BTN_HOLE, rm.BTN_CLIPS[0], rm.BTN_BODY[1] + 6   # hole, clips, depth + LED wires
-MINI_HOLE, MINI_NUT, MINI_DEPTH = 12.0, 16.0, 24.0  # 12 mm momentary push buttons
+MINI_HOLE, MINI_NUT, MINI_DEPTH = 12.0, 16.0, 31.0  # 12 mm momentary push buttons (pre-wired: 28 mm under the head + bend)
 MINI_X = 30.0           # mini buttons this far from the centre, above the screen
 MINI_Z = 21.0           # their depth (behind the panels)
 LABELS = {1: "undo", -1: "reset"}   # side (+x = left seen from the front) -> label in the white inlay
