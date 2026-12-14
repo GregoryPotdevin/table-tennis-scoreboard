@@ -46,6 +46,9 @@ uint8_t battPct = 100;
 uint32_t battMv = 4200;
 bool docked = false, pressed = false, lastRawPressed = false;
 uint32_t lastActivity = 0, undockedAt = 0, blinkAt = 0, lastSend = 0, lastBattRead = 0, lastBtnChange = 0;
+uint32_t lastStatusSend = 0;
+bool hasSentStatus = false, lastSentCharged = false;
+uint8_t lastSentBattPct = 255;
 bool undockShown = false;
 Blink blink = Blink::None;
 
@@ -106,6 +109,20 @@ void sendHello() {
     if (esp_now_send(scoreboardMac, (uint8_t *)&m, sizeof(m)) == ESP_OK) {
         queuedSeq++;
     }
+    lastSend = millis();
+}
+
+void sendStatus(bool isDockedNow, bool isChargedNow) {
+    StatusMsg m{MSG_STATUS, battPct, (uint8_t)isDockedNow, (uint8_t)isChargedNow};
+    if (esp_now_send(scoreboardMac, (uint8_t *)&m, sizeof(m)) == ESP_OK) {
+        queuedSeq++;
+    }
+    uint32_t now = millis();
+    lastSend = now;
+    lastStatusSend = now;
+    hasSentStatus = true;
+    lastSentCharged = isChargedNow;
+    lastSentBattPct = battPct;
 }
 
 void setLed(uint8_t level) { ledcWrite(LED_CH, level); }
@@ -154,6 +171,8 @@ void setup() {
     if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_EXT0) {
         sendButton(true, true);
         pressed = true;
+    } else if (docked) {
+        sendStatus(true, battMv >= BATT_DONE_MV);
     }
 }
 
@@ -161,10 +180,12 @@ void loop() {
     uint32_t now = millis();
 
     // docking
+    bool prevDocked = docked;
     bool d = isDocked(readMv(PIN_DOCK, 4));
     if (docked && !d) {          // taken out of the bay
         undockedAt = now;
         undockShown = true;
+        hasSentStatus = false;
         sendHello();
         lastActivity = now;
     }
@@ -174,6 +195,13 @@ void loop() {
 
     // battery, every 10 s, between sends
     if (now - lastBattRead > 10000 && now - lastSend > 50) readBattery();
+
+    // report docked battery level on dock, on change, and every DOCK_STATUS_INTERVAL_MS
+    bool charged = docked && battMv >= BATT_DONE_MV;
+    if (shouldSendDockedStatus(now, docked, prevDocked, charged, lastSentCharged, battPct,
+                               lastSentBattPct, lastStatusSend, hasSentStatus)) {
+        sendStatus(docked, charged);
+    }
 
     // button (debounced): send on each change, and every 250 ms while held
     bool rawP = digitalRead(PIN_BUTTON) == LOW;
@@ -198,7 +226,7 @@ void loop() {
     bool blinkRunning = blink != Blink::None && now - blinkAt < blinkLength(blink, low);
     if (!blinkRunning) blink = Blink::None;
 
-    LedInput in{now, docked, docked && battMv >= BATT_DONE_MV, undockShown, blink, blinkAt, low};
+    LedInput in{now, docked, charged, undockShown, blink, blinkAt, low};
     setLed(ledLevel(in));
 
     if (maySleep(now, docked, pressed, lastActivity, undockShown, blinkRunning,

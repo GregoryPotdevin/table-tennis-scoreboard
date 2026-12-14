@@ -4,10 +4,16 @@
 #include <cstdlib>
 #include <cstdio>
 typedef uint8_t byte;
+inline uint32_t &stubMillisRef() {
+    static uint32_t t = 0;
+    return t;
+}
+inline unsigned long millis() { return stubMillisRef(); }
+inline void setStubMillis(uint32_t t) { stubMillisRef() = t; }
 inline long random(long a, long b) { return a + std::rand() % (b - a); }
 struct SerialStub {
     template <class T> void print(T) {}
     template <class T> void println(T) {}
     void println() {}
 };
-[[maybe_unused]] static SerialStub Serial;
+static SerialStub Serial __attribute__((unused));

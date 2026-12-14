@@ -134,6 +134,21 @@ class TTGame {
 
     bool canUndo() { return historyCount > 0 && !historyFull; }
 
+    bool isMatchStart() const { return historyCount == 0 && !historyFull; }
+
+    // At 0-0 in set 1, lets undo switch who serves first.
+    bool swapFirstService() {
+        if (!isMatchStart()) return false;
+        firstServicePlayer = 1 - firstServicePlayer;
+        return true;
+    }
+
+    int winner() const {
+        if (playerStates[0].sets == TT_WIN_SETS) return 0;
+        if (playerStates[1].sets == TT_WIN_SETS) return 1;
+        return -1;
+    }
+
     // Removes the last point, even if it ended a set or the match.
     bool undo() {
         if (!canUndo()) return false;
