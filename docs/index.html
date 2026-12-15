@@ -31,7 +31,10 @@ th{font-weight:600;color:var(--mute);font-size:14px}
 .tabs a{color:#fff;text-decoration:none;padding:10px 16px;border-radius:999px;min-height:44px;display:flex;align-items:center;white-space:nowrap;font-weight:600;font-size:15px}
 .tabs a:hover{background:#145247}
 .tabs a[aria-current=page]{background:var(--lime);color:var(--green)}
-@media(max-width:600px){.top .wrap{gap:4px 16px}.top h1{font-size:16px}.tabs{width:calc(100% + 2*20px);margin-inline:calc(-1*20px);padding-inline:20px;gap:8px;scroll-snap-type:x proximity;scrollbar-width:none;scroll-padding-inline:20px;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 28px),transparent)}.tabs::-webkit-scrollbar{display:none}.tabs a{flex:0 0 auto;justify-content:center;padding:10px 16px;scroll-snap-align:start;background:rgba(255,255,255,.08)}}
+@media(max-width:600px){.top .wrap{gap:4px 16px}.top h1{font-size:16px}.tabs{width:100%;gap:6px}.tabs>a{padding:10px 14px;background:rgba(255,255,255,.08)}}
+.tabs{position:relative;overflow:visible;flex-wrap:nowrap}.tabs>a{flex:0 0 auto}.tabs>a.ov{display:none}
+.tabmore{margin-left:auto;background:rgba(255,255,255,.08);color:#fff;border:0;border-radius:999px;min-width:48px;min-height:44px;font:700 18px/1 Inter,sans-serif;letter-spacing:1px;cursor:pointer}.tabmore[hidden]{display:none}.tabmore.on{background:var(--lime);color:var(--green)}
+.tabmenu{position:absolute;right:0;top:calc(100% + 6px);background:var(--green);border-radius:14px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.35);display:flex;flex-direction:column;min-width:170px;z-index:30}.tabmenu[hidden]{display:none}.tabmenu a{color:#fff;text-decoration:none;padding:12px 16px;border-radius:10px;font-weight:600;min-height:44px;display:flex;align-items:center}.tabmenu a:hover{background:#145247}
 
 /* onglet 3D */
 .hero{background:var(--green);color:#fff;padding:16px 0 28px}
@@ -168,6 +171,7 @@ table.buy td.px{white-space:nowrap;text-align:right;font-variant-numeric:tabular
  <h1>Tableau de score <span>· v1</span></h1>
  <nav class="tabs" aria-label="Sections">
   <a href="#vue3d" data-tab="vue3d">3D</a><a href="#fichiers" data-tab="fichiers">Fichiers</a><a href="#montage" data-tab="montage">Montage</a><a href="#achats" data-tab="achats">Achats</a><a href="#ecran" data-tab="ecran">Écran</a><a href="#infos" data-tab="infos">Infos</a>
+  <button class="tabmore" id="tabmore" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Autres onglets" hidden>…</button><div class="tabmenu" id="tabmenu" hidden></div>
  </nav>
 </div></header>
 
@@ -361,9 +365,19 @@ const GHUB='https://github.com/GregoryPotdevin/table-tennis-scoreboard/raw/main/
 // ------------------------------------------------------------ onglets
 const TABS=['vue3d','fichiers','montage','achats','ecran','infos'];
 let onTab=()=>{};
+// onglets : ceux qui ne tiennent pas passent dans le menu « … » (l'onglet ouvert reste toujours visible)
+function fitTabs(){const nav=$('.tabs'),more=$('#tabmore'),menu=$('#tabmenu'),ls=[...nav.querySelectorAll(':scope>a')];
+ ls.forEach(a=>a.classList.remove('ov'));more.hidden=true;menu.hidden=true;more.setAttribute('aria-expanded','false');
+ if(nav.scrollWidth<=nav.clientWidth+1){menu.innerHTML='';more.classList.remove('on');return}
+ more.hidden=false;for(let k=ls.length-1;k>=0&&nav.scrollWidth>nav.clientWidth+1;k--){if(ls[k].getAttribute('aria-current')==='page')continue;ls[k].classList.add('ov')}
+ const hid=ls.filter(a=>a.classList.contains('ov'));menu.innerHTML=hid.map(a=>`<a href="${a.getAttribute('href')}" role="menuitem">${a.textContent}</a>`).join('')}
+addEventListener('resize',()=>fitTabs());
+$('#tabmore').addEventListener('click',e=>{e.stopPropagation();const m=$('#tabmenu');m.hidden=!m.hidden;$('#tabmore').setAttribute('aria-expanded',!m.hidden)});
+document.addEventListener('click',e=>{if(!e.target.closest('#tabmenu'))$('#tabmenu').hidden=true;$('#tabmore').setAttribute('aria-expanded',!$('#tabmenu').hidden)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#tabmenu').hidden=true});
 function showTab(){let h=location.hash.slice(1);if(!TABS.includes(h))h='vue3d';
  TABS.forEach(t=>{$('#t-'+t).hidden=t!==h;$(`[data-tab="${t}"]`).setAttribute('aria-current',t===h?'page':'false')});
- const ca=$(`[data-tab="${h}"]`);if(ca&&ca.scrollIntoView)ca.scrollIntoView({block:'nearest',inline:'center'});
+ fitTabs();
  onTab(h)}
 addEventListener('hashchange',showTab);
 
