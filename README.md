@@ -5,7 +5,7 @@ A home-made wall scoreboard:
 - two illuminated arcade buttons and two small undo / reset buttons on the top edge;
 - two wireless remotes (ESP32, ESP-NOW) that stick under the table with magnets, and that are stored and charged in a bay under the screen.
 
-**Project page** (3D view, every part in 3D, assembly guide): GitHub Pages of this repository, built from `docs/`.
+**Project page** (3D view, every part in 3D, assembly guide, shopping list, the screen's animations): https://gregorypotdevin.github.io/table-tennis-scoreboard/ (GitHub Pages, built from `docs/`; the animations in `docs/anim.json` come from `firmware/scoreboard/host_test/render_frames.cpp`).
 
 ![The case with the two remotes sliding out of their bay](enclosure/img/case_remotes.png)
 

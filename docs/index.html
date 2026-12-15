@@ -158,6 +158,8 @@ h2.sub{font-size:24px;margin:24px 0 10px}
 
 .buyprix{margin:.4rem 0 .6rem;font-size:.95rem}.buyprix small{opacity:.7}
 table.buy td.px{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+
+.ledbox{display:grid;grid-template-columns:minmax(0,480px) 1fr;gap:24px;align-items:start;margin:8px 0 40px}#led{width:100%;aspect-ratio:1;border-radius:14px;background:#050706;box-shadow:0 0 0 10px #101413}.ledbox .chips{display:flex;flex-wrap:wrap;gap:8px}.ledname{color:var(--mute);min-height:1.5em}@media(max-width:760px){.ledbox{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -165,7 +167,7 @@ table.buy td.px{white-space:nowrap;text-align:right;font-variant-numeric:tabular
 <header class="top"><div class="wrap">
  <h1>Tableau de score <span>· v1</span></h1>
  <nav class="tabs" aria-label="Sections">
-  <a href="#vue3d" data-tab="vue3d">3D</a><a href="#fichiers" data-tab="fichiers">Fichiers</a><a href="#montage" data-tab="montage">Montage</a><a href="#achats" data-tab="achats">Achats</a><a href="#infos" data-tab="infos">Infos</a>
+  <a href="#vue3d" data-tab="vue3d">3D</a><a href="#fichiers" data-tab="fichiers">Fichiers</a><a href="#montage" data-tab="montage">Montage</a><a href="#achats" data-tab="achats">Achats</a><a href="#ecran" data-tab="ecran">Écran</a><a href="#infos" data-tab="infos">Infos</a>
  </nav>
 </div></header>
 
@@ -269,6 +271,12 @@ table.buy td.px{white-space:nowrap;text-align:right;font-variant-numeric:tabular
 </div></div>
 
 <!-- ============================================================ INFOS -->
+<div id="t-ecran" hidden><div class="wrap">
+ <div class="buyhead"><div><h2>Ce qu'affiche l'écran</h2><p>Les animations et écrans du tableau, calculés par le code du firmware lui-même (compilé sur PC) : ce que tu vois ici est ce que les LED afficheront, pixel pour pixel. Matrice 16 × 16, 4 panneaux 8 × 8.</p></div></div>
+ <div class="ledbox"><canvas id="led" width="640" height="640" aria-label="Aperçu de la matrice LED"></canvas>
+  <div><div class="chips" id="ledchips" role="group" aria-label="Animation"></div><p id="ledname" class="ledname"></p>
+  <button class="chip" id="ledplay" aria-pressed="false">Pause</button></div></div>
+</div></div>
 <div id="t-infos" hidden>
 <section class="band"><div class="wrap">
  <h2>La LED du bouton des télécommandes</h2>
@@ -351,7 +359,7 @@ const fr=n=>n.toLocaleString('fr',{maximumFractionDigits:1});
 const GHUB='https://github.com/GregoryPotdevin/table-tennis-scoreboard/raw/main/enclosure/';
 
 // ------------------------------------------------------------ onglets
-const TABS=['vue3d','fichiers','montage','achats','infos'];
+const TABS=['vue3d','fichiers','montage','achats','ecran','infos'];
 let onTab=()=>{};
 function showTab(){let h=location.hash.slice(1);if(!TABS.includes(h))h='vue3d';
  TABS.forEach(t=>{$('#t-'+t).hidden=t!==h;$(`[data-tab="${t}"]`).setAttribute('aria-current',t===h?'page':'false')});
@@ -874,6 +882,27 @@ const cards=(()=>{
  if(mode==='explore'&&anim){const u=REDUCE?1:((now-t0)/4000)%1;const k=u<.5?u*2:2-u*2;setOut(k*k*(3-2*k));if(REDUCE)anim=0}
  ctl.update();r.render(sc,cam)})(performance.now());
 }).catch(()=>{load.textContent='Impossible de charger les cotes.';showTab()});
+
+// Écran : images produites par le firmware (firmware/scoreboard, compilé sur PC)
+{let A=null,cur=0,fi=0,acc=0,last=0,run=true,on=false;const cv=$('#led'),cx=cv.getContext('2d');
+ const col=h=>{const v=parseInt(h,16),r=v>>16,g=v>>8&255,b=v&255,f=x=>Math.round(255*Math.pow(x/255,.55));return[f(r),f(g),f(b),Math.max(r,g,b)]};
+ const B='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+ function paint(){const q=A.seq[cur],fr=q.f[fi],s=cv.width/16;cx.fillStyle='#050706';cx.fillRect(0,0,cv.width,cv.width);
+  for(let i=0;i<256;i++){const k=B.indexOf(fr[2*i])*64+B.indexOf(fr[2*i+1]),[r,g,b,m]=A.P[k],x=(i%16+.5)*s,y=((i/16|0)+.5)*s;
+   if(m<3){cx.fillStyle='#141a18';cx.beginPath();cx.arc(x,y,s*.18,0,7);cx.fill();continue}
+   const gr=cx.createRadialGradient(x,y,0,x,y,s*.62);gr.addColorStop(0,`rgba(${r},${g},${b},1)`);gr.addColorStop(.45,`rgba(${r},${g},${b},.85)`);gr.addColorStop(1,`rgba(${r},${g},${b},0)`);
+   cx.fillStyle=gr;cx.fillRect(x-s*.62,y-s*.62,s*1.24,s*1.24)}
+  cx.strokeStyle='rgba(255,255,255,.08)';cx.lineWidth=2;cx.beginPath();cx.moveTo(cv.width/2,0);cx.lineTo(cv.width/2,cv.width);cx.moveTo(0,cv.width/2);cx.lineTo(cv.width,cv.width/2);cx.stroke()}
+ function sel(i){cur=i;fi=0;acc=0;document.querySelectorAll('#ledchips .chip').forEach((c,k)=>c.setAttribute('aria-pressed',k===i));$('#ledname').textContent=A.seq[i].name;paint()}
+ function tick(t){if(!on)return;requestAnimationFrame(tick);const dt=Math.min(t-last,100);last=t;if(!run||!A)return;acc+=dt;const q=A.seq[cur];
+  let ch=false;while(acc>=q.d[fi]){acc-=q.d[fi];fi++;ch=true;if(fi>=q.f.length){fi=0;acc=0;if(!$('#ledchips').dataset.one){sel((cur+1)%A.seq.length);return}}}if(ch)paint()}
+ $('#ledplay').addEventListener('click',e=>{run=!run;e.target.textContent=run?'Pause':'Lecture';e.target.setAttribute('aria-pressed',!run)});
+ const chk=()=>{const was=on;on=location.hash==='#ecran';if(!on||was)return;last=performance.now();
+  if(!A)fetch('anim.json').then(r=>r.json()).then(j=>{A=j;A.P=j.pal.map(col);
+   $('#ledchips').innerHTML=j.seq.map((q,i)=>`<button class="chip" aria-pressed="false" data-i="${i}">${q.name.replace(/ \(.*/,'')}</button>`).join('');
+   $('#ledchips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(c)sel(+c.dataset.i)});sel(0)});
+  requestAnimationFrame(tick)};
+ addEventListener('hashchange',chk);chk()}
 }
 </script>
 </body>
