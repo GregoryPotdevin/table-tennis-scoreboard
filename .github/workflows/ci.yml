@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  host-tests:
+    name: Firmware host tests (g++)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run scoreboard host tests
+        run: bash firmware/scoreboard/host_test/run.sh
+      - name: Run remote host tests
+        run: bash firmware/remote/host_test/run.sh
+
+  firmware-build:
+    name: PlatformIO firmware build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            ~/.cache/pip
+          key: pio-${{ runner.os }}-${{ hashFiles('firmware/**/platformio.ini') }}
+          restore-keys: pio-${{ runner.os }}-
+      - name: Install PlatformIO
+        run: pip install platformio
+      - name: Build scoreboard firmware (ESP32-C3)
+        run: pio run -d firmware/scoreboard
+      - name: Build remote firmware (ESP32)
+        run: pio run -d firmware/remote
+      - name: Upload scoreboard OTA binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: scoreboard-firmware-ota
+          path: firmware/scoreboard/.pio/build/esp32-c3/firmware.bin
+
+  cad-fit-check:
+    name: Enclosure CAD fit check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install CAD dependencies
+        run: pip install manifold3d trimesh numpy matplotlib
+      - name: Run enclosure collision & clearance checks
+        working-directory: enclosure
+        run: python3 case.py

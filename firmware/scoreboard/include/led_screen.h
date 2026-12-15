@@ -10,7 +10,7 @@
 // The end of a set keeps its score up a moment, the winner's points blinking.
 // Once the match is over, the loser's points are dimmed.
 
-#include "color.h"
+#include "rgb_color.h"
 #include "font.h"
 #include "frame_buffer.h"
 #include "tt_game.h"
