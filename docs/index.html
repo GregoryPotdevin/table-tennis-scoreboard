@@ -31,7 +31,7 @@ th{font-weight:600;color:var(--mute);font-size:14px}
 .tabs a{color:#fff;text-decoration:none;padding:10px 16px;border-radius:999px;min-height:44px;display:flex;align-items:center;white-space:nowrap;font-weight:600;font-size:15px}
 .tabs a:hover{background:#145247}
 .tabs a[aria-current=page]{background:var(--lime);color:var(--green)}
-@media(max-width:600px){.top h1{font-size:16px}.tabs{width:100%}.tabs a{flex:1;justify-content:center;padding:10px 8px}}
+@media(max-width:600px){.top .wrap{gap:4px 16px}.top h1{font-size:16px}.tabs{width:calc(100% + 2*20px);margin-inline:calc(-1*20px);padding-inline:20px;gap:8px;scroll-snap-type:x proximity;scrollbar-width:none;scroll-padding-inline:20px;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 28px),transparent)}.tabs::-webkit-scrollbar{display:none}.tabs a{flex:0 0 auto;justify-content:center;padding:10px 16px;scroll-snap-align:start;background:rgba(255,255,255,.08)}}
 
 /* onglet 3D */
 .hero{background:var(--green);color:#fff;padding:16px 0 28px}
@@ -363,6 +363,7 @@ const TABS=['vue3d','fichiers','montage','achats','ecran','infos'];
 let onTab=()=>{};
 function showTab(){let h=location.hash.slice(1);if(!TABS.includes(h))h='vue3d';
  TABS.forEach(t=>{$('#t-'+t).hidden=t!==h;$(`[data-tab="${t}"]`).setAttribute('aria-current',t===h?'page':'false')});
+ const ca=$(`[data-tab="${h}"]`);if(ca&&ca.scrollIntoView)ca.scrollIntoView({block:'nearest',inline:'center'});
  onTab(h)}
 addEventListener('hashchange',showTab);
 
