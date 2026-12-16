@@ -41,7 +41,7 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 | 2 | 0.75 A resettable fuse (PTC, trips at 1.5 A) | one per connector: a charging remote draws ~0.6 A |
 | 1 | 330 Ω resistor, 1000 µF 10 V capacitor | LED data line, LED 5 V |
 | 1 | 5 V 3 A charger and USB-C cable | straight plug up to 30 mm long, plugged in under the case; 1.7 A for the LEDs, ~0.6 A per charging remote |
-| 28 | neodymium magnets Ø8 × 1 mm (0.95 mm measured) | 16 in the body (stacks of 2), 8 in the façade, 4 for the kickstand |
+| 20 | neodymium magnets Ø8 × 1 mm (0.95 mm measured) | 8 in the body, 8 in the façade, 4 for the kickstand |
 | – | gel superglue and epoxy | superglue for the magnets and connectors; epoxy for the USB-C module (every unplug pulls on it) |
 | 4 | M3 × 8 pan-head self-tapping screws | power board (drill its 4 corner holes out to 3 mm) |
 | 4 | M3 × 10 countersunk screws | self-tapping into the bosses (back plate) |
@@ -74,7 +74,7 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 
 ## Assembly
 
-1. **Façade magnets.** Glue a stack of two Ø8 × 1 magnets into each seat on the front of the body and a single one into each pocket behind the façade, 0.1 mm below the surface. All body magnets with the same pole facing forward, all façade magnets with the opposite pole facing back: check with a loose magnet before the glue sets.
+1. **Façade magnets.** Glue one Ø8 × 1 magnet into each seat on the front of the body and one into each pocket behind the façade, 0.1 mm below the surface (the hole behind each body seat lets you push out a magnet glued the wrong way). All body magnets with the same pole facing forward, all façade magnets with the opposite pole facing back: check with a loose magnet before the glue sets.
 2. **Top buttons, pre-wired.** First solder (or crimp spade connectors) ~30 cm wires. Arcade button: yellow on one switch terminal, black on the other, red on the LED +, and a short bridge from the LED − to the black terminal. Mini button: grey on one terminal, black on the other. Snap the arcade buttons into the top edge, screw in the mini buttons: undo on the left, reset on the right (seen from the front). The wires hang inside the body until step 8.
 3. **Charging connectors.** On the flat half of each connector, bridge the two middle pins (5 V) and the two outer pins (GND), then solder 2 wires of ~25 cm: orange to 5 V, black to GND. Body face down, bay towards you: feed the wires through the connector's pocket from the bay side into the 4 mm vertical channel in the middle of the block, then push them up: they come out above the bay ceiling, inside the body. Pull them gently while pushing the connector into its pocket, flush with the block, then glue it (gel superglue). The 4 wires wait for step 8.
 4. **Screen filter.** Body face down: the filter goes to the bottom of the guide frame, white side against the face, grid notches towards you.
@@ -101,7 +101,7 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 
 ### Removable façade
 
-All the structure is in the black body: the 1 mm lip in front of the diffuser, the guide frame, the bay. The façade is only a 1.6 mm skin, so no light can leak between the two. 8 magnet pairs spread around the edge hold it flat (~0.5 kg each, ~4 kg for a 40 g plate); 4 Ø4 pins centre it and carry its weight. Its window is chamfered at 67° on the sides, so a player at the end of the table still sees the last LED column, and the white labels are 5.6 mm tall.
+All the structure is in the black body: the 1 mm lip in front of the diffuser, the guide frame, the bay. The façade is only a 1.6 mm skin, so no light can leak between the two. 8 magnet pairs spread around the edge hold it flat (roughly 2 kg in all for a 40 g plate); 4 Ø4 pins centre it and carry its weight. Its window is chamfered at 67° on the sides, so a player at the end of the table still sees the last LED column, and the white labels are 5.6 mm tall.
 
 Under the screen, the white inlay draws a charging circuit: a lightning bolt in a ring on the centre line, a track to each slot, and a white edge around the slots, whose inner end is rounded around the docked button. An empty slot still looks finished.
 
