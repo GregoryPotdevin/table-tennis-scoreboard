@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Tableau de score de tennis de table · v1</title>
 <meta name="claude:search" content="Projet v1 d'un tableau de score mural de tennis de table imprimé en 3D : matrice LED 16x16, boutons arcade lumineux sur le dessus, deux télécommandes ESP-NOW rangées et rechargées sous l'écran. Vue 3D avec simulation du score, pièces à imprimer en 3D orientables, nomenclature, notice de montage animée en 13 étapes, câblage, liste d'achats à cocher (commandé, reçu).">
 <meta name="description" content="Projet v1 d'un tableau de score mural de tennis de table imprimé en 3D : matrice LED 16x16, boutons arcade lumineux sur le dessus, deux télécommandes ESP-NOW rangées et rechargées sous l'écran. Vue 3D avec simulation du score, pièces à imprimer en 3D orientables, nomenclature, notice de montage animée en 13 étapes, câblage, liste d'achats à cocher (commandé, reçu).">
@@ -31,8 +31,19 @@ th{font-weight:600;color:var(--mute);font-size:14px}
 .tabs a{color:#fff;text-decoration:none;padding:10px 16px;border-radius:999px;min-height:44px;display:flex;align-items:center;white-space:nowrap;font-weight:600;font-size:15px}
 .tabs a:hover{background:#145247}
 .tabs a[aria-current=page]{background:var(--lime);color:var(--green)}
-@media(max-width:600px){.top .wrap{gap:4px 16px}.top h1{font-size:16px}.tabs{width:100%;gap:6px}.tabs>a{padding:10px 14px;background:rgba(255,255,255,.08)}}
-.tabs{position:relative;overflow:visible;flex-wrap:nowrap}.tabs>a{flex:0 0 auto}.tabs>a.ov{display:none}
+.tabs .ti{display:none}
+.tabs{position:relative;overflow:visible;flex-wrap:nowrap}
+@media(max-width:600px){.top .wrap{padding-block:10px}.top h1{font-size:17px}
+ .tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(6,1fr);gap:0;width:auto;margin:0;
+  padding:6px 4px calc(6px + env(safe-area-inset-bottom));background:var(--green);box-shadow:0 -1px 0 rgba(0,0,0,.25),0 -6px 18px rgba(0,0,0,.12)}
+ .tabs>a{flex-direction:column;gap:3px;padding:4px 0;min-height:52px;border-radius:12px;font-size:11px;font-weight:600;color:rgba(255,255,255,.78);background:none}
+ .tabs>a:hover{background:none}
+ .tabs .ti{display:block;width:44px;height:28px;padding:3px 10px;border-radius:999px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:background .2s}
+ .tabs>a[aria-current=page]{background:none;color:#fff}.tabs>a[aria-current=page] .ti{background:var(--lime);color:var(--green)}
+ .tabs>a.ov{display:flex}.tabmore,.tabmenu{display:none!important}
+ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+ .buyview,.mstage{top:52px!important}}
+.tabs>a{flex:0 0 auto}.tabs>a.ov{display:none}
 .tabmore{margin-left:auto;background:rgba(255,255,255,.08);color:#fff;border:0;border-radius:999px;min-width:48px;min-height:44px;font:700 18px/1 Inter,sans-serif;letter-spacing:1px;cursor:pointer}.tabmore[hidden]{display:none}.tabmore.on{background:var(--lime);color:var(--green)}
 .tabmenu{position:absolute;right:0;top:calc(100% + 6px);background:var(--green);border-radius:14px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.35);display:flex;flex-direction:column;min-width:170px;z-index:30}.tabmenu[hidden]{display:none}.tabmenu a{color:#fff;text-decoration:none;padding:12px 16px;border-radius:10px;font-weight:600;min-height:44px;display:flex;align-items:center}.tabmenu a:hover{background:#145247}
 
@@ -170,7 +181,7 @@ table.buy td.px{white-space:nowrap;text-align:right;font-variant-numeric:tabular
 <header class="top"><div class="wrap">
  <h1>Tableau de score <span>· v1</span></h1>
  <nav class="tabs" aria-label="Sections">
-  <a href="#vue3d" data-tab="vue3d">3D</a><a href="#fichiers" data-tab="fichiers">Fichiers</a><a href="#montage" data-tab="montage">Montage</a><a href="#achats" data-tab="achats">Achats</a><a href="#ecran" data-tab="ecran">Écran</a><a href="#infos" data-tab="infos">Infos</a>
+  <a href="#vue3d" data-tab="vue3d"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span>3D</span></a><a href="#fichiers" data-tab="fichiers"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg><span>Fichiers</span></a><a href="#montage" data-tab="montage"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5a4 4 0 0 0 4.9 4.9l-8.4 8.4a2 2 0 1 1-2.8-2.8l8.4-8.4a4 4 0 0 0-2.1-2.1z"/></svg><span>Montage</span></a><a href="#achats" data-tab="achats"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.5l2.2 11h10.6L20.5 8H6.6"/><circle cx="9" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg><span>Achats</span></a><a href="#ecran" data-tab="ecran"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M8 8h.01M12 8h.01M16 8h.01M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/></svg><span>Écran</span></a><a href="#infos" data-tab="infos"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg><span>Infos</span></a>
   <button class="tabmore" id="tabmore" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Autres onglets" hidden>…</button><div class="tabmenu" id="tabmenu" hidden></div>
  </nav>
 </div></header>
@@ -368,6 +379,7 @@ let onTab=()=>{};
 // onglets : ceux qui ne tiennent pas passent dans le menu « … » (l'onglet ouvert reste toujours visible)
 function fitTabs(){const nav=$('.tabs'),more=$('#tabmore'),menu=$('#tabmenu'),ls=[...nav.querySelectorAll(':scope>a')];
  ls.forEach(a=>a.classList.remove('ov'));more.hidden=true;menu.hidden=true;more.setAttribute('aria-expanded','false');
+ if(matchMedia('(max-width:600px)').matches){menu.innerHTML='';return}  // mobile : barre d'onglets en bas, tout tient
  if(nav.scrollWidth<=nav.clientWidth+1){menu.innerHTML='';more.classList.remove('on');return}
  more.hidden=false;for(let k=ls.length-1;k>=0&&nav.scrollWidth>nav.clientWidth+1;k--){if(ls[k].getAttribute('aria-current')==='page')continue;ls[k].classList.add('ov')}
  const hid=ls.filter(a=>a.classList.contains('ov'));menu.innerHTML=hid.map(a=>`<a href="${a.getAttribute('href')}" role="menuitem">${a.textContent}</a>`).join('')}
@@ -375,7 +387,8 @@ addEventListener('resize',()=>fitTabs());
 $('#tabmore').addEventListener('click',e=>{e.stopPropagation();const m=$('#tabmenu');m.hidden=!m.hidden;$('#tabmore').setAttribute('aria-expanded',!m.hidden)});
 document.addEventListener('click',e=>{if(!e.target.closest('#tabmenu'))$('#tabmenu').hidden=true;$('#tabmore').setAttribute('aria-expanded',!$('#tabmenu').hidden)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#tabmenu').hidden=true});
-function showTab(){let h=location.hash.slice(1);if(!TABS.includes(h))h='vue3d';
+let curTab='';
+function showTab(){let h=location.hash.slice(1);if(!TABS.includes(h))h='vue3d';if(curTab&&curTab!==h)scrollTo(0,0);curTab=h;
  TABS.forEach(t=>{$('#t-'+t).hidden=t!==h;$(`[data-tab="${t}"]`).setAttribute('aria-current',t===h?'page':'false')});
  fitTabs();
  onTab(h)}
