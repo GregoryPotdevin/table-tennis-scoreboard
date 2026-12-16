@@ -102,6 +102,7 @@ BLOCK_Z = REM_Z0 + REM_T + 0.2              # front of the bay block of the back
 REM_BX = CENTRE / 2 + CLR + rm.BTN_X        # x of a docked remote's button
 SLOT_H = rm.BEZEL + 1.5
 SLOT_EDGE = 1.2                             # white edge around the façade slots, track width
+SLOT_GAP = 3.0                              # blue gap between a slot's white edge and the outer border
 BADGE_R = 10.5                              # charging badge on the centre line, under the screen
 BOSS_X = W / 2 - WALL - me.BOSS_D / 2 + 0.5
 # screw bosses: two above the bay, two above the screen (out of the way of the arcade nuts)
@@ -267,7 +268,13 @@ def deco_white():
         x0, x1 = BADGE_R - 0.2, REM_BX - SLOT_H / 2 - 2.6
         track = CrossSection.square((x1 - x0, SLOT_EDGE)).translate((x0, BAY_MID - SLOT_EDGE / 2))
         track = track + CrossSection.circle(1.8, Q).translate((x1, BAY_MID))
-        deco += [track if sx > 0 else track.mirror((1, 0)), slot_cs(sx, SLOT_EDGE) - slot_cs(sx)]
+        # the slot's edge stops short of the outer border, with round ends
+        xe = W / 2 - 1.5 - 2.0 - SLOT_GAP
+        keep = CrossSection.square((2 * xe, H)).translate((-xe, 0))
+        rim = (slot_cs(sx, SLOT_EDGE) - slot_cs(sx)) ^ keep
+        for sy in (-1, 1):
+            rim = rim + CrossSection.circle(SLOT_EDGE / 2, Q).translate((sx * xe, BAY_MID + sy * (SLOT_H + SLOT_EDGE) / 2))
+        deco += [track if sx > 0 else track.mirror((1, 0)), rim]
     return union_cs(deco)
 
 
