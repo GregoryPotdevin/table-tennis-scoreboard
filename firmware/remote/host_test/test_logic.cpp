@@ -85,10 +85,19 @@ int main() {
     const uint8_t *b = (const uint8_t *)&m;
     CHECK(b[0] == 0 && b[1] == 1 && b[2] == 80);
     CHECK(sizeof(HelloMsg) == 2);
-    CHECK(sizeof(StatusMsg) == 4);
-    StatusMsg s{MSG_STATUS, 65, 1, 0};
+    CHECK(sizeof(StatusMsg) == 5);
+    StatusMsg s{MSG_STATUS, 65, 1, 0, BAY_RIGHT};
     const uint8_t *sb = (const uint8_t *)&s;
-    CHECK(sb[0] == 2 && sb[1] == 65 && sb[2] == 1 && sb[3] == 0);
+    CHECK(sb[0] == 2 && sb[1] == 65 && sb[2] == 1 && sb[3] == 0 && sb[4] == 2);
+
+    // bay: read only while docked, majority of the samples, undecided when they disagree
+    CHECK(bayFromSamples(true, 8, 8) == BAY_LEFT);
+    CHECK(bayFromSamples(true, 7, 8) == BAY_LEFT);
+    CHECK(bayFromSamples(true, 0, 8) == BAY_RIGHT);
+    CHECK(bayFromSamples(true, 2, 8) == BAY_RIGHT);
+    CHECK(bayFromSamples(true, 4, 8) == BAY_UNKNOWN);
+    CHECK(bayFromSamples(false, 8, 8) == BAY_UNKNOWN);
+    CHECK(bayFromSamples(true, 0, 0) == BAY_UNKNOWN);
 
     // docked status reporting
     CHECK(!shouldSendDockedStatus(1000, false, false, false, false, 80, 80, 0, false));

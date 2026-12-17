@@ -61,7 +61,7 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 | 1 | short USB-C cable with an angled plug, cut | connector → board, no soldering on the charger |
 | 8 | neodymium magnets Ø8 × 1 mm | four stacks of 2 in the back, two near each end |
 | 4 | M2 × 8 countersunk self-tapping screws | must sit flush (0.2 mm clearance in the bay) |
-| 1 | NPN transistor (S8050 or 2N2222), 1 kΩ and 100 kΩ resistors | drives the button LED |
+| 1 | NPN transistor (S8050 or 2N2222), 2 × 1 kΩ and 1 × 100 kΩ resistors | drives the button LED; the second 1 kΩ for the bay pin |
 | 3 + 1 | 1 MΩ resistors + one 680 kΩ, two 100 nF capacitors | battery level, plug detection |
 
 **Optional**
@@ -76,7 +76,7 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 
 1. **Façade magnets.** Glue one Ø8 × 1 magnet into each seat on the front of the body and one into each pocket behind the façade, 0.1 mm below the surface (the hole behind each body seat lets you push out a magnet glued the wrong way). All body magnets with the same pole facing forward, all façade magnets with the opposite pole facing back: check with a loose magnet before the glue sets.
 2. **Top buttons, pre-wired.** First solder (or crimp spade connectors) ~30 cm wires. Arcade button: yellow on one switch terminal, black on the other, red on the LED +, and a short bridge from the LED − to the black terminal. Mini button: grey on one terminal, black on the other. Snap the arcade buttons into the top edge, screw in the mini buttons: undo on the left, reset on the right (seen from the front). The wires hang inside the body until step 8.
-3. **Charging connectors.** On the flat half of each connector, bridge the two middle pins (5 V) and the two outer pins (GND), then solder 2 wires of ~25 cm: orange to 5 V, black to GND. Body face down, bay towards you: feed the wires through the connector's pocket from the bay side into the 4 mm vertical channel in the middle of the block, then push them up: they come out above the bay ceiling, inside the body. Pull them gently while pushing the connector into its pocket, flush with the block, then glue it (gel superglue). The 4 wires wait for step 8.
+3. **Charging connectors.** On the flat half of each connector, bridge the two middle pins (5 V), then solder 2 wires of ~25 cm: orange to 5 V, black to GND. **Left bay** (seen from the front): bridge the two outer pins and solder the black wire to them. **Right bay**: solder the black wire to the outer pin away from the façade only, and leave the outer pin towards the façade free: that is how a remote knows which bay it charges in (and so which side it scores for). Body face down, bay towards you: feed the wires through the connector's pocket from the bay side into the 4 mm vertical channel in the middle of the block, then push them up: they come out above the bay ceiling, inside the body. Pull them gently while pushing the connector into its pocket, flush with the block, then glue it (gel superglue). The 4 wires wait for step 8.
 4. **Screen filter.** Body face down: the filter goes to the bottom of the guide frame, white side against the face, grid notches towards you.
 5. **Panels.** First chain them on the table: each panel's output to the next one's input (DOUT → DIN, 5 V, GND; the supplied 3-pin leads or 3 wires of 10 cm), 1 → 2 → 3 → 4. On panel 1's input, solder 3 wires of ~30 cm: green on DIN, red (0.5 mm²) on 5 V, black (0.5 mm²) on GND. Then lay them in, LEDs towards the grid. Chain order, seen from the front: 1 bottom right (bottom left with the body face down), 2 bottom left, 3 top right, 4 top left.
 6. **Foam & kickstand.** Stick a pad on each of the 4 pillars of the back. Glue 2 Ø8 × 1 magnets into the kickstand crossbar and 2 matching magnets into the back recess, then fit the kickstand with 2 M3 × 14 screws from the outside of the hinge lugs (before mounting the power board). Then the USB-C module: solder 2 × 0.5 mm² wires of ~25 cm (red 5 V, black GND), lay them in the groove above its pocket and glue it at the top of the tunnel in the bay block, socket down (epoxy preferred: every unplug pulls on it). The wires leave the top of the block; when closing, they drop into the notch in the bay ceiling.
@@ -120,7 +120,7 @@ Everything goes through the **power board**, a 40 × 60 mm perfboard screwed on 
 | undo | 2 | GPIO 7 and GND (also swaps starting server at 0–0) |
 | reset | 2 | GPIO 10 and GND (short tap cycles brightness, hold 2 s resets match, hold at boot enters Wi-Fi OTA) |
 | buzzer (optional) | 2 | passive piezo between GPIO 3 and GND (safe to omit) |
-| charging connectors ×2 | 2 each | at the connector, bridge the two middle pins (5 V) and the two outer pins (GND). 5 V → its 0.75 A fuse → 5 V rail; GND → GND rail |
+| charging connectors ×2 | 2 each | at the connector, bridge the two middle pins (5 V). Left bay: both outer pins → GND; right bay: only the outer pin away from the façade → GND, the one towards the façade stays free (bay identification). 5 V → its 0.75 A fuse → 5 V rail; GND → GND rail |
 
 The C3 Mini is powered through its 5V pin. **Unplug the charger before flashing it over USB**, or the computer's 5 V and the charger's are tied together.
 
@@ -132,7 +132,8 @@ The C3 Mini is powered through its 5V pin. **Unplug the charger before flashing 
 | button LED | GPIO 25 | LED + to battery +. LED − to the NPN collector, emitter to GND. Base ← 1 kΩ ← GPIO 25; 100 kΩ from base to GND |
 | plug detection | GPIO 33 | connector 5 V → 680 kΩ → GPIO 33 → 1 MΩ → GND, 100 nF across |
 | battery level | GPIO 35 | battery + → 1 MΩ → GPIO 35 → 1 MΩ → GND, 100 nF across |
-| charging | USB-C | connector GND / 5 V / 5 V / GND → cut USB-C cable (red 5 V, black GND) plugged into the board |
+| charging | USB-C | connector 5 V / 5 V and the outer pin away from the face (GND) → cut USB-C cable (red 5 V, black GND) plugged into the board |
+| bay | GPIO 26 | the connector's outer pin on the face side → 1 kΩ → GPIO 26 (internal pull-up). Tied to GND in the left bay, free in the right one: the remote reports its bay, and the scoreboard gives it that side |
 
 A "5 V" LED has its resistor built in and is dimmer at 3.7–4.2 V. Try it on the battery before closing; if it is too pale, replace its resistor with 47 Ω.
 
@@ -141,6 +142,8 @@ Button LED behaviour (`firmware/remote/`):
 - docked and full (≥ 4.15 V): steady;
 - taken out: on for 5 s (plus a hello message), then the remote sleeps;
 - each press: one flash when the scoreboard got it, three quick flashes when it did not, followed by two slow blinks when the battery is below 20 %.
+
+**Which remote is which side**: the one charging in the left bay scores for the left side. Swap them between the bays and the scoreboard swaps their sides (an arrow in the player's colour points to the docked remote's new side, with a beep); it remembers the choice when unplugged. A remote on older firmware reports no bay: the sides then stay as they are (by default, the first MAC in `firmware/scoreboard/src/main.cpp` on the left).
 
 > **Power**: 256 LEDs at full white can draw ~15 A. The firmware limits them to 1.7 A with `FastLED.setMaxPowerInVoltsAndMilliamps(5, 1700)`: with both remotes charging (~0.6 A each) the total stays under the charger's 3 A.
 

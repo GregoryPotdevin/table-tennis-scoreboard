@@ -4,6 +4,7 @@
 //   scoreboard got it: one flash, or three quick flashes. Battery low: two slow blinks after.
 // - Docked in the case (plug detection on GPIO 33): stays awake on the case's 5 V,
 //   the LED breathes while charging and stays on once charged.
+//   It tells the scoreboard which bay it is in (GPIO 26): the bay decides its side of the table.
 // - Taken out of the bay: LED on for 5 s, a hello message, then deep sleep.
 // - Undocked and idle for 2 s: deep sleep. The button (GPIO 27) or docking (GPIO 33) wakes it.
 //
@@ -24,6 +25,7 @@ using namespace remote;
 #define PIN_LED 25      // NPN base through 1 k; 100 k to GND keeps the LED off in deep sleep
 #define PIN_DOCK 33     // connector 5 V -> 680 k -> pin -> 1 M -> GND
 #define PIN_BATT 35     // battery + -> 1 M -> pin -> 1 M -> GND (ADC1: readable with the radio on)
+#define PIN_BAY 26      // connector's face-side outer pin -> 1 k -> pin (pull-up): GND in the left bay
 #define LED_CH 0
 // #define DEBUG
 
@@ -49,6 +51,7 @@ uint32_t lastActivity = 0, undockedAt = 0, blinkAt = 0, lastSend = 0, lastBattRe
 uint32_t lastStatusSend = 0;
 bool hasSentStatus = false, lastSentCharged = false;
 uint8_t lastSentBattPct = 255;
+uint8_t lastSentBay = BAY_UNKNOWN;
 bool undockShown = false;
 Blink blink = Blink::None;
 
@@ -112,8 +115,18 @@ void sendHello() {
     lastSend = millis();
 }
 
-void sendStatus(bool isDockedNow, bool isChargedNow) {
-    StatusMsg m{MSG_STATUS, battPct, (uint8_t)isDockedNow, (uint8_t)isChargedNow};
+uint8_t readBay(bool isDockedNow) {
+    int low = 0;
+    const int n = 8;
+    for (int i = 0; i < n; i++) {
+        if (digitalRead(PIN_BAY) == LOW) low++;
+        delayMicroseconds(500);
+    }
+    return bayFromSamples(isDockedNow, low, n);
+}
+
+void sendStatus(bool isDockedNow, bool isChargedNow, uint8_t bay) {
+    StatusMsg m{MSG_STATUS, battPct, (uint8_t)isDockedNow, (uint8_t)isChargedNow, bay};
     if (esp_now_send(scoreboardMac, (uint8_t *)&m, sizeof(m)) == ESP_OK) {
         queuedSeq++;
     }
@@ -123,6 +136,7 @@ void sendStatus(bool isDockedNow, bool isChargedNow) {
     hasSentStatus = true;
     lastSentCharged = isChargedNow;
     lastSentBattPct = battPct;
+    lastSentBay = bay;
 }
 
 void setLed(uint8_t level) { ledcWrite(LED_CH, level); }
@@ -149,6 +163,7 @@ void setup() {
     // Release GPIO 27 from the RTC IO mux after ext0 deep-sleep wake-up before digitalRead()
     rtc_gpio_deinit(GPIO_NUM_27);
     pinMode(PIN_BUTTON, INPUT_PULLUP);
+    pinMode(PIN_BAY, INPUT_PULLUP);
     analogSetPinAttenuation(PIN_DOCK, ADC_11db);
     analogSetPinAttenuation(PIN_BATT, ADC_11db);
     ledcSetup(LED_CH, 5000, 8);
@@ -172,7 +187,7 @@ void setup() {
         sendButton(true, true);
         pressed = true;
     } else if (docked) {
-        sendStatus(true, battMv >= BATT_DONE_MV);
+        sendStatus(true, battMv >= BATT_DONE_MV, readBay(true));
     }
 }
 
@@ -186,6 +201,7 @@ void loop() {
         undockedAt = now;
         undockShown = true;
         hasSentStatus = false;
+        lastSentBay = BAY_UNKNOWN;
         sendHello();
         lastActivity = now;
     }
@@ -197,10 +213,13 @@ void loop() {
     if (now - lastBattRead > 10000 && now - lastSend > 50) readBattery();
 
     // report docked battery level on dock, on change, and every DOCK_STATUS_INTERVAL_MS
+    // and as soon as the bay is read differently (the contacts settle while it slides in)
     bool charged = docked && battMv >= BATT_DONE_MV;
+    uint8_t bay = docked ? readBay(true) : BAY_UNKNOWN;
     if (shouldSendDockedStatus(now, docked, prevDocked, charged, lastSentCharged, battPct,
-                               lastSentBattPct, lastStatusSend, hasSentStatus)) {
-        sendStatus(docked, charged);
+                               lastSentBattPct, lastStatusSend, hasSentStatus) ||
+        (docked && bay != BAY_UNKNOWN && bay != lastSentBay)) {
+        sendStatus(docked, charged, bay);
     }
 
     // button (debounced): send on each change, and every 250 ms while held

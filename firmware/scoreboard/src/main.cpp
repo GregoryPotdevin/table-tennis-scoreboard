@@ -14,6 +14,7 @@
 #include "position.h"
 #include "power_manager.h"
 #include "remote_battery.h"
+#include "remote_sides.h"
 #include "scoreboard.h"
 #include "tt_game.h"
 
@@ -27,6 +28,7 @@ RemoteBatteryTracker remoteBattery;
 AnimationState anim;
 Buzzer buzzer;
 Preferences prefs;
+RemoteSides remoteSides;   // which remote scores for which side (set by the bay it charges in)
 
 FrameBuffer<16> ledBuffer;
 
@@ -121,6 +123,7 @@ void setup() {
 
     prefs.begin("ttsb", false);
     uint8_t savedBrightness = prefs.getUChar("bright", 0);
+    remoteSides.leftRemote = prefs.getUChar("lremote", 0) & 1;
     uint32_t now = millis();
     powerManager.begin(savedBrightness, now);
     scoreboard.setBrightness(powerManager.targetBrightness());
@@ -236,6 +239,8 @@ void setupButtons() {
     rightWirelessButton.onLongPressed(onUndoPressed, REMOTE_UNDO_HOLD_MS);
 }
 
+// The two remotes (their MACs are printed on their serial port at start-up). Which one scores
+// for which side is decided by the bay it charges in (see remote_sides.h), and remembered.
 uint8_t button1Mac[] = {0xf8, 0xb3, 0xb7, 0x7c, 0x20, 0xb0};
 uint8_t button2Mac[] = {0xf8, 0xb3, 0xb7, 0x7c, 0x36, 0x00};
 
@@ -255,25 +260,26 @@ struct RxSlot {
     uint8_t statusBatt = 100;
     bool statusDocked = false;
     bool statusCharged = false;
+    uint8_t statusBay = REMOTE_BAY_UNKNOWN;
 };
 
 portMUX_TYPE rxMux = portMUX_INITIALIZER_UNLOCKED;
-RxSlot rxSlots[2];
+RxSlot rxSlots[2];   // one per remote (not per side: loop() maps a remote to its side)
 
 void OnDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
     if (len < 2) return;
 
-    int side = -1;
+    int remote = -1;
     if (memcmp(mac_addr, button1Mac, sizeof(button1Mac)) == 0) {
-        side = SIDE_LEFT;
+        remote = 0;
     } else if (memcmp(mac_addr, button2Mac, sizeof(button2Mac)) == 0) {
-        side = SIDE_RIGHT;
+        remote = 1;
     }
-    if (side < 0) return;
+    if (remote < 0) return;
 
     uint8_t type = incomingData[0];
     portENTER_CRITICAL(&rxMux);
-    RxSlot &slot = rxSlots[side];
+    RxSlot &slot = rxSlots[remote];
     if (type == MSG_TYPE_BUTTON_STATE && len >= 2) {
         bool isPressed = incomingData[1] != 0;
         slot.pressed = isPressed;
@@ -290,6 +296,7 @@ void OnDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
         slot.statusBatt = incomingData[1];
         slot.statusDocked = incomingData[2] != 0;
         slot.statusCharged = incomingData[3] != 0;
+        slot.statusBay = len >= 5 ? incomingData[4] : REMOTE_BAY_UNKNOWN;
         slot.statusMsg = true;
     }
     portEXIT_CRITICAL(&rxMux);
@@ -381,16 +388,34 @@ void loop() {
     // Drain ESP-NOW messages recorded by OnDataRecv
     RxSlot pending[2];
     portENTER_CRITICAL(&rxMux);
-    for (int side = 0; side < 2; side++) {
-        pending[side] = rxSlots[side];
-        rxSlots[side] = RxSlot{};
+    for (int r = 0; r < 2; r++) {
+        pending[r] = rxSlots[r];
+        rxSlots[r] = RxSlot{};
     }
     portEXIT_CRITICAL(&rxMux);
 
     WirelessButton *wireless[2] = {&leftWirelessButton, &rightWirelessButton};
-    for (int i = 0; i < 2; i++) {
-        Side side = (Side)i;
-        const RxSlot &slot = pending[i];
+
+    // A remote docked in the other bay: the two remotes swap sides
+    for (int r = 0; r < 2; r++) {
+        const RxSlot &slot = pending[r];
+        if (slot.statusMsg && slot.statusDocked && remoteSides.onDocked(r, slot.statusBay)) {
+            prefs.putUChar("lremote", remoteSides.leftRemote);
+            remoteBattery.swapSides();
+            leftWirelessButton.cancelPress();
+            rightWirelessButton.cancelPress();
+            Side side = remoteSides.sideOf(r);
+            powerManager.wake(now);
+            anim.start(AnimType::RemoteSide, now, ANIM_REMOTE_SIDE_MS, side | (game.player(side) << 1));
+            buzzer.play(SoundEffect::ServerSwap, now);
+            mustRefresh = true;
+        }
+    }
+
+    for (int r = 0; r < 2; r++) {
+        Side side = remoteSides.sideOf(r);
+        int i = side;
+        const RxSlot &slot = pending[r];
 
         if (slot.helloMsg) {
             remoteBattery.onHelloMsg(side, slot.helloBatt, now);

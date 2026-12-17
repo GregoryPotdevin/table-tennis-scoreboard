@@ -6,6 +6,7 @@
 //   - SideSwap: opposing coloured chevrons sliding across to cue end change
 //   - Victory: golden crown + winner-coloured firework bursts
 //   - Brightness: sun icon + 3-level bar
+//   - RemoteSide: an arrow towards the side a remote now scores for (docked in that bay)
 //   - Reset hold progress bar & OTA status screen
 
 #include <stdint.h>
@@ -14,12 +15,13 @@
 #include "frame_buffer.h"
 #include "led_screen.h"
 
-enum class AnimType : uint8_t { None, Startup, SideSwap, Victory, Brightness };
+enum class AnimType : uint8_t { None, Startup, SideSwap, Victory, Brightness, RemoteSide };
 
 static constexpr uint32_t ANIM_STARTUP_MS = 2800;
 static constexpr uint32_t ANIM_SIDE_SWAP_MS = 900;
 static constexpr uint32_t ANIM_VICTORY_MS = 3600;
 static constexpr uint32_t ANIM_BRIGHTNESS_MS = 1200;
+static constexpr uint32_t ANIM_REMOTE_SIDE_MS = 1200;
 
 struct AnimationState {
     AnimType type = AnimType::None;
@@ -319,6 +321,30 @@ inline void renderBrightnessOverlay(FrameBuffer<16> &b, uint8_t level) {
     }
 }
 
+// ------------------------------------------------------------------ Remote side
+// A remote was docked in the other bay: the two remotes swap sides. A thick arrow in the
+// player's colour slides twice towards the side the docked remote now scores for.
+// param: side (0 left, 1 right) | player << 1
+inline void renderRemoteSideAnim(FrameBuffer<16> &b, uint32_t elapsedMs, int param) {
+    b.clear();
+    int side = param & 1;
+    Color c = LED_PLAYER_COLORS[(param >> 1) & 1];
+    uint32_t t = elapsedMs % 600;
+    int shift = (int)(t * 3 / 600);                       // 0, 1, 2: slides towards the edge
+    uint8_t lvl = t < 450 ? 255 : (uint8_t)(255 - (t - 450) * 255 / 150);
+    Color cc = animScale(c, lvl, 255);
+    int x0 = 4 - shift;                                    // arrow tip, pointing left
+    for (int i = 0; i < 5; i++) {                          // head
+        for (int y = 7 - i; y <= 8 + i; y++) {
+            int x = x0 + i;
+            animPutPixel(b, side == 0 ? x : 15 - x, y, cc);
+        }
+    }
+    for (int x = x0 + 5; x <= x0 + 10; x++) {              // shaft
+        for (int y = 6; y <= 9; y++) animPutPixel(b, side == 0 ? x : 15 - x, y, cc);
+    }
+}
+
 // ------------------------------------------------------------------ Reset hold bar
 // Progressive orange -> red bar on row 15 while holding the reset button.
 inline void drawResetHoldBar(FrameBuffer<16> &b, uint32_t heldMs, uint32_t targetMs) {
@@ -395,6 +421,9 @@ inline void renderAnimation(FrameBuffer<16> &b, const AnimationState &anim, uint
             break;
         case AnimType::Brightness:
             renderBrightnessOverlay(b, (uint8_t)anim.param);
+            break;
+        case AnimType::RemoteSide:
+            renderRemoteSideAnim(b, el, anim.param);
             break;
         case AnimType::None:
             break;

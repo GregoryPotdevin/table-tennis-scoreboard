@@ -34,6 +34,13 @@ class RemoteBatteryTracker {
    public:
     RemoteBatteryState sides[2];
 
+    // the remotes swapped sides: their battery states follow them
+    void swapSides() {
+        RemoteBatteryState t = sides[0];
+        sides[0] = sides[1];
+        sides[1] = t;
+    }
+
     void onButtonMsg(Side side, bool hasBattery, uint8_t pct, uint32_t now) {
         RemoteBatteryState &s = sides[side];
         s.lastSeenMs = now;

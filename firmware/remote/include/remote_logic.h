@@ -88,6 +88,7 @@ inline bool maySleep(uint32_t now, bool docked, bool pressed, uint32_t lastActiv
 // ------------------------------------------------------------------ messages
 // Byte 0: type. The scoreboard reads bytes 0-1 of a button message and ignores unknown
 // types, so the battery byte, hello and status messages remain backward-compatible.
+// A status message without its 5th byte (bay) leaves the remotes' sides as they are.
 enum MessageType : uint8_t { MSG_BUTTON_STATE = 0, MSG_HELLO = 1, MSG_STATUS = 2 };
 
 struct __attribute__((packed)) ButtonMsg {
@@ -106,7 +107,22 @@ struct __attribute__((packed)) StatusMsg {
     uint8_t battery;   // % (0..100)
     uint8_t docked;    // 1 if docked on 5 V, 0 if undocked
     uint8_t charged;   // 1 if docked and battery >= BATT_DONE_MV
+    uint8_t bay;       // BAY_LEFT / BAY_RIGHT: the bay it charges in (BAY_UNKNOWN if not docked)
 };
+
+// ------------------------------------------------------------------ bay
+// The connector's outer pin on the face side tells the bays apart: in the left bay (seen from
+// the front) the case ties it to GND, in the right bay it is left free. The remote reads it
+// through 1 k with its pull-up: low -> left, high -> right. It is read only while docked.
+enum Bay : uint8_t { BAY_UNKNOWN = 0, BAY_LEFT = 1, BAY_RIGHT = 2 };
+
+// lowReads of n samples of the bay pin read low (contacts may bounce while it slides in)
+inline uint8_t bayFromSamples(bool docked, int lowReads, int n) {
+    if (!docked || n <= 0) return BAY_UNKNOWN;
+    if (lowReads * 4 >= n * 3) return BAY_LEFT;
+    if (lowReads * 4 <= n) return BAY_RIGHT;
+    return BAY_UNKNOWN;
+}
 
 const uint32_t DOCK_STATUS_INTERVAL_MS = 5000;  // keepalive while docked
 

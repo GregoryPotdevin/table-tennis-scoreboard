@@ -5,6 +5,7 @@
 //   - RemoteBatteryTracker docked bars, charging pulse, undocked low-battery red dot
 //   - Animations (startup, side swap, victory, brightness overlay, reset bar, OTA)
 //   - BuzzerScheduler melodies
+//   - RemoteSides: the bay a remote charges in decides its side
 #include <cstdio>
 
 #include "WirelessButton.h"
@@ -13,6 +14,7 @@
 #include "led_screen.h"
 #include "power_manager.h"
 #include "remote_battery.h"
+#include "remote_sides.h"
 #include "tt_game.h"
 
 static int fails = 0;
@@ -269,6 +271,43 @@ static void testAnimations() {
     CHECK(!st.active(100 + ANIM_STARTUP_MS));
 }
 
+static void testRemoteSides() {
+    RemoteSides rs;
+    CHECK(rs.sideOf(0) == SIDE_LEFT && rs.sideOf(1) == SIDE_RIGHT);   // default
+    CHECK(!rs.onDocked(0, REMOTE_BAY_LEFT));                         // already there
+    CHECK(!rs.onDocked(1, REMOTE_BAY_RIGHT));
+    CHECK(!rs.onDocked(0, REMOTE_BAY_UNKNOWN));                      // old remote firmware
+    CHECK(!rs.onDocked(2, REMOTE_BAY_LEFT));                         // unknown remote
+    CHECK(rs.onDocked(0, REMOTE_BAY_RIGHT));                         // remote 0 into the right bay
+    CHECK(rs.sideOf(0) == SIDE_RIGHT && rs.sideOf(1) == SIDE_LEFT);
+    CHECK(!rs.onDocked(1, REMOTE_BAY_LEFT));                         // consistent: nothing to do
+    CHECK(rs.onDocked(1, REMOTE_BAY_RIGHT));                         // and back
+    CHECK(rs.sideOf(1) == SIDE_RIGHT);
+
+    // battery states follow the remotes
+    RemoteBatteryTracker t;
+    t.onStatusMsg(SIDE_LEFT, 30, true, false, 1000);
+    t.onStatusMsg(SIDE_RIGHT, 90, true, false, 1000);
+    t.swapSides();
+    CHECK(t.sides[SIDE_LEFT].percent == 90 && t.sides[SIDE_RIGHT].percent == 30);
+
+    // the arrow points to the side: tip and head on that side, nothing beyond the tip
+    FrameBuffer<16> b;
+    b.init();
+    auto lit = [&](int x, int y) {
+        Color c = b.nextBuffer[y * 16 + x];
+        return c.r || c.g || c.b;
+    };
+    renderRemoteSideAnim(b, 0, SIDE_LEFT | (1 << 1));
+    CHECK(lit(4, 7) && !lit(3, 7) && lit(8, 3) && lit(12, 7));   // tip at x=4, head up to row 3
+    CHECK(b.nextBuffer[7 * 16 + 4].b > 200);                     // blue player
+    renderRemoteSideAnim(b, 0, SIDE_RIGHT);
+    CHECK(lit(11, 7) && !lit(12, 7) && lit(7, 3) && lit(3, 7));
+    CHECK(b.nextBuffer[7 * 16 + 11].r > 200);                    // red player
+    renderRemoteSideAnim(b, 400, SIDE_LEFT);                     // slides towards the edge
+    CHECK(lit(2, 7));
+}
+
 static void testBuzzer() {
     BuzzerScheduler bz;
     CHECK(bz.currentFreq(0) == 0);
@@ -300,6 +339,7 @@ int main() {
     testBatteryOverlay();
     testAnimations();
     testBuzzer();
+    testRemoteSides();
 
     std::printf(fails ? "\n%d FAILED\n" : "\nall feature tests passed\n", fails);
     return fails ? 1 : 0;
