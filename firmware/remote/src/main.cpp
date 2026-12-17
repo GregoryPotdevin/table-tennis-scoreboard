@@ -4,13 +4,15 @@
 //   scoreboard got it: one flash, or three quick flashes. Battery low: two slow blinks after.
 // - Docked in the case (plug detection on GPIO 33): stays awake on the case's 5 V,
 //   the LED breathes while charging and stays on once charged.
-//   It tells the scoreboard which bay it is in (GPIO 26): the bay decides its side of the table.
+//   It tells the scoreboard which bay it is in (GPIO 26): the bay decides its side of the table,
+//   and docking pairs it with the scoreboard (no MAC address to type, see remote_logic.h).
 // - Taken out of the bay: LED on for 5 s, a hello message, then deep sleep.
 // - Undocked and idle for 2 s: deep sleep. The button (GPIO 27) or docking (GPIO 33) wakes it.
 //
 // The LED logic lives in include/remote_logic.h and is tested on a computer: host_test/run.sh.
 // Written for the Arduino-ESP32 core 2.x (PlatformIO's espressif32 platform).
 #include <Arduino.h>
+#include <Preferences.h>
 #include <WiFi.h>
 #include <esp_now.h>
 
@@ -29,10 +31,15 @@ using namespace remote;
 #define LED_CH 0
 // #define DEBUG
 
-// The scoreboard's MAC address (printed on serial at scoreboard start-up).
-uint8_t scoreboardMac[] = {0xA0, 0x85, 0xE3, 0x4D, 0xD6, 0xDC};
-
-esp_now_peer_info_t peerInfo;
+// The scoreboard's MAC address, learnt from its pair ack the first time the remote is docked
+// (kept in flash). Until then, and always while docked, messages go out as broadcasts.
+const uint8_t broadcastMac[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+uint8_t scoreboardMac[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+bool paired = false;
+Preferences prefs;
+// pair ack seen by the receive callback (Wi-Fi task), applied in loop()
+volatile bool ackSeen = false;
+uint8_t ackMac[6];
 
 // state shared with the send callback (Wi-Fi task): match each press by sequence number
 // so an earlier sendHello() or a quick release packet cannot overwrite the press result
@@ -65,16 +72,45 @@ void onSent(const uint8_t *mac, esp_now_send_status_t status) {
     }
 }
 
+void addPeer(const uint8_t *mac) {
+    if (esp_now_is_peer_exist(mac)) return;
+    esp_now_peer_info_t p = {};
+    memcpy(p.peer_addr, mac, 6);
+    p.channel = 0;
+    p.encrypt = false;
+    esp_now_add_peer(&p);
+}
+
+void onRecv(const uint8_t *mac, const uint8_t *data, int len) {
+    if (!isPairAck(data, len) || ackSeen) return;
+    memcpy(ackMac, mac, 6);
+    ackSeen = true;
+}
+
 void setupEspNow() {
     WiFi.mode(WIFI_STA);
     WiFi.disconnect();
     if (esp_now_init() != ESP_OK) return;
-    memcpy(peerInfo.peer_addr, scoreboardMac, 6);
-    peerInfo.channel = 0;
-    peerInfo.encrypt = false;
-    esp_now_add_peer(&peerInfo);
+    addPeer(broadcastMac);
+    if (paired) addPeer(scoreboardMac);
     esp_now_register_send_cb(onSent);
+    esp_now_register_recv_cb(onRecv);
 }
+
+// a pair ack arrived: remember that scoreboard (only written when it changes)
+void applyPairAck() {
+    if (!ackSeen) return;
+    if (!paired || memcmp(ackMac, scoreboardMac, 6) != 0) {
+        memcpy(scoreboardMac, ackMac, 6);
+        paired = true;
+        addPeer(scoreboardMac);
+        prefs.putBytes("sb", scoreboardMac, 6);
+    }
+    ackSeen = false;
+}
+
+// presses and hellos: to the scoreboard once known (its ack gives the press flash), else broadcast
+const uint8_t *dest() { return paired ? scoreboardMac : broadcastMac; }
 
 uint32_t readMv(int pin, int n = 8) {
     uint32_t s = 0;
@@ -97,7 +133,7 @@ void sendButton(bool isPressed, bool newPress) {
         pressSeq = nextSeq;
         awaitingPress = true;
     }
-    if (esp_now_send(scoreboardMac, (uint8_t *)&m, sizeof(m)) == ESP_OK) {
+    if (esp_now_send(dest(), (uint8_t *)&m, sizeof(m)) == ESP_OK) {
         queuedSeq = nextSeq;
     } else if (newPress) {
         pressSeq = 0;
@@ -109,7 +145,7 @@ void sendButton(bool isPressed, bool newPress) {
 
 void sendHello() {
     HelloMsg m{MSG_HELLO, battPct};
-    if (esp_now_send(scoreboardMac, (uint8_t *)&m, sizeof(m)) == ESP_OK) {
+    if (esp_now_send(dest(), (uint8_t *)&m, sizeof(m)) == ESP_OK) {
         queuedSeq++;
     }
     lastSend = millis();
@@ -127,7 +163,8 @@ uint8_t readBay(bool isDockedNow) {
 
 void sendStatus(bool isDockedNow, bool isChargedNow, uint8_t bay) {
     StatusMsg m{MSG_STATUS, battPct, (uint8_t)isDockedNow, (uint8_t)isChargedNow, bay};
-    if (esp_now_send(scoreboardMac, (uint8_t *)&m, sizeof(m)) == ESP_OK) {
+    // broadcast: whichever scoreboard it is docked in hears it, and pairs with it
+    if (esp_now_send(broadcastMac, (uint8_t *)&m, sizeof(m)) == ESP_OK) {
         queuedSeq++;
     }
     uint32_t now = millis();
@@ -170,6 +207,9 @@ void setup() {
     ledcAttachPin(PIN_LED, LED_CH);
     setLed(0);
 
+    prefs.begin("ttrm", false);
+    paired = prefs.getBytes("sb", scoreboardMac, 6) == 6;
+    if (!paired) memcpy(scoreboardMac, broadcastMac, 6);
     readBattery();   // before the radio starts: no voltage dip
     docked = isDocked(readMv(PIN_DOCK));
     setupEspNow();
@@ -193,6 +233,7 @@ void setup() {
 
 void loop() {
     uint32_t now = millis();
+    applyPairAck();
 
     // docking
     bool prevDocked = docked;

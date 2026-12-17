@@ -90,6 +90,12 @@ int main() {
     const uint8_t *sb = (const uint8_t *)&s;
     CHECK(sb[0] == 2 && sb[1] == 65 && sb[2] == 1 && sb[3] == 0 && sb[4] == 2);
 
+    // pair ack from the scoreboard
+    const uint8_t ack[3] = {3, 'T', 'S'}, bad[3] = {3, 'T', 'X'};
+    CHECK(isPairAck(ack, 3));
+    CHECK(!isPairAck(bad, 3));
+    CHECK(!isPairAck(ack, 2));
+
     // bay: read only while docked, majority of the samples, undecided when they disagree
     CHECK(bayFromSamples(true, 8, 8) == BAY_LEFT);
     CHECK(bayFromSamples(true, 7, 8) == BAY_LEFT);

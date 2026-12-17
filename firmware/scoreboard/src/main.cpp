@@ -14,7 +14,7 @@
 #include "position.h"
 #include "power_manager.h"
 #include "remote_battery.h"
-#include "remote_sides.h"
+#include "remote_pairing.h"
 #include "scoreboard.h"
 #include "tt_game.h"
 
@@ -28,7 +28,7 @@ RemoteBatteryTracker remoteBattery;
 AnimationState anim;
 Buzzer buzzer;
 Preferences prefs;
-RemoteSides remoteSides;   // which remote scores for which side (set by the bay it charges in)
+RemotePairing pairing;   // the remotes' MACs and sides, learnt when they dock (see remote_pairing.h)
 
 FrameBuffer<16> ledBuffer;
 
@@ -74,6 +74,7 @@ bool mustRefresh = false;
 void setupButtons();
 void setupWireless();
 void setupEspNow();
+void sendPairAck(const uint8_t *mac);
 
 // Wake from auto-sleep. Returns true if the screen was completely off
 // (so the wake press can be consumed without scoring or undoing).
@@ -123,7 +124,10 @@ void setup() {
 
     prefs.begin("ttsb", false);
     uint8_t savedBrightness = prefs.getUChar("bright", 0);
-    remoteSides.leftRemote = prefs.getUChar("lremote", 0) & 1;
+    uint8_t savedPairing[RemotePairing::SAVED_SIZE] = {};
+    if (prefs.getBytes("remotes", savedPairing, sizeof(savedPairing)) == sizeof(savedPairing)) {
+        pairing.load(savedPairing);
+    }
     uint32_t now = millis();
     powerManager.begin(savedBrightness, now);
     scoreboard.setBrightness(powerManager.targetBrightness());
@@ -239,14 +243,12 @@ void setupButtons() {
     rightWirelessButton.onLongPressed(onUndoPressed, REMOTE_UNDO_HOLD_MS);
 }
 
-// The two remotes (their MACs are printed on their serial port at start-up). Which one scores
-// for which side is decided by the bay it charges in (see remote_sides.h), and remembered.
-uint8_t button1Mac[] = {0xf8, 0xb3, 0xb7, 0x7c, 0x20, 0xb0};
-uint8_t button2Mac[] = {0xf8, 0xb3, 0xb7, 0x7c, 0x36, 0x00};
-
 // ESP-NOW messages arrive in the Wi-Fi task, while loop() runs on its own:
 // the callback only records them under rxMux, loop() applies them to the game.
 struct RxSlot {
+    bool used = false;
+    uint8_t mac[6] = {};
+
     bool buttonMsg = false;
     bool pressed = false;
     bool pressEdge = false;
@@ -264,22 +266,26 @@ struct RxSlot {
 };
 
 portMUX_TYPE rxMux = portMUX_INITIALIZER_UNLOCKED;
-RxSlot rxSlots[2];   // one per remote (not per side: loop() maps a remote to its side)
+const int RX_SLOTS = 3;   // one per sender since the last loop(): the 2 remotes, and a new one
+RxSlot rxSlots[RX_SLOTS];
 
 void OnDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
     if (len < 2) return;
 
-    int remote = -1;
-    if (memcmp(mac_addr, button1Mac, sizeof(button1Mac)) == 0) {
-        remote = 0;
-    } else if (memcmp(mac_addr, button2Mac, sizeof(button2Mac)) == 0) {
-        remote = 1;
-    }
-    if (remote < 0) return;
-
     uint8_t type = incomingData[0];
     portENTER_CRITICAL(&rxMux);
-    RxSlot &slot = rxSlots[remote];
+    int k = -1;
+    for (int i = 0; i < RX_SLOTS && k < 0; i++)
+        if (rxSlots[i].used && memcmp(rxSlots[i].mac, mac_addr, 6) == 0) k = i;
+    for (int i = 0; i < RX_SLOTS && k < 0; i++)
+        if (!rxSlots[i].used) k = i;
+    if (k < 0) {
+        portEXIT_CRITICAL(&rxMux);
+        return;
+    }
+    RxSlot &slot = rxSlots[k];
+    slot.used = true;
+    memcpy(slot.mac, mac_addr, 6);
     if (type == MSG_TYPE_BUTTON_STATE && len >= 2) {
         bool isPressed = incomingData[1] != 0;
         slot.pressed = isPressed;
@@ -386,9 +392,9 @@ void loop() {
     }
 
     // Drain ESP-NOW messages recorded by OnDataRecv
-    RxSlot pending[2];
+    RxSlot pending[RX_SLOTS];
     portENTER_CRITICAL(&rxMux);
-    for (int r = 0; r < 2; r++) {
+    for (int r = 0; r < RX_SLOTS; r++) {
         pending[r] = rxSlots[r];
         rxSlots[r] = RxSlot{};
     }
@@ -396,26 +402,34 @@ void loop() {
 
     WirelessButton *wireless[2] = {&leftWirelessButton, &rightWirelessButton};
 
-    // A remote docked in the other bay: the two remotes swap sides
-    for (int r = 0; r < 2; r++) {
+    // A remote docked in a bay: it takes that side (pairing a new remote, or swapping the two),
+    // and gets a pair ack so that it knows this scoreboard
+    for (int r = 0; r < RX_SLOTS; r++) {
         const RxSlot &slot = pending[r];
-        if (slot.statusMsg && slot.statusDocked && remoteSides.onDocked(r, slot.statusBay)) {
-            prefs.putUChar("lremote", remoteSides.leftRemote);
-            remoteBattery.swapSides();
-            leftWirelessButton.cancelPress();
-            rightWirelessButton.cancelPress();
-            Side side = remoteSides.sideOf(r);
-            powerManager.wake(now);
-            anim.start(AnimType::RemoteSide, now, ANIM_REMOTE_SIDE_MS, side | (game.player(side) << 1));
-            buzzer.play(SoundEffect::ServerSwap, now);
-            mustRefresh = true;
-        }
+        if (!slot.used || !slot.statusMsg || !slot.statusDocked || slot.statusBay == REMOTE_BAY_UNKNOWN) continue;
+        sendPairAck(slot.mac);
+        RemotePairing::Result res = pairing.onDocked(slot.mac, slot.statusBay);
+        if (res == RemotePairing::NoChange) continue;
+        uint8_t saved[RemotePairing::SAVED_SIZE];
+        pairing.save(saved);
+        prefs.putBytes("remotes", saved, sizeof(saved));
+        if (res == RemotePairing::Swapped) remoteBattery.swapSides();
+        leftWirelessButton.cancelPress();
+        rightWirelessButton.cancelPress();
+        Side side = (Side)pairing.sideOf(slot.mac);
+        powerManager.wake(now);
+        anim.start(AnimType::RemoteSide, now, ANIM_REMOTE_SIDE_MS, side | (game.player(side) << 1));
+        buzzer.play(SoundEffect::ServerSwap, now);
+        mustRefresh = true;
     }
 
-    for (int r = 0; r < 2; r++) {
-        Side side = remoteSides.sideOf(r);
-        int i = side;
+    for (int r = 0; r < RX_SLOTS; r++) {
         const RxSlot &slot = pending[r];
+        if (!slot.used) continue;
+        int s = pairing.sideOf(slot.mac);
+        if (s < 0) continue;   // not paired: dock it once
+        Side side = (Side)s;
+        int i = s;
 
         if (slot.helloMsg) {
             remoteBattery.onHelloMsg(side, slot.helloBatt, now);

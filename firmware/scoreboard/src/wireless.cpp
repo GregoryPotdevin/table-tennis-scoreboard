@@ -2,7 +2,6 @@
 #include <WiFi.h>
 #include <esp_now.h>
 
-// REPLACE WITH YOUR RECEIVER MAC Address
 uint8_t broadcastAddress[] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 
 esp_now_peer_info_t peerInfo;
@@ -57,4 +56,17 @@ void setupEspNow() {
     Serial.println("ESP-NOW setup complete");
 
     // sendButtonState(false);
+}
+
+// Answer a docked remote: it learns this scoreboard's MAC from the ack (see remote_pairing.h)
+void sendPairAck(const uint8_t *mac) {
+    if (!esp_now_is_peer_exist(mac)) {
+        esp_now_peer_info_t p = {};
+        memcpy(p.peer_addr, mac, 6);
+        p.channel = 0;
+        p.encrypt = false;
+        if (esp_now_add_peer(&p) != ESP_OK) return;
+    }
+    const uint8_t ack[3] = {3, 'T', 'S'};   // MSG_TYPE_PAIR_ACK, magic
+    esp_now_send(mac, ack, sizeof(ack));
 }

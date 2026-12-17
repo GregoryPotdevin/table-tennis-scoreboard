@@ -5,7 +5,7 @@
 //   - RemoteBatteryTracker docked bars, charging pulse, undocked low-battery red dot
 //   - Animations (startup, side swap, victory, brightness overlay, reset bar, OTA)
 //   - BuzzerScheduler melodies
-//   - RemoteSides: the bay a remote charges in decides its side
+//   - RemotePairing: a remote docked in a bay is paired to that side, no MAC to type
 #include <cstdio>
 
 #include "WirelessButton.h"
@@ -14,7 +14,7 @@
 #include "led_screen.h"
 #include "power_manager.h"
 #include "remote_battery.h"
-#include "remote_sides.h"
+#include "remote_pairing.h"
 #include "tt_game.h"
 
 static int fails = 0;
@@ -272,17 +272,32 @@ static void testAnimations() {
 }
 
 static void testRemoteSides() {
-    RemoteSides rs;
-    CHECK(rs.sideOf(0) == SIDE_LEFT && rs.sideOf(1) == SIDE_RIGHT);   // default
-    CHECK(!rs.onDocked(0, REMOTE_BAY_LEFT));                         // already there
-    CHECK(!rs.onDocked(1, REMOTE_BAY_RIGHT));
-    CHECK(!rs.onDocked(0, REMOTE_BAY_UNKNOWN));                      // old remote firmware
-    CHECK(!rs.onDocked(2, REMOTE_BAY_LEFT));                         // unknown remote
-    CHECK(rs.onDocked(0, REMOTE_BAY_RIGHT));                         // remote 0 into the right bay
-    CHECK(rs.sideOf(0) == SIDE_RIGHT && rs.sideOf(1) == SIDE_LEFT);
-    CHECK(!rs.onDocked(1, REMOTE_BAY_LEFT));                         // consistent: nothing to do
-    CHECK(rs.onDocked(1, REMOTE_BAY_RIGHT));                         // and back
-    CHECK(rs.sideOf(1) == SIDE_RIGHT);
+    const uint8_t A[6] = {1, 2, 3, 4, 5, 6}, B[6] = {9, 8, 7, 6, 5, 4}, C[6] = {7, 7, 7, 7, 7, 7};
+    RemotePairing p;
+    CHECK(p.sideOf(A) < 0 && p.sideOf(B) < 0);                               // nothing paired
+    CHECK(p.onDocked(A, REMOTE_BAY_UNKNOWN) == RemotePairing::NoChange);     // bay not read
+    CHECK(p.sideOf(A) < 0);
+    CHECK(p.onDocked(A, REMOTE_BAY_LEFT) == RemotePairing::Paired);          // A docked left
+    CHECK(p.sideOf(A) == SIDE_LEFT);
+    CHECK(p.onDocked(A, REMOTE_BAY_LEFT) == RemotePairing::NoChange);
+    CHECK(p.onDocked(B, REMOTE_BAY_RIGHT) == RemotePairing::Paired);         // B docked right
+    CHECK(p.sideOf(A) == SIDE_LEFT && p.sideOf(B) == SIDE_RIGHT);
+    CHECK(p.onDocked(A, REMOTE_BAY_RIGHT) == RemotePairing::Swapped);        // A into the right bay
+    CHECK(p.sideOf(A) == SIDE_RIGHT && p.sideOf(B) == SIDE_LEFT);
+    CHECK(p.onDocked(B, REMOTE_BAY_LEFT) == RemotePairing::NoChange);        // consistent
+    CHECK(p.onDocked(C, REMOTE_BAY_LEFT) == RemotePairing::Paired);          // a new remote replaces B
+    CHECK(p.sideOf(C) == SIDE_LEFT && p.sideOf(B) < 0 && p.sideOf(A) == SIDE_RIGHT);
+    // saved and loaded
+    uint8_t buf[RemotePairing::SAVED_SIZE];
+    p.save(buf);
+    RemotePairing q;
+    q.load(buf);
+    CHECK(q.sideOf(C) == SIDE_LEFT && q.sideOf(A) == SIDE_RIGHT && q.sideOf(B) < 0);
+    // first remote docked right while the left is free: stays right; a second one left
+    RemotePairing r;
+    CHECK(r.onDocked(A, REMOTE_BAY_RIGHT) == RemotePairing::Paired && r.sideOf(A) == SIDE_RIGHT);
+    CHECK(r.onDocked(B, REMOTE_BAY_RIGHT) == RemotePairing::Paired);         // B takes the right bay,
+    CHECK(r.sideOf(B) == SIDE_RIGHT && r.sideOf(A) == SIDE_LEFT);            // A moves to the free side
 
     // battery states follow the remotes
     RemoteBatteryTracker t;

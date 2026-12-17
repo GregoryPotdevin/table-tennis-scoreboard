@@ -89,7 +89,13 @@ inline bool maySleep(uint32_t now, bool docked, bool pressed, uint32_t lastActiv
 // Byte 0: type. The scoreboard reads bytes 0-1 of a button message and ignores unknown
 // types, so the battery byte, hello and status messages remain backward-compatible.
 // A status message without its 5th byte (bay) leaves the remotes' sides as they are.
-enum MessageType : uint8_t { MSG_BUTTON_STATE = 0, MSG_HELLO = 1, MSG_STATUS = 2 };
+enum MessageType : uint8_t { MSG_BUTTON_STATE = 0, MSG_HELLO = 1, MSG_STATUS = 2, MSG_PAIR_ACK = 3 };
+
+// Pairing, no MAC to type: docked, the remote broadcasts its status (with its bay); the
+// scoreboard answers with a pair ack (3, 'T', 'S') from which the remote learns its MAC.
+inline bool isPairAck(const uint8_t *data, int len) {
+    return len >= 3 && data[0] == MSG_PAIR_ACK && data[1] == 'T' && data[2] == 'S';
+}
 
 struct __attribute__((packed)) ButtonMsg {
     uint8_t type;      // MSG_BUTTON_STATE

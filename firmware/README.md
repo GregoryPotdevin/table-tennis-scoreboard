@@ -22,8 +22,11 @@ cd firmware/scoreboard && pio run -t upload
     - **Hold 2 s**: starts a new match (progress bar fills across row 15).
 - Optional passive piezo **buzzer** on **GPIO 3** to GND (safe non-strapping pin; nothing happens if no buzzer
   is wired). Plays short tones for points, undo, server swap, end swap, set/match win, reset and OTA.
-- Receives the remotes over **ESP-NOW**. Each remote is identified by its MAC address
-  (`button1Mac` = left, `button2Mac` = right in `src/main.cpp`):
+- Receives the remotes over **ESP-NOW**, with **no MAC address to type**: docking a remote pairs it
+  (`include/remote_pairing.h`). Docked, a remote broadcasts its status with the bay it is in (read on a
+  connector pin); the scoreboard learns its MAC, gives it that bay's side, answers with a pair ack
+  (`3, 'T', 'S'`) and saves the pairing in flash. Dock the two remotes in the other bays and they swap
+  sides; dock a new remote and it takes that side (an arrow in the player's colour shows it). Each remote:
   - **Short press**: scores a point for that side.
   - **Hold 1.2 s**: triggers **undo** (or swaps the starting server at 0–0).
   - **Hold both remotes together**: starts a new match on release (also works with both wired buttons).
@@ -63,15 +66,18 @@ GNU++11). No board needed.
 
 - Board: **LOLIN32** (ESP32). Button on **GPIO 27** to GND (not GPIO 12: a strapping pin). Button LED
   through an NPN on **GPIO 25**, plug detection on **GPIO 33**, battery on **GPIO 35** (wiring in the main README).
-- Sends over ESP-NOW to the scoreboard's MAC address (`scoreboardMac` in `src/main.cpp`):
+- Sends over ESP-NOW. It learns the scoreboard's MAC from the pair ack it gets when docked (kept in flash);
+  presses and hellos go to that MAC (broadcast until then), statuses are always broadcast:
   - `MSG_BUTTON_STATE` (3 bytes): button state + battery level on each change and every 250 ms while held.
   - `MSG_HELLO` (2 bytes): battery level when taken out of the charging bay.
-  - `MSG_STATUS` (4 bytes): battery level, docked flag and charged flag on dock, on change, and every 5 s while docked.
+  - `MSG_STATUS` (5 bytes): battery level, docked flag, charged flag and bay (GPIO 26: left / right) on dock,
+    on change, and every 5 s while docked.
+- Plug detection on **GPIO 33**, bay on **GPIO 26** (connector pin tied to GND in the left bay only).
 - The button LED: one flash when the scoreboard got the press, three quick flashes when it did not, two
   slow blinks after that when the battery is below 20 %. Docked: breathes while charging, steady once
   charged. Taken out of the bay: on for 5 s and a hello message, then deep sleep.
 - Undocked and idle for 2 s: deep sleep. The button or docking wakes it.
-- To find a board's MAC address: the scoreboard prints it on serial at start-up; on a remote, enable `DEBUG`.
+- First use: flash both, then dock each remote once in its bay. Nothing to configure.
 
 ### Tests on a computer
 

@@ -143,7 +143,7 @@ Button LED behaviour (`firmware/remote/`):
 - taken out: on for 5 s (plus a hello message), then the remote sleeps;
 - each press: one flash when the scoreboard got it, three quick flashes when it did not, followed by two slow blinks when the battery is below 20 %.
 
-**Which remote is which side**: the one charging in the left bay scores for the left side. Swap them between the bays and the scoreboard swaps their sides (an arrow in the player's colour points to the docked remote's new side, with a beep); it remembers the choice when unplugged. A remote on older firmware reports no bay: the sides then stay as they are (by default, the first MAC in `firmware/scoreboard/src/main.cpp` on the left).
+**Which remote is which side**: the one charging in the left bay scores for the left side. Swap them between the bays and the scoreboard swaps their sides (an arrow in the player's colour points to the docked remote's new side, with a beep); it remembers the choice when unplugged. Docking also **pairs** them: no MAC address to type. After flashing, dock each remote once; a remote that has never been docked is ignored.
 
 > **Power**: 256 LEDs at full white can draw ~15 A. The firmware limits them to 1.7 A with `FastLED.setMaxPowerInVoltsAndMilliamps(5, 1700)`: with both remotes charging (~0.6 A each) the total stays under the charger's 3 A.
 
