@@ -22,6 +22,10 @@ cd firmware/scoreboard && pio run -t upload
     - **Hold 2 s**: starts a new match (progress bar fills across row 15).
 - Optional passive piezo **buzzer** on **GPIO 3** to GND (safe non-strapping pin; nothing happens if no buzzer
   is wired). Plays short tones for points, undo, server swap, end swap, set/match win, reset and OTA.
+- Optional **spoken score** (`include/voice.h`): a DFPlayer Mini on **GPIO 21** (TX, through 1 kΩ) and
+  **GPIO 20** (RX) says the score after each point (the server's first), "balle de manche / de match",
+  set and match winners, "changement de côté", "annulé" and "nouveau match". The scoreboard probes the
+  module for 10 s after boot and stays silent if it does not answer. Clips: `voice/`.
 - Receives the remotes over **ESP-NOW**, with **no MAC address to type**: docking a remote pairs it
   (`include/remote_pairing.h`). Docked, a remote broadcasts its status with the bay it is in (read on a
   connector pin); the scoreboard learns its MAC, gives it that bay's side, answers with a pair ack

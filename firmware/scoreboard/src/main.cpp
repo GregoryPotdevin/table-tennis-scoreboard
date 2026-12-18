@@ -17,6 +17,7 @@
 #include "remote_pairing.h"
 #include "scoreboard.h"
 #include "tt_game.h"
+#include "voice.h"
 
 enum State { STATE_PLAYING, STATE_RESETING };
 
@@ -27,6 +28,7 @@ PowerManager powerManager;
 RemoteBatteryTracker remoteBattery;
 AnimationState anim;
 Buzzer buzzer;
+Voice voice;   // optional DFPlayer Mini: the spoken score (see voice.h)
 Preferences prefs;
 RemotePairing pairing;   // the remotes' MACs and sides, learnt when they dock (see remote_pairing.h)
 
@@ -95,6 +97,7 @@ void resetMatch(uint32_t now) {
     debounce.leftButtonTime = 0;
     debounce.rightButtonTime = 0;
     buzzer.play(SoundEffect::Reset, now);
+    voice.say(voiceForNewMatch(game), now);
     mustRefresh = true;
 }
 
@@ -136,6 +139,7 @@ void setup() {
 
     setupWireless();
     setupButtons();
+    voice.begin();
 
     anim.start(AnimType::Startup, millis(), ANIM_STARTUP_MS);
     buzzer.play(SoundEffect::Startup, millis());
@@ -153,6 +157,10 @@ void scorePoint(Side side) {
     int scorer = game.player(side);
 
     game.addSidePoint(side);
+    bool matchWon = !wasOver && game.isFinished();
+    bool setWon = !wasOver && game.currentSet != prevSet;
+    bool endsChanged = !wasOver && !setWon && game.endsSwapped(game.currentSet) != prevSwapped;
+    if (!wasOver) voice.say(voiceForPoint(game, side, scorer, setWon, matchWon, endsChanged), now);
 
     if (!wasOver && game.isFinished()) {
         // Match won: brief winning score blink, then victory animation
@@ -218,10 +226,12 @@ void onUndoPressed() {
         debounce.leftButtonTime = 0;
         debounce.rightButtonTime = 0;
         buzzer.play(SoundEffect::Undo, now);
+        voice.say(voiceForUndo(game), now);
         mustRefresh = true;
     } else if (game.swapFirstService()) {
         // At 0-0 in set 1: swap starting server
         buzzer.play(SoundEffect::ServerSwap, now);
+        voice.say(voiceForServerSwap(game), now);
         mustRefresh = true;
     }
 }
@@ -489,6 +499,7 @@ void loop() {
     }
 
     buzzer.update(now);
+    voice.update(now);
 
     // Progressive dimming & auto-sleep
     uint8_t br = powerManager.effectiveBrightness(now);

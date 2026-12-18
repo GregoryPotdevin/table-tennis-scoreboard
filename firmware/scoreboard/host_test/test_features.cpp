@@ -6,7 +6,9 @@
 //   - Animations (startup, side swap, victory, brightness overlay, reset bar, OTA)
 //   - BuzzerScheduler melodies
 //   - RemotePairing: a remote docked in a bay is paired to that side, no MAC to type
+//   - Voice: what is said after each event, DFPlayer frames, clip queue
 #include <cstdio>
+#include <initializer_list>
 
 #include "WirelessButton.h"
 #include "animations.h"
@@ -16,6 +18,7 @@
 #include "remote_battery.h"
 #include "remote_pairing.h"
 #include "tt_game.h"
+#include "voice.h"
 
 static int fails = 0;
 #define CHECK(c)                                                              \
@@ -347,6 +350,126 @@ static void testBuzzer() {
     CHECK(bz.currentFreq(2010) == 0);
 }
 
+static bool lineIs(const VoiceLine &l, std::initializer_list<int> want) {
+    if (l.count != want.size()) return false;
+    int i = 0;
+    for (int c : want)
+        if (l.clips[i++] != c) return false;
+    return true;
+}
+
+static void testVoice() {
+    // score after a point: the server's points first
+    TTGame g;
+    g.firstServicePlayer = 0;
+    for (int i = 0; i < 3; i++) g.addPoint(0);
+    g.addPoint(1);
+    int server = g.currentServicePlayer();
+    VoiceLine l = voiceForPoint(g, SIDE_RIGHT, 1, false, false, false);
+    CHECK(server == 0 ? lineIs(l, {voiceNumber(3), voiceNumber(1)}) : lineIs(l, {voiceNumber(1), voiceNumber(3)}));
+    CHECK(voiceNumber(0) == 1 && voiceNumber(40) == 41 && voiceNumber(41) == CLIP_NONE);
+
+    // 10-8: set point; 10-10: none; 11-10: set point again
+    TTGame s;
+    for (int i = 0; i < 10; i++) s.addPoint(0);
+    for (int i = 0; i < 8; i++) s.addPoint(1);
+    l = voiceForPoint(s, SIDE_RIGHT, 1, false, false, false);
+    CHECK(l.count == 3 && l.clips[2] == CLIP_SET_POINT);
+    s.addPoint(1);
+    s.addPoint(1);
+    l = voiceForPoint(s, SIDE_RIGHT, 1, false, false, false);
+    CHECK(lineIs(l, {voiceNumber(10), voiceNumber(10)}));
+    s.addPoint(1);
+    l = voiceForPoint(s, SIDE_RIGHT, 1, false, false, false);
+    CHECK(l.count == 3 && l.clips[2] == CLIP_SET_POINT);
+
+    // set won by the right side: "manche à droite", sets 1-0, change ends
+    s.addPoint(1);
+    CHECK(s.currentSet == 1);
+    l = voiceForPoint(s, SIDE_RIGHT, 1, true, false, false);
+    CHECK(lineIs(l, {CLIP_SET_RIGHT, voiceNumber(1), voiceNumber(0), CLIP_CHANGE_ENDS}));
+
+    // match point, then the match
+    TTGame m;
+    for (int set = 0; set < 2; set++)
+        for (int i = 0; i < 11; i++) m.addPoint(0);
+    for (int i = 0; i < 10; i++) m.addPoint(0);
+    l = voiceForPoint(m, SIDE_LEFT, 0, false, false, false);
+    CHECK(lineIs(l, {voiceNumber(10), voiceNumber(0), CLIP_MATCH_POINT}) ||
+          lineIs(l, {voiceNumber(0), voiceNumber(10), CLIP_MATCH_POINT}));
+    m.addPoint(0);
+    CHECK(m.isFinished());
+    l = voiceForPoint(m, SIDE_LEFT, 0, true, true, false);
+    CHECK(lineIs(l, {CLIP_MATCH_LEFT, voiceNumber(3), voiceNumber(0)}));
+
+    // deciding set at 5: change ends after the score
+    l = voiceForPoint(g, SIDE_LEFT, 0, false, false, true);
+    CHECK(l.count == 3 && l.clips[2] == CLIP_CHANGE_ENDS);
+
+    // undo, new match, server swap
+    l = voiceForUndo(g);
+    CHECK(l.count == 3 && l.clips[0] == CLIP_UNDONE);
+    TTGame n;
+    l = voiceForNewMatch(n);
+    CHECK(l.count == 2 && l.clips[0] == CLIP_NEW_MATCH &&
+          l.clips[1] == (n.currentServiceSide() == SIDE_LEFT ? CLIP_SERVICE_LEFT : CLIP_SERVICE_RIGHT));
+    n.swapFirstService();
+    VoiceLine l2 = voiceForServerSwap(n);
+    CHECK(l2.count == 1 && l2.clips[0] != l.clips[1]);
+
+    // past 40 points the score is not said
+    TTGame big;
+    for (int i = 0; i < 40; i++) { big.addPoint(0); big.addPoint(1); }
+    big.addPoint(0);
+    l = voiceForPoint(big, SIDE_LEFT, 0, false, false, false);
+    CHECK(lineIs(l, {CLIP_SET_POINT}));
+
+    // DFPlayer frames: "play folder 01 file 007" and back through the parser
+    uint8_t f[DF_FRAME_LEN];
+    dfFrame(DF_CMD_PLAY_FOLDER, 0x0107, f);
+    const uint8_t want[DF_FRAME_LEN] = {0x7E, 0xFF, 0x06, 0x0F, 0x00, 0x01, 0x07, 0xFE, 0xE4, 0xEF};
+    bool same = true;
+    for (int i = 0; i < DF_FRAME_LEN; i++) same = same && f[i] == want[i];
+    CHECK(same);
+    DfParser p;
+    bool got = false;
+    for (int i = 0; i < DF_FRAME_LEN; i++) got = p.feed(f[i]);
+    CHECK(got && p.cmd == 0x0F && p.param == 0x0107);
+    f[8] ^= 1;  // bad checksum
+    got = false;
+    for (int i = 0; i < DF_FRAME_LEN; i++) got = got || p.feed(f[i]);
+    CHECK(!got);
+    const uint8_t noSum[8] = {0x7E, 0xFF, 0x06, 0x3D, 0x00, 0x00, 0x05, 0xEF};  // after garbage
+    p.feed(0x12);
+    got = false;
+    for (int i = 0; i < 8; i++) got = p.feed(noSum[i]);
+    CHECK(got && p.cmd == DF_MSG_FINISHED && p.param == 5);
+
+    // queue: clip after clip, on "finished" or after the time limit; a doubled "finished" is one
+    VoiceQueue q;
+    VoiceLine three;
+    three.add(1);
+    three.add(2);
+    three.add(3);
+    q.say(three, 1000);
+    CHECK(q.next(1000) == 1);
+    CHECK(q.next(1200) == CLIP_NONE);
+    q.onFinished(1600);
+    CHECK(q.next(1600) == 2);
+    q.onFinished(1610);  // the clone's second "finished" for clip 1
+    CHECK(q.next(1620) == CLIP_NONE);
+    CHECK(q.next(1600 + VOICE_CLIP_MAX_MS) == 3);
+    q.onFinished(4500);
+    CHECK(q.next(4500) == CLIP_NONE && !q.busy());
+    // a new line cuts the current one
+    q.say(three, 5000);
+    CHECK(q.next(5000) == 1);
+    VoiceLine one;
+    one.add(9);
+    q.say(one, 5100);
+    CHECK(q.next(5100) == 9);
+}
+
 int main() {
     testServerSwapAtStart();
     testWirelessButtonUndo();
@@ -355,6 +478,7 @@ int main() {
     testAnimations();
     testBuzzer();
     testRemoteSides();
+    testVoice();
 
     std::printf(fails ? "\n%d FAILED\n" : "\nall feature tests passed\n", fails);
     return fails ? 1 : 0;

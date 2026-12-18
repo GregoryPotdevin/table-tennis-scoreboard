@@ -71,6 +71,7 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 | 2 | adhesive steel plate | under the table, if the underside is not metal |
 | 1 | USB power bank + USB-C cable | for outdoor tabletop play: plugged in under the case, the cable leaves through the rear opening below the kickstand |
 | 1 | passive piezo buzzer (3–5 V) | optional, wired to GPIO 3 and GND (nothing happens if omitted) |
+| 1 + 1 + 1 | DFPlayer Mini (or MP3-TF-16P), small 4–8 Ω speaker (≤ 3 W, Ø 28–40 mm), microSD card (any size, FAT32) | optional **spoken score**, see [voice/README.md](voice/README.md); plus one 1 kΩ resistor |
 
 ## Assembly
 
@@ -120,6 +121,7 @@ Everything goes through the **power board**, a 40 × 60 mm perfboard screwed on 
 | undo | 2 | GPIO 7 and GND (also swaps starting server at 0–0) |
 | reset | 2 | GPIO 10 and GND (short tap cycles brightness, hold 2 s resets match, hold at boot enters Wi-Fi OTA) |
 | buzzer (optional) | 2 | passive piezo between GPIO 3 and GND (safe to omit) |
+| voice (optional) | 4 + 2 | DFPlayer Mini: VCC ← 5 V rail, GND ← GND rail, RX ← 1 kΩ ← GPIO 21 (TX), TX → GPIO 20 (RX). Speaker on SPK1 / SPK2, facing the vents of the back. Card: copy `voice/sd/01` to the card's root ([voice/README.md](voice/README.md)) |
 | charging connectors ×2 | 2 each | at the connector, bridge the two middle pins (5 V). Left bay: both outer pins → GND; right bay: only the outer pin away from the façade → GND, the one towards the façade stays free (bay identification). 5 V → its 0.75 A fuse → 5 V rail; GND → GND rail |
 
 The C3 Mini is powered through its 5V pin. **Unplug the charger before flashing it over USB**, or the computer's 5 V and the charger's are tied together.
