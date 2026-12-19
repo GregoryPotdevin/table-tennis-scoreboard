@@ -74,7 +74,8 @@ KICK_Y = (4.0, 138.0)   # bottom edge and hinge axis y (134 mm long; the keyhole
 KICK_BAR = 13.0         # height of the bottom crossbar
 KICK_CLR = 0.4          # clearance in the back-plate pocket
 KICK_KNUCKLE = (45.0, 50.0)   # |x| of each hinge knuckle (straddled by lugs on the back plate)
-KICK_PIVOT_Z = 41.2     # hinge axis z (inside D = 42 so the outer face sits flush at D + BACK_T = 45)
+KICK_PIVOT_Z = 38.8     # hinge axis z: 3.2 mm inside the plate, so the M3 screw heads and a screwdriver clear it
+HINGE_HEAD_D = 6.2       # M3 pan or socket head (5.5 mm) + clearance
 KICK_TOP_GAP = 1.0      # top-of-leg reveal below KICK_Y[1]
 KICK_OPEN = 56.0        # open stop angle (degrees): the screen leans back 30 deg on a table
 # the stop: the back plate above each leg is cut along the leg's outer face at KICK_OPEN, so the leg
@@ -351,12 +352,14 @@ def back():
     for sx in (-1, 1):
         d = d - box(sx * (kx0 - KICK_CLR), sx * (kx1 + KICK_CLR), ky0 - KICK_CLR, ky1, zi, D + BACK_T + 1)
         stop = box(-200, 200, -50, 50, -50, D + BACK_T - KICK_PIVOT_Z).rotate((-KICK_OPEN, 0, 0)).translate((0, ky1, KICK_PIVOT_Z))
-        d = d - (box(sx * (kx0 - KICK_CLR), sx * (kx1 + KICK_CLR), ky1 - 0.01, ky1 + 8, zi, D + BACK_T + 1) ^ stop)
+        d = d - (box(sx * (kx0 - KICK_CLR), sx * (kx1 + KICK_CLR), ky1 - 0.01, ky1 + 8, zi - 1.3, D + BACK_T + 1) ^ stop)
         # pass-through slot in the backing shelf for the hinge knuckle to swing cleanly
         d = d - box(sx * (kn0 - 0.4), sx * (kn1 + 0.4), ky1 - 4.2, ky1 + 3.6, KICK_PIVOT_Z - 3.6, D + BACK_T + 1)
         # horizontal M3 hinge pin holes along x (outer lug clearance, inner lug self-tapping pilot)
         d = d - xcyl(ky1, KICK_PIVOT_Z, sx * (kn1 + 0.2), sx * (kn1 + 4.2), me.SCREW_CLEAR, teardrop=True)
         d = d - xcyl(ky1, KICK_PIVOT_Z, sx * (kn0 - 5.6), sx * (kn0 - 0.2), me.SCREW_PILOT, teardrop=True)
+        # room for the screw head and the screwdriver, outside the outer lug
+        d = d - xcyl(ky1, KICK_PIVOT_Z, sx * (kn1 + 4.1), sx * (W / 2), HINGE_HEAD_D, teardrop=True)
         # magnet seat in the bay block to snap the kickstand shut
         d = d - cyl(sx * KICK_MAG_X, ky0 + KICK_BAR / 2, zi - FMAG_PLATE_T - FMAG_RECESS, zi + 0.1, FMAG_D + FMAG_CLEAR)
     # countersunk M3 screw holes (head towards the wall)

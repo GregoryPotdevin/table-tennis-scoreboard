@@ -200,6 +200,12 @@ def main():
           f"kickstand outer z = {kb[5]:.2f} mm, back outer z = {bb[5]:.2f} mm")
     swing_ov = max((cs.place_kickstand(a) ^ back).volume() for a in range(0, int(cs.KICK_OPEN) + 1, 5))
     check(f"kickstand swings freely 0..{int(cs.KICK_OPEN)}°", swing_ov < 0.1, f"max overlap {swing_ov:.2f} mm3")
+    # hinge pins: M3 screws driven along x from outside each outer lug, with the kickstand in place
+    for sx in (-1, 1):
+        x0 = sx * (cs.KICK_KNUCKLE[1] + 4.2)
+        head = cs.xcyl(cs.KICK_Y[1], cs.KICK_PIVOT_Z, x0, x0 + sx * 3.0, 5.6)
+        driver = cs.xcyl(cs.KICK_Y[1], cs.KICK_PIVOT_Z, x0 + sx * 3.0, sx * (cs.W / 2 + 40), 5.0)
+        overlap(head + driver, back + kick, f"{'left' if sx > 0 else 'right'} hinge screw head and a Ø5 screwdriver / back, kickstand", tol=0.05)
     stop_ov = (cs.place_kickstand(cs.KICK_OPEN + 4) ^ back).volume()
     check(f"kickstand hard-stops past {int(cs.KICK_OPEN)}°", stop_ov > 1.0, f"stop engagement {stop_ov:.1f} mm3 at {int(cs.KICK_OPEN + 4)}°")
     # on a table: the case on its back bottom edge, the crossbar on the table
