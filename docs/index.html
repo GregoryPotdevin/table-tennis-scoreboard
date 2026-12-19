@@ -950,7 +950,7 @@ const cards=(()=>{
   PH={101:'Service à gauche',102:'Service à droite',103:'Balle de set !',104:'Balle de match !',105:'Manche pour la gauche !',106:'Manche pour la droite !',107:'Victoire à gauche !',108:'Victoire à droite !',109:'Changement de côté',110:'Annulé',111:'Nouveau match !'},
   C=(d,f)=>d<<8|f,num=n=>n>=0&&n<=40?C(1,n+1):0,pair=(a,b)=>a<=20&&b<=20?C(10+a,b+1):0,
   txt=c=>{const d=c>>8,f=c&255;return d>=10?fr(d-10)+', '+fr(f-1):f<=41?fr(f-1):PH[f]},
-  file=c=>'voice/'+String(c>>8).padStart(2,'0')+'/'+String(c&255).padStart(3,'0')+'.mp3';
+  file=c=>String(c>>8).padStart(2,'0')+'/'+String(c&255).padStart(3,'0');
  let G;
  const reset=()=>{G={p:[[0,0,0,0,0],[0,0,0,0,0]],s:[0,0],set:0,first:Math.random()<.5?0:1,h:[]}},
   fin=()=>G.s[0]==3||G.s[1]==3,
@@ -963,7 +963,8 @@ const cards=(()=>{
   setPt=L=>{if(fin())return;for(const p of[0,1]){const m=G.p[p][G.set],o=G.p[1-p][G.set];if(m>=10&&m>o){L.push(C(1,G.s[p]==2?104:103));return}}};
  // lecture : les clips s'enchaînent (Web Audio), une nouvelle annonce coupe la précédente
  let ac=null,srcs=[],gen=0;const bufs={};
- const load=c=>bufs[c]||(bufs[c]=fetch(file(c)).then(r=>r.arrayBuffer()).then(a=>ac.decodeAudioData(a)));
+ let pk=null;const pack=()=>pk||(pk=fetch('voice.json').then(r=>r.json()));
+ const load=c=>bufs[c]||(bufs[c]=pack().then(P=>{const b=atob(P[file(c)]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return ac.decodeAudioData(u.buffer)}));
  const say=L=>{L=L.filter(Boolean);$('#vxSay').innerHTML=L.length?'🔊 <b>'+L.map(txt).join(', ')+'</b>':'';
   ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();srcs.forEach(x=>{try{x.stop()}catch(e){}});srcs=[];const g=++gen;
   Promise.all(L.map(load)).then(B=>{if(g!==gen)return;let t=ac.currentTime+.03;
