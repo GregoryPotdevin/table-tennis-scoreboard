@@ -12,6 +12,8 @@ it (face down; blue + white lines on an AMS), held by magnet pairs and centred b
 plate (wall side down). The grid and the diffuser come from matrix_enclosure.py (one two-colour
 object on an AMS). export.py writes the STL files, fit_check.py checks the assembly.
 """
+import os
+
 import numpy as np
 
 import matrix_enclosure as me
@@ -22,6 +24,10 @@ from matrix_enclosure import box, cyl, rrect, union, CrossSection, Manifold, Q
 # bay for the remotes (see remote.py for their size)
 CLR = 0.5               # clearance around a remote in the bay
 CENTRE = 20.0           # central block holding the two charging connectors (back to back, room for their solder tails)
+END_RECESS = 1.0        # the remotes' outer ends, this far inside the sides
+# CASE_225=1: the 225 mm wide case, to match a back printed before the 229 mm version (see PRINTED.md)
+if os.environ.get("CASE_225"):
+    CENTRE, END_RECESS = 18.0, 0.0
 CONN = rm.CONN          # connector face y x z: flat side of the 4-pin magnetic pogo pair, flange included
 CONN_DEPTH = 6.0
 DISCS = False           # steel discs for the remotes' magnets: not needed (the connector magnets hold
@@ -92,7 +98,7 @@ BAY_H = REM_H + 2 * CLR
 CEIL = WALL + BAY_H                         # bottom of the bay ceiling
 CEIL_TOP = CEIL + WALL
 # width: room for the arcade nut beside the screen, and for two remotes end to end
-W = round(max(2 * (POCKET / 2 + GUIDE + ARC_NUT + 2 + WALL), CENTRE + 2 * (CLR + REM_L) + 2), 1)
+W = round(max(2 * (POCKET / 2 + GUIDE + ARC_NUT + 2 + WALL), CENTRE + 2 * (CLR + REM_L + END_RECESS)), 1)
 POCKET_Y0 = CEIL_TOP + GUIDE + 0.2
 H = round(POCKET_Y0 + POCKET + TOP, 1)
 YC = POCKET_Y0 + POCKET / 2                 # screen centre
