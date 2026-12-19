@@ -174,6 +174,7 @@ h2.sub{font-size:24px;margin:24px 0 10px}
 table.buy td.px{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
 
 .ledbox{display:grid;grid-template-columns:minmax(0,480px) 1fr;gap:24px;align-items:start;margin:8px 0 40px}#led{width:100%;aspect-ratio:1;border-radius:14px;background:#050706;box-shadow:0 0 0 10px #101413}.ledbox .chips{display:flex;flex-wrap:wrap;gap:8px}.ledname{color:var(--mute);min-height:1.5em}@media(max-width:760px){.ledbox{grid-template-columns:1fr}}
+.vox{margin:8px 0 40px;max-width:640px}.voxboard{display:flex;align-items:center;justify-content:center;gap:18px;background:#050706;border-radius:14px;box-shadow:0 0 0 10px #101413;padding:18px 12px;margin:8px 10px 18px}.voxside{display:flex;flex-direction:column;align-items:center;min-width:96px}.voxlab{color:#9fb3ad;font-size:14px}.voxlab.srv::after{content:" ●";color:#ffd23f}.voxpts{font-size:56px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;color:#fff}#vxL{color:#3fd2ff}#vxR{color:#ff6b5a}.voxsets{color:#9fb3ad;font-size:14px}.voxmid{font-size:40px;color:#56655f}.voxsrv{color:var(--mute);text-align:center;min-height:1.5em;margin:0 0 12px}.vox .chips{display:flex;flex-wrap:wrap;gap:8px}.voxsay{min-height:1.5em;margin:14px 0;font-size:18px}.voxsay b{color:var(--coral)}.voxall summary{cursor:pointer;min-height:44px;display:flex;align-items:center}.voxall .chips button{min-height:40px;padding:6px 12px}
 </style>
 </head>
 <body>
@@ -292,6 +293,16 @@ table.buy td.px{white-space:nowrap;text-align:right;font-variant-numeric:tabular
  <div class="ledbox"><canvas id="led" width="640" height="640" aria-label="Aperçu de la matrice LED"></canvas>
   <div><div class="chips" id="ledchips" role="group" aria-label="Animation"></div><p id="ledname" class="ledname"></p>
   <button class="chip" id="ledplay" aria-pressed="false">Pause</button></div></div>
+ <div class="buyhead"><div><h2>Le score vocal (optionnel)</h2><p>Avec un lecteur DFPlayer Mini et un petit haut-parleur, le tableau annonce le score. Marque des points ci-dessous : tu entends ce qu'il dira, avec les mêmes règles que le firmware (<code>voice.h</code>). Le score du serveur est annoncé en premier.</p></div></div>
+ <div class="vox">
+  <div class="voxboard" aria-live="polite"><div class="voxside"><span class="voxlab">Gauche</span><span class="voxpts" id="vxL">0</span><span class="voxsets" id="vxLs">manches 0</span></div>
+   <div class="voxmid">–</div>
+   <div class="voxside"><span class="voxlab">Droite</span><span class="voxpts" id="vxR">0</span><span class="voxsets" id="vxRs">manches 0</span></div></div>
+  <p class="voxsrv" id="vxSrv"></p>
+  <div class="chips"><button class="chip" id="vxPL">Point gauche</button><button class="chip" id="vxPR">Point droite</button><button class="chip" id="vxU">Annuler</button><button class="chip" id="vxN">Nouveau match</button><button class="chip" id="vxJ">Sauter à 10–9</button></div>
+  <p class="voxsay" id="vxSay">Appuie sur un bouton : le son se lance.</p>
+  <details class="voxall"><summary>Toutes les phrases (52 fichiers)</summary><div class="chips" id="vxClips"></div></details>
+ </div>
 </div></div>
 <div id="t-infos" hidden>
 <section class="band"><div class="wrap">
@@ -932,6 +943,44 @@ const cards=(()=>{
    $('#ledchips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(c)sel(+c.dataset.i)});sel(0)});
   requestAnimationFrame(tick)};
  addEventListener('hashchange',chk);chk()}
+
+// Score vocal : même logique que firmware/scoreboard/include/voice.h et tt_game.h
+{const W=['zéro','un','deux','trois','quatre','cinq','six','sept','huit','neuf','dix','onze','douze','treize','quatorze','quinze','seize','dix-sept','dix-huit','dix-neuf'],
+  fr=n=>n<20?W[n]:({20:'vingt',30:'trente',40:'quarante'})[n-n%10]+(n%10==0?'':n%10==1?' et un':'-'+W[n%10]),
+  PH={101:'Service à gauche',102:'Service à droite',103:'Balle de manche !',104:'Balle de match !',105:'Manche pour la gauche !',106:'Manche pour la droite !',107:'Victoire à gauche !',108:'Victoire à droite !',109:'Changement de côté',110:'Annulé',111:'Nouveau match !'},
+  txt=c=>c<=41?fr(c-1):PH[c],num=n=>n>=0&&n<=40?n+1:0,file=c=>'voice/'+String(c).padStart(3,'0')+'.mp3';
+ let G;
+ const reset=()=>{G={p:[[0,0,0,0,0],[0,0,0,0,0]],s:[0,0],set:0,first:Math.random()<.5?0:1,h:[]}},
+  fin=()=>G.s[0]==3||G.s[1]==3,
+  apply=p=>{const q=G.p[p];q[G.set]++;if(q[G.set]>=11&&q[G.set]-G.p[1-p][G.set]>=2){G.s[p]++;if(!fin())G.set++}},
+  swapped=set=>{let w=!!(set&1);if(set==4&&(G.p[0][4]>=5||G.p[1][4]>=5))w=!w;return w},
+  player=side=>{const l=swapped(G.set)?1:0;return side?1-l:l},
+  server=()=>{const f=(G.set&1)?1-G.first:G.first,t=G.p[0][G.set]+G.p[1][G.set];return (t<20?((t>>1)&1):(t&1))?f:1-f},
+  srvSide=()=>server()==player(0)?0:1,
+  score=L=>{const s=server(),a=G.p[s][G.set],b=G.p[1-s][G.set];if(a<=40&&b<=40)L.push(num(a),num(b))},
+  setPt=L=>{if(fin())return;for(const p of[0,1]){const m=G.p[p][G.set],o=G.p[1-p][G.set];if(m>=10&&m>o){L.push(G.s[p]==2?104:103);return}}};
+ // lecture : clip après clip, une nouvelle annonce coupe la précédente
+ const au=new Audio();let line=[],idx=0;
+ au.addEventListener('ended',()=>{if(idx<line.length){au.src=file(line[idx++]);au.play().catch(()=>{})}});
+ const say=L=>{L=L.filter(Boolean);$('#vxSay').innerHTML=L.length?'🔊 <b>'+L.map(txt).join(', ')+'</b>':'';line=L;idx=0;au.pause();
+  if(L.length){au.src=file(line[idx++]);au.play().catch(()=>{})}};
+ const show=()=>{const l=player(0),r=1-l;$('#vxL').textContent=G.p[l][G.set];$('#vxR').textContent=G.p[r][G.set];
+  $('#vxLs').textContent='manches '+G.s[l];$('#vxRs').textContent='manches '+G.s[r];
+  document.querySelectorAll('.voxlab').forEach((e,k)=>e.classList.toggle('srv',!fin()&&srvSide()==k));$('#vxSrv').textContent=fin()?'Match terminé':'Service à '+(srvSide()?'droite':'gauche')+' · manche '+(G.set+1)};
+ const point=side=>{if(fin())return;const ps=G.set,pw=swapped(ps),sc=player(side);G.h.push(sc);apply(sc);
+  const mw=fin(),sw=!mw&&G.set!=ps,ec=!sw&&!mw&&swapped(G.set)!=pw,L=[];
+  if(mw||sw){L.push(mw?(side?108:107):(side?106:105),num(G.s[sc]),num(G.s[1-sc]));if(!mw)L.push(109)}
+  else{score(L);setPt(L);if(ec)L.push(109)}
+  say(L);show()};
+ const replay=h=>{const f=G.first;reset();G.first=f;h.forEach(p=>{G.h.push(p);apply(p)})};
+ $('#vxPL').onclick=()=>point(0);$('#vxPR').onclick=()=>point(1);
+ $('#vxU').onclick=()=>{if(G.h.length){replay(G.h.slice(0,-1));const L=[110];score(L);say(L)}else{G.first=1-G.first;say([srvSide()?102:101])}show()};
+ $('#vxN').onclick=()=>{reset();say([111,srvSide()?102:101]);show()};
+ $('#vxJ').onclick=()=>{const f=G.first;reset();G.first=f;const h=[];for(let i=0;i<9;i++)h.push(0,1);h.push(0);replay(h);const L=[];score(L);setPt(L);say(L);show()};
+ const all=[...Array(41)].map((_,i)=>i+1).concat(Object.keys(PH).map(Number));
+ $('#vxClips').innerHTML=all.map(c=>`<button class="chip" data-c="${c}">${txt(c)}</button>`).join('');
+ $('#vxClips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)say([+b.dataset.c])});
+ reset();show()}
 }
 </script>
 </body>
