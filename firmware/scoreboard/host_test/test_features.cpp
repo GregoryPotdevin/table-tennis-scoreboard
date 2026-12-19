@@ -366,28 +366,30 @@ static void testVoice() {
     g.addPoint(1);
     int server = g.currentServicePlayer();
     VoiceLine l = voiceForPoint(g, SIDE_RIGHT, 1, false, false, false);
-    CHECK(server == 0 ? lineIs(l, {voiceNumber(3), voiceNumber(1)}) : lineIs(l, {voiceNumber(1), voiceNumber(3)}));
-    CHECK(voiceNumber(0) == 1 && voiceNumber(40) == 41 && voiceNumber(41) == CLIP_NONE);
+    CHECK(server == 0 ? lineIs(l, {voiceScore(3, 1)}) : lineIs(l, {voiceScore(1, 3)}));
+    CHECK(voiceNumber(0) == 0x0101 && voiceNumber(40) == 0x0129 && voiceNumber(41) == CLIP_NONE);
+    CHECK(voiceScore(0, 0) == 0x0A01 && voiceScore(7, 5) == 0x1106 && voiceScore(20, 20) == 0x1E15);
+    CHECK(voiceScore(21, 19) == CLIP_NONE);
 
     // 10-8: set point; 10-10: none; 11-10: set point again
     TTGame s;
     for (int i = 0; i < 10; i++) s.addPoint(0);
     for (int i = 0; i < 8; i++) s.addPoint(1);
     l = voiceForPoint(s, SIDE_RIGHT, 1, false, false, false);
-    CHECK(l.count == 3 && l.clips[2] == CLIP_SET_POINT);
+    CHECK(l.count == 2 && l.clips[1] == CLIP_SET_POINT);
     s.addPoint(1);
     s.addPoint(1);
     l = voiceForPoint(s, SIDE_RIGHT, 1, false, false, false);
-    CHECK(lineIs(l, {voiceNumber(10), voiceNumber(10)}));
+    CHECK(lineIs(l, {voiceScore(10, 10)}));
     s.addPoint(1);
     l = voiceForPoint(s, SIDE_RIGHT, 1, false, false, false);
-    CHECK(l.count == 3 && l.clips[2] == CLIP_SET_POINT);
+    CHECK(l.count == 2 && l.clips[1] == CLIP_SET_POINT);
 
     // set won by the right side: "manche à droite", sets 1-0, change ends
     s.addPoint(1);
     CHECK(s.currentSet == 1);
     l = voiceForPoint(s, SIDE_RIGHT, 1, true, false, false);
-    CHECK(lineIs(l, {CLIP_SET_RIGHT, voiceNumber(1), voiceNumber(0), CLIP_CHANGE_ENDS}));
+    CHECK(lineIs(l, {CLIP_SET_RIGHT, voiceScore(1, 0), CLIP_CHANGE_ENDS}));
 
     // match point, then the match
     TTGame m;
@@ -395,20 +397,19 @@ static void testVoice() {
         for (int i = 0; i < 11; i++) m.addPoint(0);
     for (int i = 0; i < 10; i++) m.addPoint(0);
     l = voiceForPoint(m, SIDE_LEFT, 0, false, false, false);
-    CHECK(lineIs(l, {voiceNumber(10), voiceNumber(0), CLIP_MATCH_POINT}) ||
-          lineIs(l, {voiceNumber(0), voiceNumber(10), CLIP_MATCH_POINT}));
+    CHECK(lineIs(l, {voiceScore(10, 0), CLIP_MATCH_POINT}) || lineIs(l, {voiceScore(0, 10), CLIP_MATCH_POINT}));
     m.addPoint(0);
     CHECK(m.isFinished());
     l = voiceForPoint(m, SIDE_LEFT, 0, true, true, false);
-    CHECK(lineIs(l, {CLIP_MATCH_LEFT, voiceNumber(3), voiceNumber(0)}));
+    CHECK(lineIs(l, {CLIP_MATCH_LEFT, voiceScore(3, 0)}));
 
     // deciding set at 5: change ends after the score
     l = voiceForPoint(g, SIDE_LEFT, 0, false, false, true);
-    CHECK(l.count == 3 && l.clips[2] == CLIP_CHANGE_ENDS);
+    CHECK(l.count == 2 && l.clips[1] == CLIP_CHANGE_ENDS);
 
     // undo, new match, server swap
     l = voiceForUndo(g);
-    CHECK(l.count == 3 && l.clips[0] == CLIP_UNDONE);
+    CHECK(l.count == 2 && l.clips[0] == CLIP_UNDONE);
     TTGame n;
     l = voiceForNewMatch(n);
     CHECK(l.count == 2 && l.clips[0] == CLIP_NEW_MATCH &&
@@ -417,7 +418,14 @@ static void testVoice() {
     VoiceLine l2 = voiceForServerSwap(n);
     CHECK(l2.count == 1 && l2.clips[0] != l.clips[1]);
 
-    // past 40 points the score is not said
+    // past 20 points: two number clips; past 40: no score
+    TTGame mid;
+    for (int i = 0; i < 20; i++) { mid.addPoint(0); mid.addPoint(1); }
+    mid.addPoint(0);
+    l = voiceForPoint(mid, SIDE_LEFT, 0, false, false, false);
+    CHECK(l.count == 3 && l.clips[2] == CLIP_SET_POINT &&
+          ((l.clips[0] == voiceNumber(21) && l.clips[1] == voiceNumber(20)) ||
+           (l.clips[0] == voiceNumber(20) && l.clips[1] == voiceNumber(21))));
     TTGame big;
     for (int i = 0; i < 40; i++) { big.addPoint(0); big.addPoint(1); }
     big.addPoint(0);

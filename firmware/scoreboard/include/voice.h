@@ -4,12 +4,12 @@
 // Optional spoken score through a DFPlayer Mini (MP3-TF-16P) and a small speaker.
 //   C3 Mini TX (GPIO 21) -> 1 k -> DFPlayer RX, C3 Mini RX (GPIO 20) <- DFPlayer TX,
 //   DFPlayer VCC on 5 V, GND, speaker on SPK1 / SPK2.
-// The microSD card holds the clips in folder 01 (see voice/README.md). Without the module
+// The microSD card holds the clips in folders 01 and 10-30 (see voice/README.md). Without the module
 // (or without the card) the scoreboard never hears back from it and stays silent: nothing
 // else changes.
 //
 // What is said:
-//   - after a point: the score, the server's first ("sept, cinq"), then "balle de manche" or
+//   - after a point: the score, the server's first ("sept, cinq", one clip), then "balle de manche" or
 //     "balle de match", and "changement de côté" in the deciding set at 5 points;
 //   - set won: "manche à gauche" (or à droite: the scorer's side), the sets ("deux, un"),
 //     then "changement de côté";
@@ -21,46 +21,60 @@
 
 #include "tt_game.h"
 
-#define VOICE_FOLDER 1
-#define VOICE_MAX_NUMBER 40  // clips 001..041 say 0..40
+#define VOICE_MAX_NUMBER 40  // 01/001..041 say 0..40
+#define VOICE_PAIR_MAX 20    // 10/001 .. 30/021: a whole score "a, b" in one clip, a and b up to 20
 #define VOICE_VOLUME 24      // 0..30
 
-enum VoiceClip : uint8_t {
+// a clip is its folder << 8 | its file
+#define VOICE_CLIP(folder, file) ((uint16_t)((folder) << 8 | (file)))
+
+enum VoiceClip : uint16_t {
     CLIP_NONE = 0,
-    // 1..41: numbers 0..40 (voiceNumber)
-    CLIP_SERVICE_LEFT = 101,
-    CLIP_SERVICE_RIGHT = 102,
-    CLIP_SET_POINT = 103,
-    CLIP_MATCH_POINT = 104,
-    CLIP_SET_LEFT = 105,
-    CLIP_SET_RIGHT = 106,
-    CLIP_MATCH_LEFT = 107,
-    CLIP_MATCH_RIGHT = 108,
-    CLIP_CHANGE_ENDS = 109,
-    CLIP_UNDONE = 110,
-    CLIP_NEW_MATCH = 111,
+    // 01/001..041: numbers 0..40 (voiceNumber); 10..30/001..021: scores (voiceScore)
+    CLIP_SERVICE_LEFT = VOICE_CLIP(1, 101),
+    CLIP_SERVICE_RIGHT = VOICE_CLIP(1, 102),
+    CLIP_SET_POINT = VOICE_CLIP(1, 103),
+    CLIP_MATCH_POINT = VOICE_CLIP(1, 104),
+    CLIP_SET_LEFT = VOICE_CLIP(1, 105),
+    CLIP_SET_RIGHT = VOICE_CLIP(1, 106),
+    CLIP_MATCH_LEFT = VOICE_CLIP(1, 107),
+    CLIP_MATCH_RIGHT = VOICE_CLIP(1, 108),
+    CLIP_CHANGE_ENDS = VOICE_CLIP(1, 109),
+    CLIP_UNDONE = VOICE_CLIP(1, 110),
+    CLIP_NEW_MATCH = VOICE_CLIP(1, 111),
 };
 
 #define VOICE_MAX_CLIPS 8
 
 struct VoiceLine {
-    uint8_t clips[VOICE_MAX_CLIPS];
+    uint16_t clips[VOICE_MAX_CLIPS];
     uint8_t count = 0;
-    void add(uint8_t c) {
+    void add(uint16_t c) {
         if (c != CLIP_NONE && count < VOICE_MAX_CLIPS) clips[count++] = c;
     }
 };
 
-inline uint8_t voiceNumber(int n) { return (n >= 0 && n <= VOICE_MAX_NUMBER) ? (uint8_t)(n + 1) : (uint8_t)CLIP_NONE; }
+inline uint16_t voiceNumber(int n) {
+    return (n >= 0 && n <= VOICE_MAX_NUMBER) ? VOICE_CLIP(1, n + 1) : (uint16_t)CLIP_NONE;
+}
 
-// the score, the server's points first; nothing past VOICE_MAX_NUMBER
+// "a, b" said in one go: no gap between two clips
+inline uint16_t voiceScore(int a, int b) {
+    return (a >= 0 && b >= 0 && a <= VOICE_PAIR_MAX && b <= VOICE_PAIR_MAX) ? VOICE_CLIP(10 + a, b + 1)
+                                                                            : (uint16_t)CLIP_NONE;
+}
+
+// the score, the server's points first; two number clips past 20, nothing past VOICE_MAX_NUMBER
 inline void voiceAddScore(VoiceLine &line, TTGame &g) {
     int server = g.currentServicePlayer();
     int a = g.playerStates[server].points[g.currentSet];
     int b = g.playerStates[1 - server].points[g.currentSet];
-    if (a > VOICE_MAX_NUMBER || b > VOICE_MAX_NUMBER) return;
-    line.add(voiceNumber(a));
-    line.add(voiceNumber(b));
+    if (voiceScore(a, b) != CLIP_NONE) {
+        line.add(voiceScore(a, b));
+    } else if (a <= VOICE_MAX_NUMBER && b <= VOICE_MAX_NUMBER) {
+        line.add(voiceNumber(a));
+        line.add(voiceNumber(b));
+    }
 }
 
 // "balle de manche" / "balle de match" when the next point can end the set
@@ -76,7 +90,7 @@ inline void voiceAddSetPoint(VoiceLine &line, TTGame &g) {
     }
 }
 
-inline uint8_t voiceServiceClip(TTGame &g) {
+inline uint16_t voiceServiceClip(TTGame &g) {
     return g.currentServiceSide() == SIDE_LEFT ? CLIP_SERVICE_LEFT : CLIP_SERVICE_RIGHT;
 }
 
@@ -87,8 +101,7 @@ inline VoiceLine voiceForPoint(TTGame &g, Side scorerSide, int scorer, bool setW
     if (matchWon || setWon) {
         line.add(matchWon ? (scorerSide == SIDE_LEFT ? CLIP_MATCH_LEFT : CLIP_MATCH_RIGHT)
                           : (scorerSide == SIDE_LEFT ? CLIP_SET_LEFT : CLIP_SET_RIGHT));
-        line.add(voiceNumber(g.playerStates[scorer].sets));
-        line.add(voiceNumber(g.playerStates[1 - scorer].sets));
+        line.add(voiceScore(g.playerStates[scorer].sets, g.playerStates[1 - scorer].sets));
         if (!matchWon) line.add(CLIP_CHANGE_ENDS);
         return line;
     }
@@ -196,7 +209,7 @@ class VoiceQueue {
     }
 
     // the clip to start now, or CLIP_NONE
-    uint8_t next(uint32_t now) {
+    uint16_t next(uint32_t now) {
         if (playing && now - startedAt >= VOICE_CLIP_MAX_MS) playing = false;
         if (playing || index >= line.count || (int32_t)(now - due) < 0) return CLIP_NONE;
         playing = true;
@@ -248,8 +261,8 @@ class Voice {
             probes++;
             nextProbe = now + 1500;
         }
-        uint8_t clip = queue.next(now);
-        if (clip != CLIP_NONE) send(DF_CMD_PLAY_FOLDER, (VOICE_FOLDER << 8) | clip);
+        uint16_t clip = queue.next(now);
+        if (clip != CLIP_NONE) send(DF_CMD_PLAY_FOLDER, clip);
     }
 
    private:
