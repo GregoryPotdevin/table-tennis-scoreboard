@@ -21,7 +21,7 @@ from matrix_enclosure import box, cyl, rrect, union, CrossSection, Manifold, Q
 # ------------------------------------------------------------------ PARAMETERS
 # bay for the remotes (see remote.py for their size)
 CLR = 0.5               # clearance around a remote in the bay
-CENTRE = 16.0           # central block holding the two charging connectors
+CENTRE = 20.0           # central block holding the two charging connectors (back to back, room for their solder tails)
 CONN = rm.CONN          # connector face y x z: flat side of the 4-pin magnetic pogo pair, flange included
 CONN_DEPTH = 6.0
 DISCS = False           # steel discs for the remotes' magnets: not needed (the connector magnets hold
@@ -66,6 +66,8 @@ PB_PARTS = 16.0         # tallest part on top (1000 uF 10 V: Ø10 x 13)
 PB_HOLE = 3.2           # corner holes, centre 2.5 mm from the edges, drilled out to 3.2 mm (M3 x 8 screws)
 PB_SCREW = 8.0          # M3 x 8 pan head, self-tapping into the posts
 PB_PILOT = 2.5          # its pilot, down into the back plate (1.2 mm of plate left)
+SPK_D = 40.0            # optional speaker (spoken score), facing the vents: Ø40 x 6 mm fits, a smaller one is glued in the middle
+SPK_Y_FROM_TOP = 27.0   # its centre, below the top edge (the vents' middle)
 VENTS = 9               # slots in the back plate, above the board
 # fold-out kickstand: U-frame flush in the back plate (wall mounting unchanged), hinged on two M3 x 14
 # screws from the outside in, hard stop at 56 deg (screen leans back 30 deg on a table), held shut by 2 magnet pairs
@@ -320,6 +322,8 @@ def back():
         feats.append(box(sx * me.KEY_X - 8, sx * me.KEY_X + 8, KEY_Y - 8, KEY_Y + me.KEY_TRAVEL + 10, zi - 4, zi))
     # Lolin C3 Mini cradle, centred behind the screen
     feats += me.esp32_cradle(zi, ESP_Y_USB)
+    # speaker seat over the vents: a low ring, the speaker is glued in, cone towards the vents
+    feats.append(cyl(0, H - SPK_Y_FROM_TOP, zi - 2.5, zi, SPK_D + 0.6 + 3.2) - cyl(0, H - SPK_Y_FROM_TOP, zi - 3, zi + 1, SPK_D + 0.6))
     # power board posts (M3 x 8 screws through 1.6 mm PCB = 6.4 mm into a 6.8 mm pilot)
     for x, y in PB_HOLES:
         feats.append(cyl(x, y, PB_Z1, zi, 7.0))

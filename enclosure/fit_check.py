@@ -157,10 +157,12 @@ def main():
     body = me.union([box(sx * (cs.CENTRE / 2 - CONN_BODY), sx * cs.CENTRE / 2,
                          cs.BAY_MID - cs.CONN[0] / 2, cs.BAY_MID + cs.CONN[0] / 2, zc - cs.CONN[1] / 2,
                          zc + cs.CONN[1] / 2) for sx in (-1, 1)])
-    overlap(body, shell + back, "charging connectors + wires / shell, back", tol=0.01) \
-        if cs.CONN_DEPTH >= CONN_BODY else \
-        check("charging connectors: wires in the channel", cs.CENTRE / 2 - cs.CONN_DEPTH > 0,
-              f"connector {cs.CONN_DEPTH} mm deep, wires go up the channel")
+    chan = cs.CENTRE - 2 * CONN_BODY
+    check("charging connectors back to back: solder tails and bent wires fit the channel", chan >= 0,
+          f"{chan:.1f} mm left between the two connectors' wired backs ({cs.CENTRE - 2 * cs.CONN_DEPTH:.1f} mm channel)")
+    open_back = me.union([box(sx * (cs.CENTRE / 2 - CONN_BODY), sx * (cs.CENTRE / 2 - cs.CONN_DEPTH),
+                              cs.BAY_MID - 1.5, cs.BAY_MID + 1.5, zc - 4.5, zc + 4.5) for sx in (-1, 1)])
+    overlap(open_back, shell + back, "connector solder tails and wires / body (channel)", tol=0.01)
 
     # removable façade plate
     plate = cs.facade()
@@ -191,6 +193,9 @@ def main():
     check("room for the labels above the screen", cs.LABEL_BAND >= 5, f"{cs.LABEL_BAND:.1f} mm")
     overlap(cs.buttons(), plate, "top buttons / façade", tol=0.01)
 
+    # optional speaker in its seat over the vents
+    spk = cyl(0, cs.H - cs.SPK_Y_FROM_TOP, cs.D - 6.0, cs.D - 0.01, cs.SPK_D)
+    overlap(spk, shell + back + panels + esp + pb + cs.buttons(), "speaker Ø40 x 6 in its seat / case, panels, boards, buttons", tol=0.01)
     # fold-out kickstand + rear USB-C access window
     kick = cs.kickstand()
     overlap(kick, back, "kickstand (closed) / back", tol=0.05)
