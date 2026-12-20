@@ -31,7 +31,9 @@ def french(n):
 # (folder, file) -> words; must match firmware/scoreboard/include/voice.h
 CLIPS = {(1, n + 1): french(n) + "." for n in range(41)}
 # a whole score "a, b" in one clip (folder 10 + a, file b + 1), said in one go
-CLIPS.update({(10 + a, b + 1): "%s, %s." % (french(a), french(b)) for a in range(21) for b in range(21)})
+# (a tie is "un partout")
+CLIPS.update({(10 + a, b + 1): ("%s partout." % french(a)) if a == b else "%s, %s." % (french(a), french(b))
+              for a in range(21) for b in range(21)})
 PHRASES = {
     101: "Service à gauche.",
     102: "Service à droite.",
@@ -53,12 +55,15 @@ TRIM = ("silenceremove=start_periods=1:start_threshold=-45dB,areverse,"
 
 
 def main():
+    only = os.environ.get("ONLY")  # e.g. ONLY=ties: remake the tie clips only
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     piper, model = sys.argv[1], sys.argv[2]
     sd = sys.argv[3] if len(sys.argv) > 3 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "sd")
     with tempfile.TemporaryDirectory() as tmp:
         for (folder, num), text in sorted(CLIPS.items()):
+            if only == "ties" and not (folder >= 10 and folder - 10 == num - 1):
+                continue
             wav = os.path.join(tmp, "c.wav")
             subprocess.run([piper, "-m", model, "-f", wav, "--length_scale", "0.85", "-q"],
                            input=text.encode(), check=True, stderr=subprocess.DEVNULL)

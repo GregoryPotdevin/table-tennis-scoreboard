@@ -9,7 +9,7 @@
 // else changes.
 //
 // What is said:
-//   - after a point: the score, the server's first ("sept, cinq", one clip), then "balle de manche" or
+//   - after a point: the score, the server's first ("sept, cinq", "un partout": one clip), then "balle de manche" or
 //     "balle de match", and "changement de côté" in the deciding set at 5 points;
 //   - set won: "manche à gauche" (or à droite: the scorer's side), the sets ("deux, un"),
 //     then "changement de côté";

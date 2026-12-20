@@ -27,7 +27,7 @@ Copy the folders inside `sd/` (`01` and `10` to `30`, 493 files, 4.4 MB) to the 
 
 | File | Said |
 |---|---|
-| `10/001` … `30/021` | a whole score, said in one go: folder 10 + the server's points, file 1 + the receiver's (`17/006` = « sept, cinq ») |
+| `10/001` … `30/021` | a whole score, said in one go: folder 10 + the server's points, file 1 + the receiver's (`17/006` = « sept, cinq », `11/002` = « un partout ») |
 | `01/001` … `01/041` | the numbers 0 to 40, for scores past 20 |
 | `01/101` / `102` | service à gauche / à droite |
 | `01/103` / `104` | balle de set / balle de match |
