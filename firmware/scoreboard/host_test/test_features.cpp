@@ -7,6 +7,7 @@
 //   - BuzzerScheduler melodies
 //   - RemotePairing: a remote docked in a bay is paired to that side, no MAC to type
 //   - Voice: what is said after each event, DFPlayer frames, clip queue
+//   - Sound mode: cycling, the undo tap / hold button, its overlay
 #include <cstdio>
 #include <initializer_list>
 
@@ -17,6 +18,7 @@
 #include "power_manager.h"
 #include "remote_battery.h"
 #include "remote_pairing.h"
+#include "sound_mode.h"
 #include "tt_game.h"
 #include "voice.h"
 
@@ -478,6 +480,48 @@ static void testVoice() {
     CHECK(q.next(5100) == 9);
 }
 
+static void testSoundMode() {
+    CHECK(nextSoundMode(SOUND_ALL, true) == SOUND_BEEPS);
+    CHECK(nextSoundMode(SOUND_BEEPS, true) == SOUND_OFF);
+    CHECK(nextSoundMode(SOUND_OFF, true) == SOUND_ALL);
+    CHECK(nextSoundMode(SOUND_ALL, false) == SOUND_OFF);
+    CHECK(nextSoundMode(SOUND_OFF, false) == SOUND_ALL);
+    CHECK(nextSoundMode(SOUND_BEEPS, false) == SOUND_OFF);
+    CHECK(savedSoundMode(2) == SOUND_OFF && savedSoundMode(0xFF) == SOUND_ALL);
+
+    // tap: undo on release; hold: once, after 2 s; release after the hold or too late: nothing
+    TapHoldButton u(800, 2000);
+    CHECK(u.update(true, 1000) == TapHoldButton::NONE);
+    CHECK(u.heldMs(1300) == 300);
+    CHECK(u.update(false, 1300) == TapHoldButton::TAP);
+    CHECK(u.update(true, 5000) == TapHoldButton::NONE);
+    CHECK(u.update(true, 6999) == TapHoldButton::NONE);
+    CHECK(u.update(true, 7000) == TapHoldButton::HOLD);
+    CHECK(u.update(true, 9000) == TapHoldButton::NONE);
+    CHECK(u.heldMs(9000) == 0);
+    CHECK(u.update(false, 9100) == TapHoldButton::NONE);
+    CHECK(u.update(true, 10000) == TapHoldButton::NONE);
+    CHECK(u.update(false, 11000) == TapHoldButton::NONE);  // 1 s: neither
+    // a press that woke the screen does nothing
+    CHECK(u.update(true, 12000, true) == TapHoldButton::NONE);
+    CHECK(u.update(true, 15000) == TapHoldButton::NONE);
+    CHECK(u.update(false, 15100) == TapHoldButton::NONE);
+
+    // overlay: three different pictures, a red cross when silent
+    FrameBuffer<16> b;
+    b.init();
+    renderSoundOverlay(b, SOUND_ALL);
+    int all = countLitPixels(b);
+    renderSoundOverlay(b, SOUND_BEEPS);
+    int beeps = countLitPixels(b);
+    renderSoundOverlay(b, SOUND_OFF);
+    int off = countLitPixels(b);
+    CHECK(all > beeps && beeps > 0 && off > 0 && off != beeps);
+    CHECK(b.nextBuffer[7 * 16 + 12] == Color(255, 30, 20));
+    drawSoundHoldBar(b, 1000, 2000);
+    CHECK(b.nextBuffer[15 * 16 + 0] == Color(30, 120, 255) && b.nextBuffer[15 * 16 + 15] == Color(0, 0, 0));
+}
+
 int main() {
     testServerSwapAtStart();
     testWirelessButtonUndo();
@@ -487,6 +531,7 @@ int main() {
     testBuzzer();
     testRemoteSides();
     testVoice();
+    testSoundMode();
 
     std::printf(fails ? "\n%d FAILED\n" : "\nall feature tests passed\n", fails);
     return fails ? 1 : 0;

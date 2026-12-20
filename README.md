@@ -118,7 +118,7 @@ Everything goes through the **power board**, a 40 × 60 mm perfboard screwed on 
 | panels 2, 3, 4 | 3 each | from the previous one: DOUT → DIN, 5V, GND. Each panel starts at its bottom-right LED (seen from the front), rows right to left; otherwise adapt `panel()` and `xy()` in `firmware/scoreboard/src/scoreboard.cpp` |
 | left arcade button (seen from the front) | 3 | 4 terminals. Switch: one → GPIO 5, the other → GND rail. LED: + → 5 V rail, − bridged to the switch's GND terminal (short wire at the button). Always on |
 | right arcade button | 3 | the same, switch on GPIO 6 |
-| undo | 2 | GPIO 7 and GND (also swaps starting server at 0–0) |
+| undo | 2 | GPIO 7 and GND (also swaps starting server at 0–0; hold 2 s: sound on / beeps only / off) |
 | reset | 2 | GPIO 10 and GND (short tap cycles brightness, hold 2 s resets match, hold at boot enters Wi-Fi OTA) |
 | buzzer (optional) | 2 | passive piezo between GPIO 3 and GND (safe to omit) |
 | voice (optional) | 4 + 2 | DFPlayer Mini: VCC ← 5 V rail, GND ← GND rail, RX ← 1 kΩ ← GPIO 21 (TX), TX → GPIO 20 (RX). Speaker glued into the ring over the vents of the back, cone towards them; the module taped in the free column beside the screen, opposite the power board. Card: copy the folders inside `voice/sd` to the card's root ([voice/README.md](voice/README.md)) |

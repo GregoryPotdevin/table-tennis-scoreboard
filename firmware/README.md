@@ -15,7 +15,10 @@ cd firmware/scoreboard && pio run -t upload
 - Wired buttons on **GPIO 5** (left) and **GPIO 6** (right), to GND (internal pull-ups).
 - Optional small buttons, to GND (nothing happens if they are not fitted):
   - **Undo** on **GPIO 7**: removes the last point (even one that ended a set or the match). At **0–0 in set 1**,
-    switches who serves first.
+    switches who serves first. It acts on release (a tap under 0.8 s).
+    - **Hold 2 s** (a blue bar fills the bottom row): changes the sound mode, saved across reboots:
+      **beeps + voice → beeps only → silent** (beeps ↔ silent without the voice module). A speaker icon
+      shows the new mode (`include/sound_mode.h`).
   - **Reset** on **GPIO 10**:
     - **Short tap (< 0.8 s)**: cycles display brightness (**indoor 40 → terrace 110 → outdoor 210**), saved
       in flash (`Preferences`) across reboots, with a brief sun/bar indicator.

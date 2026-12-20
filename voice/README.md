@@ -1,6 +1,6 @@
 # Spoken score (optional)
 
-A DFPlayer Mini says the score after each point. Without it, nothing changes: the scoreboard looks for the module for 10 s after it starts and stays silent if the module does not answer. To turn the voice off without opening the case, take the microSD card out.
+A DFPlayer Mini says the score after each point. Without it, nothing changes: the scoreboard looks for the module for 10 s after it starts and stays silent if the module does not answer. To turn the voice off, hold the undo button 2 s: beeps + voice → beeps only → silent (the choice is saved).
 
 ## Parts
 

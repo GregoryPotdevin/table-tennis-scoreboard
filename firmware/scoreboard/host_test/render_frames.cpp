@@ -50,6 +50,7 @@ int main() {
       for (int t = 0; t < (int)ANIM_REMOTE_SIDE_MS; t += DT) { renderRemoteSideAnim(b, t, SIDE_RIGHT | (1 << 1)); push(q, b, DT); }
       score(b, g); push(q, b, 600); seqs.push_back(q); }
     { Seq q{"bright","Luminosité (appui court sur reset : 3 niveaux)"}; for (int l = 0; l < 3; l++) { renderBrightnessOverlay(b, l); push(q, b, ANIM_BRIGHTNESS_MS); } seqs.push_back(q); }
+    { Seq q{"son","Son (undo maintenu 2 s : bips et voix, bips seuls, muet)"}; for (int m = 0; m < 3; m++) { renderSoundOverlay(b, m); push(q, b, ANIM_SOUND_MS); } seqs.push_back(q); }
     { Seq q{"reset","Nouveau match (reset maintenu 2 s)"}; for (int t = 0; t <= 2200; t += DT) { score(b, g); drawResetHoldBar(b, t, 2000); push(q, b, DT); }
       TTGame z; score(b, z); push(q, b, 800); seqs.push_back(q); }
     { Seq q{"ota","Mise à jour OTA (reset maintenu au démarrage)"}; uint32_t now = 0;

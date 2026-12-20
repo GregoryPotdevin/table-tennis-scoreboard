@@ -241,8 +241,16 @@ class Voice {
     bool present() const { return found; }
 
     void say(const VoiceLine &line, uint32_t now) {
-        if (!found || line.count == 0) return;
+        if (!found || !enabled || line.count == 0) return;
         queue.say(line, now);
+    }
+
+    // off: stops what is being said and says nothing more (the sound mode, see sound_mode.h)
+    void setEnabled(bool on) {
+        enabled = on;
+        if (on) return;
+        queue.say(VoiceLine(), millis());
+        if (found) send(DF_CMD_STOP, 0);
     }
 
     void update(uint32_t now) {
@@ -269,6 +277,7 @@ class Voice {
     DfParser parser;
     VoiceQueue queue;
     bool found = false;
+    bool enabled = true;
     uint8_t probes = 0;
     uint32_t nextProbe = 0;
 

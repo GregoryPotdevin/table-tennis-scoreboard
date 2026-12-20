@@ -6,6 +6,7 @@
 //   - SideSwap: opposing coloured chevrons sliding across to cue end change
 //   - Victory: golden crown + winner-coloured firework bursts
 //   - Brightness: sun icon + 3-level bar
+//   - Sound: speaker icon with 2 waves (beeps + voice), 1 wave (beeps only) or a red cross (silent)
 //   - RemoteSide: an arrow towards the side a remote now scores for (docked in that bay)
 //   - Reset hold progress bar & OTA status screen
 
@@ -15,13 +16,14 @@
 #include "frame_buffer.h"
 #include "led_screen.h"
 
-enum class AnimType : uint8_t { None, Startup, SideSwap, Victory, Brightness, RemoteSide };
+enum class AnimType : uint8_t { None, Startup, SideSwap, Victory, Brightness, RemoteSide, Sound };
 
 static constexpr uint32_t ANIM_STARTUP_MS = 2800;
 static constexpr uint32_t ANIM_SIDE_SWAP_MS = 900;
 static constexpr uint32_t ANIM_VICTORY_MS = 3600;
 static constexpr uint32_t ANIM_BRIGHTNESS_MS = 1200;
 static constexpr uint32_t ANIM_REMOTE_SIDE_MS = 1200;
+static constexpr uint32_t ANIM_SOUND_MS = 1400;
 
 struct AnimationState {
     AnimType type = AnimType::None;
@@ -321,6 +323,41 @@ inline void renderBrightnessOverlay(FrameBuffer<16> &b, uint8_t level) {
     }
 }
 
+// ------------------------------------------------------------------ Sound overlay
+// mode: 0 beeps + voice, 1 beeps only, 2 silent (sound_mode.h)
+inline void renderSoundOverlay(FrameBuffer<16> &b, uint8_t mode) {
+    b.clear();
+    Color body = mode == 2 ? Color(120, 120, 120) : Color(255, 255, 255);
+    // speaker: a box and a cone
+    for (int y = 6; y <= 9; y++)
+        for (int x = 2; x <= 4; x++) animPutPixel(b, x, y, body);
+    for (int x = 5; x <= 7; x++)
+        for (int y = 6 - (x - 4); y <= 9 + (x - 4); y++) animPutPixel(b, x, y, body);
+    if (mode == 2) {
+        Color red(255, 30, 20);
+        for (int i = 0; i < 5; i++) {
+            animPutPixel(b, 10 + i, 5 + i, red);
+            animPutPixel(b, 14 - i, 5 + i, red);
+        }
+        return;
+    }
+    Color wave = mode == 0 ? Color(40, 255, 80) : Color(255, 200, 40);
+    static const int8_t w1[][2] = {{9, 6}, {10, 7}, {10, 8}, {9, 9}};
+    static const int8_t w2[][2] = {{11, 3}, {12, 4}, {13, 5}, {13, 6}, {13, 7}, {13, 8}, {13, 9}, {13, 10}, {12, 11}, {11, 12}};
+    for (auto &p : w1) animPutPixel(b, p[0], p[1], wave);
+    if (mode == 0)
+        for (auto &p : w2) animPutPixel(b, p[0], p[1], wave);
+}
+
+// Undo held: a blue bar fills row 15 until the sound mode changes
+inline void drawSoundHoldBar(FrameBuffer<16> &b, uint32_t heldMs, uint32_t targetMs) {
+    if (targetMs == 0 || heldMs < 400) return;
+    uint32_t clamped = heldMs > targetMs ? targetMs : heldMs;
+    int lit = (int)((clamped * 16) / targetMs);
+    if (lit < 1) lit = 1;
+    for (int x = 0; x < 16; x++) animPutPixel(b, x, 15, x < lit ? Color(30, 120, 255) : Color(0, 0, 0));
+}
+
 // ------------------------------------------------------------------ Remote side
 // A remote was docked in the other bay: the two remotes swap sides. A thick arrow in the
 // player's colour slides twice towards the side the docked remote now scores for.
@@ -424,6 +461,9 @@ inline void renderAnimation(FrameBuffer<16> &b, const AnimationState &anim, uint
             break;
         case AnimType::RemoteSide:
             renderRemoteSideAnim(b, el, anim.param);
+            break;
+        case AnimType::Sound:
+            renderSoundOverlay(b, (uint8_t)anim.param);
             break;
         case AnimType::None:
             break;

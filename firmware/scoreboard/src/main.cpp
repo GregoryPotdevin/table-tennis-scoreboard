@@ -16,6 +16,7 @@
 #include "remote_battery.h"
 #include "remote_pairing.h"
 #include "scoreboard.h"
+#include "sound_mode.h"
 #include "tt_game.h"
 #include "voice.h"
 
@@ -42,11 +43,15 @@ FrameBuffer<16> ledBuffer;
 #define RESET_HOLD_MS 2000        // hold reset this long to start a new match
 #define RESET_SHORT_MAX_MS 800    // short tap on reset cycles brightness
 #define REMOTE_UNDO_HOLD_MS 1200  // hold a remote button this long to undo
+#define UNDO_TAP_MAX_MS 800       // the undo button undoes on release, if released this soon
+#define SOUND_HOLD_MS 2000        // hold the undo button this long to change the sound mode
 
 EasyButton leftButton(PIN_LEFT_BTN, 35, true);
 EasyButton rightButton(PIN_RIGHT_BTN, 35, true);
 EasyButton undoButton(PIN_UNDO, 35, true);
 EasyButton resetButton(PIN_RESET, 35, true);
+TapHoldButton undoTapHold(UNDO_TAP_MAX_MS, SOUND_HOLD_MS);
+SoundMode soundMode = SOUND_ALL;
 
 // After a set: its final score stays up, the winner's points blinking
 #define SET_END_MS 3000
@@ -101,6 +106,21 @@ void resetMatch(uint32_t now) {
     mustRefresh = true;
 }
 
+void applySoundMode() {
+    buzzer.setMuted(soundMode == SOUND_OFF);
+    voice.setEnabled(soundMode == SOUND_ALL);
+}
+
+// undo held 2 s: beeps + voice -> beeps only -> silent (beeps + voice <-> silent without the voice module)
+void cycleSoundMode(uint32_t now) {
+    soundMode = nextSoundMode(soundMode, voice.present());
+    prefs.putUChar("sound", soundMode);
+    applySoundMode();
+    anim.start(AnimType::Sound, now, ANIM_SOUND_MS, soundMode);
+    buzzer.play(SoundEffect::Brightness, now);
+    mustRefresh = true;
+}
+
 void cycleBrightness(uint32_t now) {
     uint8_t lvl = powerManager.cycleBrightness(now);
     prefs.putUChar("bright", lvl);
@@ -127,6 +147,8 @@ void setup() {
 
     prefs.begin("ttsb", false);
     uint8_t savedBrightness = prefs.getUChar("bright", 0);
+    soundMode = savedSoundMode(prefs.getUChar("sound", SOUND_ALL));
+    applySoundMode();
     uint8_t savedPairing[RemotePairing::SAVED_SIZE] = {};
     if (prefs.getBytes("remotes", savedPairing, sizeof(savedPairing)) == sizeof(savedPairing)) {
         pairing.load(savedPairing);
@@ -214,11 +236,18 @@ void onRightButtonPressed() {
     }
 }
 
+void undoAction(uint32_t now);
+
+// a remote held down (the wired undo button goes through undoTapHold in loop())
 void onUndoPressed() {
     if (state != STATE_PLAYING) return;
 
     uint32_t now = millis();
     if (handleWake(now)) return;
+    undoAction(now);
+}
+
+void undoAction(uint32_t now) {
     anim.stop();
 
     if (game.undo()) {
@@ -243,7 +272,6 @@ void setupButtons() {
     rightButton.onPressed(onRightButtonPressed);
     undoButton.begin();
     resetButton.begin();
-    undoButton.onPressed(onUndoPressed);
 
     leftWirelessButton.begin();
     rightWirelessButton.begin();
@@ -329,7 +357,7 @@ void setupWireless() {
     }
 }
 
-void redrawScreen(uint32_t now, uint32_t resetHeldMs) {
+void redrawScreen(uint32_t now, uint32_t resetHeldMs, uint32_t undoHeldMs) {
     if (setEnd.set >= 0) {
         drawLedScreen(ledBuffer, game, setEnd.set, setEnd.winner, setEnd.phase & 1);
     } else {
@@ -339,6 +367,7 @@ void redrawScreen(uint32_t now, uint32_t resetHeldMs) {
     if (resetHeldMs >= 250) {
         drawResetHoldBar(ledBuffer, resetHeldMs, RESET_HOLD_MS);
     }
+    drawSoundHoldBar(ledBuffer, undoHeldMs, SOUND_HOLD_MS);
 }
 
 void loop() {
@@ -380,6 +409,24 @@ void loop() {
         resetDownAt = 0;
         resetDone = false;
         resetConsumedAsWake = false;
+    }
+
+    // undo button: tap = undo (on release), hold 2 s = sound mode (blue bar on row 15)
+    static bool undoWasDown = false;
+    bool undoDown = undoButton.isPressed();
+    bool undoWake = undoDown && !undoWasDown && handleWake(now);
+    undoWasDown = undoDown;
+    TapHoldButton::Event undoEv = undoTapHold.update(undoDown, now, undoWake);
+    uint32_t undoHeldMs = state == STATE_PLAYING ? undoTapHold.heldMs(now) : 0;
+    if (state == STATE_PLAYING && undoEv == TapHoldButton::TAP) undoAction(now);
+    if (state == STATE_PLAYING && undoEv == TapHoldButton::HOLD) cycleSoundMode(now);
+    static uint32_t lastUndoBar = 0;
+    if (undoHeldMs >= 400 && undoHeldMs / 125 != lastUndoBar) {
+        lastUndoBar = undoHeldMs / 125;
+        mustRefresh = true;
+    } else if (undoHeldMs == 0 && lastUndoBar) {
+        lastUndoBar = 0;
+        mustRefresh = true;
     }
 
     // end of a set: blink the winner's points, then play side-swap or victory animation
@@ -518,7 +565,7 @@ void loop() {
         }
         bool batteryBlink = (br > 0) && remoteBattery.hasActiveBlink();
         if (mustRefresh || batteryBlink) {
-            redrawScreen(now, resetDone ? 0 : resetHeldMs);
+            redrawScreen(now, resetDone ? 0 : resetHeldMs, undoHeldMs);
             if (mustRefresh) {
                 Serial.println("printBuffer");
                 ledBuffer.printBuffer();

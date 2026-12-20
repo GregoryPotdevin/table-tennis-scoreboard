@@ -251,7 +251,7 @@ table.buy td.px{white-space:nowrap;text-align:right;font-variant-numeric:tabular
     <tr><td>Panneaux 2, 3, 4</td><td>3 chacun</td><td>Depuis le précédent : DOUT → DIN, 5V → 5V, GND → GND. Ordre vu de face : 1 en bas à droite, 2 en bas à gauche, 3 en haut à droite, 4 en haut à gauche. Chaque panneau commence en bas à droite, lignes de droite à gauche ; sinon ajuste <code>panel()</code> et <code>xy()</code> dans <code>scoreboard.cpp</code>.</td></tr>
     <tr><td>Bouton arcade gauche (vu de face)</td><td>3</td><td>4 cosses. Contact : une cosse → GPIO 5, l'autre → rail masse. LED : + → rail 5 V, − ponté sur la cosse de masse du contact (fil court au bouton). Toujours allumée.</td></tr>
     <tr><td>Bouton arcade droit</td><td>3</td><td>Pareil, contact sur GPIO 6.</td></tr>
-    <tr><td>Mini bouton « undo » (à gauche)</td><td>2</td><td>GPIO 7 et rail masse. Retire le dernier point ; à 0-0, change qui sert en premier.</td></tr>
+    <tr><td>Mini bouton « undo » (à gauche)</td><td>2</td><td>GPIO 7 et rail masse. Appui court : retire le dernier point ; à 0-0, change qui sert en premier. Maintenu 2 s : son (bips et voix, bips seuls, muet).</td></tr>
     <tr><td>Mini bouton « reset » (à droite)</td><td>2</td><td>GPIO 10 et rail masse. Appui court : luminosité (intérieur, ombre, soleil) ; 2 s : nouveau match ; maintenu à l'allumage : mise à jour par Wi-Fi.</td></tr>
     <tr><td>Connecteurs de charge ×2</td><td>2 chacun</td><td>Au connecteur, relie les 2 broches du milieu (5 V). Baie de gauche : les 2 broches du bord à la masse. Baie de droite : seule celle côté dos à la masse, celle côté façade reste libre (elle dit à la télécommande dans quelle baie elle est). 5 V → son polyfusible 0,75 A → rail 5 V ; masse → rail masse. La télécommande de droite entre tête en bas : l'ordre des broches, de la façade vers le dos, ne change pas.</td></tr>
    </tbody></table></div>
@@ -293,7 +293,7 @@ table.buy td.px{white-space:nowrap;text-align:right;font-variant-numeric:tabular
  <div class="ledbox"><canvas id="led" width="640" height="640" aria-label="Aperçu de la matrice LED"></canvas>
   <div><div class="chips" id="ledchips" role="group" aria-label="Animation"></div><p id="ledname" class="ledname"></p>
   <button class="chip" id="ledplay" aria-pressed="false">Pause</button></div></div>
- <div class="buyhead"><div><h2>Le score vocal (optionnel)</h2><p>Avec un lecteur DFPlayer Mini et un petit haut-parleur, le tableau annonce le score. Marque des points ci-dessous : tu entends ce qu'il dira, avec les mêmes règles que le firmware (<code>voice.h</code>). Le score du serveur est annoncé en premier.</p></div></div>
+ <div class="buyhead"><div><h2>Le score vocal (optionnel)</h2><p>Avec un lecteur DFPlayer Mini et un petit haut-parleur, le tableau annonce le score. Le bouton « undo » maintenu 2 s passe de bips et voix à bips seuls, puis muet. Marque des points ci-dessous : tu entends ce qu'il dira, avec les mêmes règles que le firmware (<code>voice.h</code>). Le score du serveur est annoncé en premier.</p></div></div>
  <div class="vox">
   <div class="voxboard" aria-live="polite"><div class="voxside"><span class="voxlab">Gauche</span><span class="voxpts" id="vxL">0</span><span class="voxsets" id="vxLs">manches 0</span></div>
    <div class="voxmid">–</div>
