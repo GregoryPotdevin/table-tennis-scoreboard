@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """
-Exports the print-ready STL files and, optionally, the meshes of the web page.
+Exports the print-ready STL and 3MF files and, optionally, the meshes of the web page.
 
-Usage: python3 export.py              writes stl/
+Usage: python3 export.py              writes stl/ and 3mf/
        python3 export.py SITE_DIR     also writes SITE_DIR/mesh/ for the 3D viewer
 """
 import json
 import os
 import sys
+import zipfile
 
 import numpy as np
 
@@ -16,6 +17,15 @@ import matrix_enclosure as me
 import remote as rm
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+BED_CENTRE = 128.0      # P2S bed: 256 x 256 mm
+
+# two-colour objects as single files: name -> parts in filament order (filament 1 is always the white)
+TWO_COLOUR = {
+    "2_facade": ("multicolour/2b_facade_white", "multicolour/2a_facade_blue"),
+    "3_screen_filter": ("multicolour/3b_screen_diffuser_white", "multicolour/3a_screen_grid_black"),
+    "5_remote_front": ("remote/multicolour/5b_remote_white", "remote/multicolour/5a_remote_black"),
+}
 
 
 def lay_flat_group(parts, flip=False):
@@ -34,6 +44,51 @@ def write_stl(m, path):
     assert t.is_watertight, path
     t.export(path)
     return t
+
+
+def write_3mf(name, parts, path):
+    """one object made of several named parts, part k on filament k; no print settings inside.
+    The filament goes in model_settings.config, the only place Bambu Studio reads it per part:
+    2.4 applies a standard 3MF colour to the whole object, later versions turn it into painting."""
+    objects, components, config = [], [], []
+    whole = len(parts) + 1
+    for k, (part, m) in enumerate(parts, 1):
+        t = me.to_trimesh(m)
+        t.merge_vertices()
+        assert t.is_watertight, (path, part)
+        v = "".join(f'<vertex x="{x:.5f}" y="{y:.5f}" z="{z:.5f}"/>' for x, y, z in t.vertices)
+        f = "".join(f'<triangle v1="{a}" v2="{b}" v3="{c}"/>' for a, b, c in t.faces)
+        objects.append(f'<object id="{k}" name="{part}" type="model"><mesh><vertices>{v}</vertices>'
+                       f'<triangles>{f}</triangles></mesh></object>\n')
+        components.append(f'<component objectid="{k}"/>')
+        config.append(f'<part id="{k}" subtype="normal_part"><metadata key="name" value="{part}"/>'
+                      f'<metadata key="extruder" value="{k}"/></part>\n')
+    head = '<?xml version="1.0" encoding="UTF-8"?>\n'
+    files = {
+        "[Content_Types].xml": head +
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>'
+        '<Default Extension="config" ContentType="text/xml"/></Types>',
+        "_rels/.rels": head +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Target="/3D/3dmodel.model" Id="rel0" '
+        'Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>',
+        "3D/3dmodel.model": head +
+        '<model unit="millimeter" xml:lang="en-US" '
+        'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n'
+        '<metadata name="Application">table-tennis-scoreboard export.py</metadata>\n'
+        f'<resources>\n{"".join(objects)}'
+        f'<object id="{whole}" name="{name}" type="model"><components>{"".join(components)}</components></object>\n'
+        f'</resources>\n<build><item objectid="{whole}" '
+        f'transform="1 0 0 0 1 0 0 0 1 {BED_CENTRE:g} {BED_CENTRE:g} 0"/></build>\n</model>\n',
+        "Metadata/model_settings.config": head +
+        f'<config>\n<object id="{whole}"><metadata key="name" value="{name}"/>'
+        f'<metadata key="extruder" value="1"/>\n{"".join(config)}</object>\n</config>\n',
+    }
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        for n, text in files.items():       # fixed date: the same model gives the same file
+            z.writestr(zipfile.ZipInfo(n, (2020, 1, 1, 0, 0, 0)), text, zipfile.ZIP_DEFLATED)
 
 
 def write_json_mesh(m, path):
@@ -94,6 +149,10 @@ def main():
         b = t.bounds
         print(f"{name:38s} {b[1][0]-b[0][0]:6.1f} x {b[1][1]-b[0][1]:6.1f} x {b[1][2]-b[0][2]:5.1f} mm"
               f"  {t.volume/1000:6.1f} cm3")
+    os.makedirs(os.path.join(HERE, "3mf"), exist_ok=True)
+    for name, group in TWO_COLOUR.items():
+        write_3mf(name, [(g.split("/")[-1], parts[g]) for g in group], os.path.join(HERE, "3mf", f"{name}.3mf"))
+        print(f"3mf/{name}.3mf")
     print(f"Case: {cs.W:.1f} x {cs.H:.1f} x {cs.D + cs.BACK_T + cs.FACADE_T:.1f} mm, remote: {rm.L} x {rm.H} x {rm.T} mm")
     if site:
         for sub in ("print", "assembly", "remote"):

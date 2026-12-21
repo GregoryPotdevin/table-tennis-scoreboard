@@ -23,6 +23,8 @@ The case is 225 × 194.6 × 46.6 mm: a black body that holds everything, and a 1
 | 5 | `remote/multicolour/5a_remote_black`, `5b_remote_white` ×2 | PLA black, white (AMS), one object: neutral, goes with any façade | face down | 23 g / 1 h 10 each |
 | 5 | `remote/6_remote_back` ×2 | PLA | outer face down, magnet pockets up | 10 g / 25 min each |
 
+The three two-colour objects also exist as single files in `enclosure/3mf/` (`2_facade`, `3_screen_filter`, `5_remote_front`): the parts are already together, white on filament 1, the other colour on filament 2, with no print settings inside. Bambu Studio says that the file is not from Bambu Lab: that is expected. The 3MF files were written from Bambu Studio's source code and checked against the STL files, but not opened in Bambu Studio yet: check the two colours in the preview before you print.
+
 Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `3_diffuser_white` (3 layers of 0.2 mm, 100 %, concentric) plus `3_grid` (matte black) as two parts.
 
 ## Bill of materials
@@ -168,7 +170,7 @@ The sizes of the bought parts are assumed: measure yours.
 pip install manifold3d trimesh numpy matplotlib
 cd enclosure
 python3 case.py            # checks every collision and clearance (fit_check.py)
-python3 export.py          # regenerates stl/ (python3 export.py SITE_DIR also writes the web meshes)
+python3 export.py          # regenerates stl/ and 3mf/ (python3 export.py SITE_DIR also writes the web meshes)
 ```
 
 ![Back of the case](enclosure/img/case_back.png) ![Exploded remote](enclosure/img/remote_exploded.png)
