@@ -9,7 +9,8 @@ under the table (they run along the remote, 24 mm apart).
 
 Local frame: x along the remote from its inner end (connector, x = 0) to its outer end,
 y from its bottom to its top, z from the front face (z = 0) to the magnet face (z = T).
-Two printed parts: the front shell (face down, blue face + white edge on an AMS) and the back.
+Two printed parts: the front shell (face down, black with a white edge on an AMS:
+neutral, so it goes with any façade) and the back.
 """
 import sys
 
@@ -98,7 +99,7 @@ def facade_colours(c):
     ring = box(RING[0], L - RING[0], RING[0], H - RING[0], -1, 1) - \
         box(RING[1], L - RING[1], RING[1], H - RING[1], -2, 2)
     white = layer ^ ring
-    return c - layer, layer - white, white
+    return c - white, white
 
 
 def internals():

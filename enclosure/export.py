@@ -60,8 +60,7 @@ def print_parts():
     out["7_kickstand"] = me.lay_flat(cs.kickstand(), flip=True)                     # outer face down, knuckles up
     front = rm.front_shell()
     out["remote/5_remote_front"] = me.lay_flat(front)                                # face down
-    names = ("remote/multicolour/5a_remote_black", "remote/multicolour/5b_remote_blue",
-             "remote/multicolour/5c_remote_white")
+    names = ("remote/multicolour/5a_remote_black", "remote/multicolour/5b_remote_white")
     out.update(zip(names, lay_flat_group(list(rm.facade_colours(front)))))
     out["remote/6_remote_back"] = me.lay_flat(rm.back(), flip=True)                  # magnet side down
     return out
@@ -72,14 +71,14 @@ def assembly_meshes():
     the page moves them back by LIP_T); the remote parts in the remote's own frame"""
     blue, white = cs.facade_colours(cs.facade())
     mag_body, mag_plate = cs.magnets()
-    rb, rf, rw = rm.facade_colours(rm.front_shell())
+    rb, rw = rm.facade_colours(rm.front_shell())
     return {
         "assembly/body": cs.shell(), "assembly/facade_blue": blue, "assembly/facade_white": white,
         "assembly/mag_body": mag_body, "assembly/mag_plate": mag_plate,
         "assembly/back": cs.back(), "assembly/kickstand": cs.kickstand(),
         "assembly/diffuser": me.diffuser().translate((0, cs.YC, 0)),
         "assembly/grid": me.grid().translate((0, cs.YC, me.DIFF_T)),
-        "remote/front_black": rb, "remote/front_blue": rf, "remote/front_white": rw, "remote/back": rm.back(),
+        "remote/front_black": rb, "remote/front_white": rw, "remote/back": rm.back(),
         **{f"remote/{k}": m for k, m in rm.internals().items()},
     }
 
@@ -106,7 +105,7 @@ def main():
             write_json_mesh(m, os.path.join(site, "mesh", name + ".json"))
         with open(os.path.join(site, "mesh", "dims.json"), "w") as f:
             json.dump({**cs.dims(), "lip": me.LIP_T, "chamfer": me.CHAMFER_ANGLE,
-                       "remote_parts": ["front_black", "front_blue", "front_white", "back"] + rparts}, f)
+                       "remote_parts": ["front_black", "front_white", "back"] + rparts}, f)
         print(f"Web meshes written to {os.path.join(site, 'mesh')}")
 
 

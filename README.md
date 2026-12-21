@@ -20,7 +20,7 @@ The case is 225 × 194.6 × 46.6 mm: a black body that holds everything, and a 1
 | 2 | `7_kickstand` | PLA (same plate as the back) | outer face down, hinges up | 15 g / 30 min |
 | 3 | `multicolour/2a_facade_blue`, `2b_facade_white` | PLA blue, white (AMS), one object, 100 % infill | front face down, pins up | 40 g / 1 h 30 |
 | 4 | `multicolour/3b_screen_diffuser_white`, `3a_screen_grid_black` | PLA white then matte black (AMS), one object: the grid prints on the diffuser | diffuser down, notches up | 50 g / 2 h 30 |
-| 5 | `remote/multicolour/5a…5c_remote_*` ×2 | PLA black, blue, white (AMS) | face down | 23 g / 1 h 10 each |
+| 5 | `remote/multicolour/5a_remote_black`, `5b_remote_white` ×2 | PLA black, white (AMS), one object: neutral, goes with any façade | face down | 23 g / 1 h 10 each |
 | 5 | `remote/6_remote_back` ×2 | PLA | outer face down, magnet pockets up | 10 g / 25 min each |
 
 Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `3_diffuser_white` (3 layers of 0.2 mm, 100 %, concentric) plus `3_grid` (matte black) as two parts.
