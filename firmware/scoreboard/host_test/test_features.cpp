@@ -13,6 +13,7 @@
 
 #include "WirelessButton.h"
 #include "animations.h"
+#include "both_hold.h"
 #include "buzzer.h"
 #include "led_screen.h"
 #include "power_manager.h"
@@ -480,6 +481,22 @@ static void testVoice() {
     CHECK(q.next(5100) == 9);
 }
 
+static void testBothHold() {
+    BothHold h(2000);
+    CHECK(!h.update(false, true, 100) && !h.active());        // one button alone
+    CHECK(!h.update(true, true, 1000) && h.active());         // overlap: neither press counts
+    CHECK(h.heldMs(1300) == 300);
+    CHECK(!h.update(false, true, 1400) && h.active());        // one let go: no reset later
+    CHECK(h.heldMs(1500) == 0);
+    CHECK(!h.update(true, true, 1500) && !h.update(true, true, 9000));
+    CHECK(!h.update(false, false, 9100) && !h.active());
+    CHECK(!h.update(true, true, 10000) && !h.update(true, true, 11999));
+    CHECK(h.update(true, true, 12000));                       // held 2 s: once
+    CHECK(!h.update(true, true, 15000) && h.active() && h.heldMs(15000) == 0);
+    CHECK(!h.update(false, false, 15100) && !h.active());
+    CHECK(!h.update(true, true, 0xFFFFFF00u) && h.update(true, true, 0x700u));  // millis() wraps
+}
+
 static void testSoundMode() {
     CHECK(nextSoundMode(SOUND_ALL, true) == SOUND_BEEPS);
     CHECK(nextSoundMode(SOUND_BEEPS, true) == SOUND_OFF);
@@ -532,6 +549,7 @@ int main() {
     testRemoteSides();
     testVoice();
     testSoundMode();
+    testBothHold();
 
     std::printf(fails ? "\n%d FAILED\n" : "\nall feature tests passed\n", fails);
     return fails ? 1 : 0;

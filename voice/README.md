@@ -19,7 +19,7 @@ A DFPlayer Mini says the score after each point. Without it, nothing changes: th
 | TX | C3 Mini GPIO 20 (RX) |
 | SPK1, SPK2 | the speaker |
 
-The back has a ring over its vents, above the screen: glue a Ø40 speaker into it, cone towards the vents (a smaller one in the middle of the ring). The sound comes out behind the case and bounces off the wall. Tape the module in the free column beside the screen, opposite the power board. Hiss or clicks: add a 100 µF capacitor between VCC and GND at the module.
+The back has a ring over its vents, above the screen: glue a Ø40 speaker into it, cone towards the vents (a smaller one in the middle of the ring). The sound comes out behind the case and bounces off the wall: stick 3 mm pads on the back, or the wall covers the speaker. Tape the module in the free column beside the screen, opposite the power board. Hiss or clicks: add a 100 µF capacitor between VCC and GND at the module.
 
 ## The card
 

@@ -6,6 +6,7 @@
 #include "EasyButton.h"
 #include "WirelessButton.h"
 #include "animations.h"
+#include "both_hold.h"
 #include "buzzer.h"
 #include "rgb_color.h"
 #include "frame_buffer.h"
@@ -20,7 +21,7 @@
 #include "tt_game.h"
 #include "voice.h"
 
-enum State { STATE_PLAYING, STATE_RESETING };
+enum State { STATE_PLAYING, STATE_BOTH_HELD };
 
 State state = STATE_PLAYING;
 
@@ -41,6 +42,7 @@ FrameBuffer<16> ledBuffer;
 #define PIN_UNDO 7
 #define PIN_RESET 10
 #define RESET_HOLD_MS 2000        // hold reset this long to start a new match
+#define BOTH_HOLD_MS 2000         // both players' buttons held this long: new match too
 #define RESET_SHORT_MAX_MS 800    // short tap on reset cycles brightness
 #define REMOTE_UNDO_HOLD_MS 1200  // hold a remote button this long to undo
 #define UNDO_TAP_MAX_MS 800       // the undo button undoes on release, if released this soon
@@ -52,6 +54,7 @@ EasyButton undoButton(PIN_UNDO, 35, true);
 EasyButton resetButton(PIN_RESET, 35, true);
 TapHoldButton undoTapHold(UNDO_TAP_MAX_MS, SOUND_HOLD_MS);
 SoundMode soundMode = SOUND_ALL;
+BothHold bothHold(BOTH_HOLD_MS);
 
 // After a set: its final score stays up, the winner's points blinking
 #define SET_END_MS 3000
@@ -525,25 +528,23 @@ void loop() {
         mustRefresh = true;
     }
 
-    switch (state) {
-        case STATE_PLAYING:
-            if ((leftButton.isPressed() && rightButton.isPressed()) ||
-                (leftWirelessButton.isPressed() &&
-                 rightWirelessButton.isPressed())) {
-                leftWirelessButton.cancelPress();
-                rightWirelessButton.cancelPress();
-                state = STATE_RESETING;
-            }
-            break;
-        case STATE_RESETING:
-            if (!leftButton.isPressed() && !rightButton.isPressed() &&
-                !leftWirelessButton.isPressed() &&
-                !rightWirelessButton.isPressed()) {
-                state = STATE_PLAYING;
-                resetMatch(now);
-            }
-            break;
+    // both wired buttons, or both remotes, held 2 s: new match (with the reset bar on row 15)
+    bool wiredAny = leftButton.isPressed() || rightButton.isPressed();
+    bool wirelessAny = leftWirelessButton.isPressed() || rightWirelessButton.isPressed();
+    bool bothDown = (leftButton.isPressed() && rightButton.isPressed()) ||
+                    (leftWirelessButton.isPressed() && rightWirelessButton.isPressed());
+    if (bothHold.update(bothDown, wiredAny || wirelessAny, now)) {
+        resetMatch(now);
     }
+    if (bothHold.active()) {
+        leftWirelessButton.cancelPress();
+        rightWirelessButton.cancelPress();
+    }
+    state = bothHold.active() ? STATE_BOTH_HELD : STATE_PLAYING;
+    uint32_t bothHeldMs = bothHold.heldMs(now);
+    static bool bothBar = false;
+    if (bothHeldMs >= 250 || bothBar) mustRefresh = true;  // draw the bar, then clear it
+    bothBar = bothHeldMs >= 250;
 
     buzzer.update(now);
     voice.update(now);
@@ -565,7 +566,7 @@ void loop() {
         }
         bool batteryBlink = (br > 0) && remoteBattery.hasActiveBlink();
         if (mustRefresh || batteryBlink) {
-            redrawScreen(now, resetDone ? 0 : resetHeldMs, undoHeldMs);
+            redrawScreen(now, bothHeldMs ? bothHeldMs : resetDone ? 0 : resetHeldMs, undoHeldMs);
             if (mustRefresh) {
                 Serial.println("printBuffer");
                 ledBuffer.printBuffer();

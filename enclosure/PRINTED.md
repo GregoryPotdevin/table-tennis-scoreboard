@@ -1,14 +1,32 @@
 # Parts already printed
 
-Parts printed from an earlier version of the model, to check at assembly. The STL files in `stl/` are always the latest version.
+The body, the back and the kickstand are printed. Copies of those exact files are kept in `printed/`, and `fit_check.py` checks every new version of the other parts against them (façade, screen filter, remotes in the bay). The case stays 225 mm wide so that everything in `stl/` fits.
 
-| Part | Printed from | What differs from the latest version |
+| Part | Printed file | Compared with the latest `stl/` |
 |---|---|---|
-| `4_case_back` | before commit 63527f8 (kickstand hinge fix), downloaded 16:31 UTC; kept | 225 mm wide (latest: 229). Hinge axis 0.8 mm from the plate's inner face: an M3 screw head cannot seat and no screwdriver reaches it. No speaker ring. |
-| `7_kickstand` | before commit 63527f8; kept | pivot at z = 41.2 (latest: 38.8): goes with the old back only. |
+| `1_case_body` | `printed/1_case_body.stl` | identical |
+| `4_case_back` | `printed/4_case_back.stl` | same shape and same hinge axis; the latest adds a rib on each outer hinge lug, a groove for the hinge pins and the speaker ring |
+| `7_kickstand` | `printed/7_kickstand.stl` | same, minus a 0.3 mm rub against the pins; interchangeable |
 
-## Using them anyway
+Still to print: façade, screen filter, remotes. Any part can be reprinted alone from `stl/`.
 
-- **Body and façade**: print them from `stl/case_225/` (225 mm wide, made with `CASE_225=1 python3 export.py`): 18 mm connector block, remotes flush with the sides. The fit check passes with that variant (`CASE_225=1 python3 fit_check.py`), and the old back sits on that body without overlap. No margin is left for the connectors' solder tails: thin wires, bent flat at the pins.
-- **Hinge**: replace the two M3 × 14 screws by headless Ø3 × 16 mm pins (steel rod, or M3 screws with the head cut off), with a ~1 mm deep groove filed in the plate beside each outer lug to slide them in. Old kickstand with the old back.
-- **Speaker**: glue it against the vents, without the ring.
+A short-lived 229 mm version existed from 19 to 21 December: do not use files (façade included) downloaded then from the main folder.
+
+## Fitting the hinge on the printed back
+
+The hinge axis is 0.8 mm above the plate, so a screw with a head does not fit. Use two **headless M3 × 16 screws** (grub screws) and a 1.5 mm hex key.
+
+1. File a groove in the plate, outside each outer lug, in line with its hole: about 3.5 mm wide, 1 mm deep, 18 mm long. The plate is 3 mm thick: stop at 1 mm.
+2. Take 0.5 mm off the inner top corner of each leg, beside its knuckle, if it rubs on the screw.
+3. Put the kickstand in place, lay the screw in the groove and drive it in with the hex key, until it is flush with the outer lug. The kickstand must swing freely.
+4. Run a bead of epoxy between the outside of each outer lug and the plate beside it, on the lower side, clear of the screw and of the kickstand. That lug only holds on 1.2 mm of plastic.
+
+Do not force the kickstand past its stop.
+
+## Speaker
+
+The printed back has no ring: glue the speaker over the vents, cone towards them.
+
+## Charging connectors
+
+Their bodies are assumed to take 9 mm each, wires included: no margin in the 18 mm block. Use thin wires (0.25 mm²), bent flat at the pins, and try them before gluing.

@@ -90,6 +90,13 @@ int main() {
     const uint8_t *sb = (const uint8_t *)&s;
     CHECK(sb[0] == 2 && sb[1] == 65 && sb[2] == 1 && sb[3] == 0 && sb[4] == 2);
 
+    // release: sent again until delivered, for 900 ms at most
+    CHECK(releaseStep(1010, 1000, 1000, false, false) == ReleaseStep::Wait);
+    CHECK(releaseStep(1010, 1000, 1000, true, true) == ReleaseStep::Done);
+    CHECK(releaseStep(1010, 1000, 1000, true, false) == ReleaseStep::Wait);
+    CHECK(releaseStep(1040, 1000, 1000, true, false) == ReleaseStep::Resend);
+    CHECK(releaseStep(1900, 1000, 1880, true, false) == ReleaseStep::Done);
+
     // pair ack from the scoreboard
     const uint8_t ack[3] = {3, 'T', 'S'}, bad[3] = {3, 'T', 'X'};
     CHECK(isPairAck(ack, 3));

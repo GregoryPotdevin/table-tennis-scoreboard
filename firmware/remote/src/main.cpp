@@ -48,6 +48,11 @@ volatile uint32_t sentSeq = 0;
 volatile uint32_t pressSeq = 0;
 volatile bool pressDone = false;
 volatile bool pressOk = false;
+volatile uint32_t releaseSeq = 0;
+volatile bool releaseDone = false;
+volatile bool releaseOk = false;
+bool awaitingRelease = false; // a release was sent: sent again until delivered
+uint32_t releaseFirst = 0, releaseLast = 0;
 bool awaitingPress = false;   // a press was sent, its result decides the flash
 
 const uint32_t DEBOUNCE_MS = 30;
@@ -69,6 +74,9 @@ void onSent(const uint8_t *mac, esp_now_send_status_t status) {
     if (seq == pressSeq) {
         pressOk = status == ESP_NOW_SEND_SUCCESS;
         pressDone = true;
+    } else if (seq == releaseSeq) {
+        releaseOk = status == ESP_NOW_SEND_SUCCESS;
+        releaseDone = true;
     }
 }
 
@@ -133,12 +141,26 @@ void sendButton(bool isPressed, bool newPress) {
         pressSeq = nextSeq;
         awaitingPress = true;
     }
+    if (isPressed) {
+        awaitingRelease = false;
+        releaseSeq = 0;
+    } else {
+        releaseDone = false;
+        releaseSeq = nextSeq;
+        releaseLast = millis();
+        if (!awaitingRelease) releaseFirst = releaseLast;
+        awaitingRelease = true;
+    }
     if (esp_now_send(dest(), (uint8_t *)&m, sizeof(m)) == ESP_OK) {
         queuedSeq = nextSeq;
     } else if (newPress) {
         pressSeq = 0;
         pressOk = false;   // not even queued: no callback will come
         pressDone = true;
+    } else if (!isPressed) {
+        releaseSeq = 0;
+        releaseOk = false;
+        releaseDone = true;
     }
     lastSend = millis();
 }
@@ -275,6 +297,14 @@ void loop() {
         lastActivity = now;
     }
     pressed = p;
+
+    // a lost release would lose the point: send it again
+    if (awaitingRelease) {
+        // millis(), not now: the release may have been sent since now was read
+        ReleaseStep step = releaseStep(millis(), releaseFirst, releaseLast, releaseDone, releaseOk);
+        if (step == ReleaseStep::Done) awaitingRelease = false;
+        if (step == ReleaseStep::Resend) sendButton(false, false);
+    }
 
     // result of the press -> flash pattern
     if (awaitingPress && pressDone) {

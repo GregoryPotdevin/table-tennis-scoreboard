@@ -85,6 +85,22 @@ inline bool maySleep(uint32_t now, bool docked, bool pressed, uint32_t lastActiv
     return now - lastActivity >= IDLE_SLEEP_MS;
 }
 
+// ------------------------------------------------------------------ release
+// The scoreboard counts a point when it hears the release, within 1 s of the last message:
+// a release that did not get through is sent again until it does, or until that is too late.
+const uint32_t RELEASE_RETRY_MS = 40;
+const uint32_t RELEASE_GIVE_UP_MS = 900;
+
+enum class ReleaseStep : uint8_t { Wait, Resend, Done };
+
+// resultKnown / delivered: the outcome of the last try
+inline ReleaseStep releaseStep(uint32_t now, uint32_t firstTry, uint32_t lastTry, bool resultKnown,
+                               bool delivered) {
+    if (resultKnown && delivered) return ReleaseStep::Done;
+    if (now - firstTry >= RELEASE_GIVE_UP_MS) return ReleaseStep::Done;
+    return resultKnown && now - lastTry >= RELEASE_RETRY_MS ? ReleaseStep::Resend : ReleaseStep::Wait;
+}
+
 // ------------------------------------------------------------------ messages
 // Byte 0: type. The scoreboard reads bytes 0-1 of a button message and ignores unknown
 // types, so the battery byte, hello and status messages remain backward-compatible.

@@ -9,9 +9,12 @@ measure yours and adjust before printing. Exit code 1 if a check fails.
 
 Usage: python3 fit_check.py
 """
+import os
 import sys
 
 import numpy as np
+import trimesh
+from manifold3d import Manifold, Mesh
 
 import case as cs
 import matrix_enclosure as me
@@ -29,6 +32,7 @@ CONN_BODY = 9.0         # charging connector body + soldered wires, from the bay
 M3_LEN = 10.0           # M3 countersunk screws (length includes the head)
 WALL_HEAD_T = 2.5       # wall screw head
 WALL_HEAD_D = 8.0
+WALL_PADS = 3.0         # felt or rubber pads on the back: air for the vents and the speaker
 
 rows = []
 ok = True
@@ -43,6 +47,44 @@ def check(name, good, detail):
 def overlap(a, b, name, tol=0.5):
     v = (a ^ b).volume()
     check(name, v <= tol, f"overlap {v:.1f} mm3")
+
+
+def load_printed(name, y0, z1=None):
+    """STL of a part already printed (printed/, see PRINTED.md) -> assembly frame"""
+    t = trimesh.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "printed", name + ".stl"))
+    t.merge_vertices()
+    m = Manifold(Mesh(np.asarray(t.vertices, np.float32), np.asarray(t.faces, np.uint32)))
+    assert m.volume() > 0, name
+    if z1 is not None:          # printed wall side down
+        m = m.rotate((0, 180, 0))
+    b = m.bounding_box()
+    return m.translate((0, y0 - b[1], 0 if z1 is None else z1 - b[5]))
+
+
+def printed_parts(shell, back, plate, kick):
+    """the parts already printed, against each other and against the latest version of the others"""
+    zo = cs.D + cs.BACK_T
+    body0 = load_printed("1_case_body", 0)
+    back0 = load_printed("4_case_back", 0, zo)
+    kick0 = load_printed("7_kickstand", cs.KICK_Y[0], zo)
+    overlap(body0, back0, "PRINTED body / PRINTED back")
+    overlap(body0, plate, "PRINTED body / façade (pins, magnets, slots)", tol=0.01)
+    overlap(body0, back, "PRINTED body / latest back")
+    overlap(shell, back0, "latest body / PRINTED back")
+    overlap(kick0, back0, "PRINTED kickstand / PRINTED back", tol=0.05)
+    overlap(kick0, back, "PRINTED kickstand / latest back", tol=0.05)
+    overlap(kick, back0, "latest kickstand / PRINTED back", tol=0.05)
+    # same hinge axis: a pin through the lugs' and the knuckle's holes, whichever part is printed or new
+    axis = me.union([cs.xcyl(cs.KICK_Y[1], cs.KICK_PIVOT_Z, sx * (cs.KICK_KNUCKLE[0] - 4), sx * (cs.KICK_KNUCKLE[1] + 3.9), 2.3) for sx in (-1, 1)])
+    overlap(axis, kick0 + back0, "hinge axis / PRINTED kickstand, PRINTED back", tol=0.01)
+    overlap(axis, kick + back, "hinge axis / latest kickstand, latest back", tol=0.01)
+    mb, _ = cs.magnets()
+    overlap(mb, body0, "façade magnets / PRINTED body (seats)", tol=0.01)
+    pins = me.union([cyl(x, y, 0.1, cs.PIN_L, cs.PIN_D) for x, y in cs.PIN_POS])
+    overlap(pins, body0, "façade pins / PRINTED body (holes)", tol=0.01)
+    for sx in (-1, 1):
+        v = max(((body0 + back0 + plate) ^ cs.remote_envelope(sx, out)).volume() for out in np.arange(0, cs.REM_L + 10, 5))
+        check(f"remote {'left' if sx > 0 else 'right'} slides in the PRINTED case with the façade", v < 0.5, f"max overlap {v:.1f} mm3")
 
 
 def main():
@@ -205,12 +247,14 @@ def main():
           f"kickstand outer z = {kb[5]:.2f} mm, back outer z = {bb[5]:.2f} mm")
     swing_ov = max((cs.place_kickstand(a) ^ back).volume() for a in range(0, int(cs.KICK_OPEN) + 1, 5))
     check(f"kickstand swings freely 0..{int(cs.KICK_OPEN)}°", swing_ov < 0.1, f"max overlap {swing_ov:.2f} mm3")
-    # hinge pins: M3 screws driven along x from outside each outer lug, with the kickstand in place
+    # hinge pins: headless M3 x 16 screws, slid and driven along x from outside each outer lug
     for sx in (-1, 1):
-        x0 = sx * (cs.KICK_KNUCKLE[1] + 4.2)
-        head = cs.xcyl(cs.KICK_Y[1], cs.KICK_PIVOT_Z, x0, x0 + sx * 3.0, 5.6)
-        driver = cs.xcyl(cs.KICK_Y[1], cs.KICK_PIVOT_Z, x0 + sx * 3.0, sx * (cs.W / 2 + 40), 5.0)
-        overlap(head + driver, back + kick, f"{'left' if sx > 0 else 'right'} hinge screw head and a Ø5 screwdriver / back, kickstand", tol=0.05)
+        pin = cs.xcyl(cs.KICK_Y[1], cs.KICK_PIVOT_Z, sx * (cs.KICK_KNUCKLE[0] - 0.15), sx * (cs.KICK_KNUCKLE[1] + 22), 3.0)
+        key = cs.xcyl(cs.KICK_Y[1], cs.KICK_PIVOT_Z, sx * (cs.KICK_KNUCKLE[1] + 5), sx * 99, 1.8)
+        overlap(pin + key, back + kick + pb, f"{'left' if sx > 0 else 'right'} headless hinge pin and its hex key / back, kickstand, power board", tol=0.05)
+        x = sx * (cs.KICK_X[1] + cs.KICK_CLR - 0.3)
+        root = (back ^ box(x - 0.05, x + 0.05, 120, 145, 30, cs.D)).volume() / 0.1
+        check("hinge lug rooted in the plate beside the recess", root > 60, f"{root:.0f} mm2 of section")
     stop_ov = (cs.place_kickstand(cs.KICK_OPEN + 4) ^ back).volume()
     check(f"kickstand hard-stops past {int(cs.KICK_OPEN)}°", stop_ov > 1.0, f"stop engagement {stop_ov:.1f} mm3 at {int(cs.KICK_OPEN + 4)}°")
     # on a table: the case on its back bottom edge, the crossbar on the table
@@ -238,6 +282,8 @@ def main():
     closed_wall = box(-2.2, 2.2, -80, cs.USB_MOUTH - cs.PLUG[2], zr - 2.2, zr + 2.2)
     overlap(closed_wall, kick, "on the wall: cable down / folded kickstand", tol=0.01)
 
+    printed_parts(shell, back, plate, kick)
+
     # remote itself
     rok, rrows = rm.checks()
     for s, n, d in rrows:
@@ -252,7 +298,7 @@ def main():
           f"{pb_engage:.1f} mm in a {pb_pilot:.1f} mm pilot ({me.BACK_T - 1.8:.1f} mm back wall left)")
     check("wall screw head fits the keyhole pocket", WALL_HEAD_T < 3.0 and WALL_HEAD_D < me.KEY_HEAD,
           f"head {WALL_HEAD_D} x {WALL_HEAD_T} mm, pocket {me.KEY_HEAD} x 3 mm "
-          f"-> screw sticks out {me.BACK_T + WALL_HEAD_T + 0.3:.1f} mm from the wall")
+          f"-> screw sticks out {me.BACK_T + WALL_HEAD_T + 0.3 + WALL_PADS:.1f} mm from the wall ({WALL_PADS:.0f} mm pads)")
 
     w = max(len(r[1]) for r in rows)
     print(f"Case: {cs.W} x {cs.H} x {cs.D + cs.BACK_T + cs.FACADE_T:.1f} mm (façade included)")

@@ -11,7 +11,7 @@ A home-made wall scoreboard:
 
 ## Printed parts (`enclosure/stl/`)
 
-The case is 229 × 194.6 × 46.6 mm: a black body that holds everything, and a 1.6 mm blue and white façade held on by magnets, that you can take off and reprint without touching the rest. A remote is 103 × 44 × 31 mm. Every part prints without supports (tuned for a Bambu Lab P2S). Weights and times are estimates from the volumes: trust your slicer.
+The case is 225 × 194.6 × 46.6 mm: a black body that holds everything, and a 1.6 mm blue and white façade held on by magnets, that you can take off and reprint without touching the rest. A remote is 103 × 44 × 31 mm. Parts already printed and what fits them: [enclosure/PRINTED.md](enclosure/PRINTED.md). Every part prints without supports (tuned for a Bambu Lab P2S). Weights and times are estimates from the volumes: trust your slicer.
 
 | Plate | File | Material | On the bed | ≈ Weight / time |
 |---|---|---|---|---|
@@ -40,12 +40,13 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 | 1 | USB-C female power module, 2 pins | 5 V / GND, 5.1 kΩ on CC; board up to 12 × 12 mm, socket mounted on one face (measure yours: `USB_PCB`, `USB_OVER` in case.py) |
 | 2 | 0.75 A resettable fuse (PTC, trips at 1.5 A) | one per connector: a charging remote draws ~0.6 A |
 | 1 | 330 Ω resistor, 1000 µF 10 V capacitor | LED data line, LED 5 V |
-| 1 | 5 V 3 A charger and USB-C cable | straight plug up to 30 mm long, plugged in under the case; 1.7 A for the LEDs, ~0.6 A per charging remote |
+| 1 | 5 V 3 A charger and USB-C cable | straight plug up to 30 mm long, plugged in under the case; 1.2 A at most for the LEDs, ~0.6 A per charging remote |
 | 20 | neodymium magnets Ø8 × 1 mm (0.95 mm measured) | 8 in the body, 8 in the façade, 4 for the kickstand |
 | – | gel superglue and epoxy | superglue for the magnets and connectors; epoxy for the USB-C module (every unplug pulls on it) |
 | 4 | M3 × 8 pan-head self-tapping screws | power board (drill its 4 corner holes out to 3 mm) |
 | 4 | M3 × 10 countersunk screws | self-tapping into the bosses (back plate) |
-| 2 | M3 × 14 screws | kickstand hinge pins (inserted from outside in) |
+| 2 | M3 × 16 headless (grub) screws + 1.5 mm hex key | kickstand hinge pins (inserted from outside in) |
+| 4 | felt or rubber pads, 3 mm thick | on the back: without them the vents and the speaker are flat against the wall |
 | 4 | adhesive foam pads Ø10 × 2 mm | on the pillars, they press the panels |
 | 2 | wall screws Ø4 max (head ≤ 8 mm) and plugs | 100 mm apart |
 | – | Dupont wires, 0.5 mm² wire for the panels' 5 V | |
@@ -77,10 +78,10 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 
 1. **Façade magnets.** Glue one Ø8 × 1 magnet into each seat on the front of the body and one into each pocket behind the façade, 0.1 mm below the surface (the hole behind each body seat lets you push out a magnet glued the wrong way). All body magnets with the same pole facing forward, all façade magnets with the opposite pole facing back: check with a loose magnet before the glue sets.
 2. **Top buttons, pre-wired.** First solder (or crimp spade connectors) ~40 cm wires. Arcade button: yellow on one switch terminal, black on the other, red on the LED +, and a short bridge from the LED − to the black terminal. Mini button: grey on one terminal, black on the other. Snap the arcade buttons into the top edge, screw in the mini buttons: undo on the left, reset on the right (seen from the front). The wires hang inside the body until step 8.
-3. **Charging connectors.** On the flat half of each connector, bridge the two middle pins (5 V), then solder 2 wires of ~35 cm (thin, 0.25 mm², bent sideways right at the pins): orange to 5 V, black to GND. **Left bay** (seen from the front): bridge the two outer pins and solder the black wire to them. **Right bay**: solder the black wire to the outer pin away from the façade only, and leave the outer pin towards the façade free: that is how a remote knows which bay it charges in (and so which side it scores for). Body face down, bay towards you: feed the wires through the connector's pocket from the bay side into the 8 mm vertical channel in the middle of the block, then push them up: they come out above the bay ceiling, inside the body. Pull them gently while pushing the connector into its pocket, flush with the block, then glue it (gel superglue). The 4 wires wait for step 8.
+3. **Charging connectors.** On the flat half of each connector, bridge the two middle pins (5 V), then solder 2 wires of ~35 cm (thin, 0.25 mm², bent sideways right at the pins): orange to 5 V, black to GND. **Left bay** (seen from the front): bridge the two outer pins and solder the black wire to them. **Right bay**: solder the black wire to the outer pin away from the façade only, and leave the outer pin towards the façade free: that is how a remote knows which bay it charges in (and so which side it scores for). Body face down, bay towards you: feed the wires through the connector's pocket from the bay side into the 8 mm vertical channel in the middle of the block, then push them up: they come out above the bay ceiling, inside the body. **Before gluing**, mate each flat half with its spring half: they only attract one way round. Mark the end of all four halves that goes towards the façade, the same magnetic end for all. Pull the wires gently while pushing the connector into its pocket, flush with the block, then glue it (gel superglue). The 4 wires wait for step 8.
 4. **Screen filter.** Body face down: the filter goes to the bottom of the guide frame, white side against the face, grid notches towards you.
 5. **Panels.** First chain them on the table: each panel's output to the next one's input (DOUT → DIN, 5 V, GND; the supplied 3-pin leads or 3 wires of 10 cm), 1 → 2 → 3 → 4. On panel 1's input, solder 3 wires of ~40 cm: green on DIN, red (0.5 mm²) on 5 V, black (0.5 mm²) on GND. Then lay them in, LEDs towards the grid. Chain order, seen from the front: 1 bottom right (bottom left with the body face down), 2 bottom left, 3 top right, 4 top left.
-6. **Foam & kickstand.** Stick a pad on each of the 4 pillars of the back. Glue 2 Ø8 × 1 magnets into the kickstand crossbar and 2 matching magnets into the back recess, then fit the kickstand with 2 M3 × 14 screws from the outside of the hinge lugs (before mounting the power board): screw in until the head touches, no further, so the kickstand still swings freely. Then the USB-C module: solder 2 × 0.5 mm² wires of ~25 cm (red 5 V, black GND), lay them in the groove above its pocket and glue it at the top of the tunnel in the bay block, socket down (epoxy preferred: every unplug pulls on it). The wires leave the top of the block; when closing, they drop into the notch in the bay ceiling.
+6. **Foam & kickstand.** Stick a pad on each of the 4 pillars of the back. Glue 2 Ø8 × 1 magnets into the kickstand crossbar and 2 matching magnets into the back recess, then fit the kickstand with 2 headless M3 × 16 screws (before mounting the power board): lay each one in the groove outside its hinge lug and drive it in with a 1.5 mm hex key until it is flush with the lug. The kickstand must swing freely. Never force it past its stop. With the back already printed (no groove), see [enclosure/PRINTED.md](enclosure/PRINTED.md). Then the USB-C module: solder 2 × 0.5 mm² wires of ~25 cm (red 5 V, black GND), lay them in the groove above its pocket and glue it at the top of the tunnel in the bay block, socket down (epoxy preferred: every unplug pulls on it). The wires leave the top of the block; when closing, they drop into the notch in the bay ceiling.
 7. **Boards.** Snap the Lolin C3 Mini into the back: pins towards the back, USB towards the bottom. Drill the 4 corner holes of the power board out to 3 mm, then screw it (soldered beforehand, see below) onto its 4 posts beside the screen with M3 × 8 screws, parts towards you.
 8. **Wiring.** Body face down, back lying beside it, inside up: every waiting wire goes from the body to the power board on the back (keep ~10 cm of slack to open the case). In this order:
     - GND (black): panel 1, both arcade buttons, both mini buttons, both connectors, USB-C module → GND rail;
@@ -91,12 +92,12 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
     Tape them into 2 bundles (buttons at the top, connectors and panel at the bottom). Details in the table below.
 9. **Close.** Four M3 screws: two above the bay, two above the screen.
 10. **Façade.** Offer it up to the body: the 4 pins find their holes and the magnets pull it flat. To remove it, pull it towards you from the bottom edge.
-11. **Wall or table.** On a wall: two screws 100 mm apart, level, standing **5.8 mm** out of the wall (kickstand folded flush). On a table outdoors: pull the kickstand out to its stop (56°, the screen leans back 30°), lay a USB power bank of any size on the table behind it (about 12 cm of room), plug the cable in under the case (a straight plug goes all the way into the tunnel) and lead it out through the rear opening below the kickstand's crossbar. On the wall, same socket, the cable goes straight down.
+11. **Wall or table.** On a wall: two screws 100 mm apart, level, standing **8.8 mm** out of the wall (kickstand folded flush). First stick 4 pads, 3 mm thick, near the corners of the back: they leave air for the vents and let the voice out. On a table outdoors: pull the kickstand out to its stop (56°, the screen leans back 30°), lay a USB power bank of any size on the table behind it (about 12 cm of room), plug the cable in under the case (a straight plug goes all the way into the tunnel) and lead it out through the rear opening below the kickstand's crossbar. On the wall, same socket, the cable goes straight down.
 12. **Remotes.** For each one:
     - glue four stacks of 2 magnets into the back;
     - snap the button into the face;
     - wire the board (table below), secure the battery below the board with double-sided tape or foam;
-    - glue the spring connector at the inner end;
+    - glue the spring connector at the inner end, its marked end towards the face (check that it attracts the connector in the bay before gluing);
     - close with 4 M2 × 8 countersunk screws.
 13. **Store them.** Slide each remote in from the side, button facing out. The right one goes in upside down, which the symmetric connector allows. To take one out: thumb on the face, finger in the groove of the back, pull.
 
@@ -147,7 +148,9 @@ Button LED behaviour (`firmware/remote/`):
 
 **Which remote is which side**: the one charging in the left bay scores for the left side. Swap them between the bays and the scoreboard swaps their sides (an arrow in the player's colour points to the docked remote's new side, with a beep); it remembers the choice when unplugged. Docking also **pairs** them: no MAC address to type. After flashing, dock each remote once; a remote that has never been docked is ignored.
 
-> **Power**: 256 LEDs at full white can draw ~15 A. The firmware limits them to 1.7 A with `FastLED.setMaxPowerInVoltsAndMilliamps(5, 1700)`: with both remotes charging (~0.6 A each) the total stays under the charger's 3 A.
+> **Power**: 256 LEDs at full white can draw ~15 A. The firmware limits them to 1.2 A with `FastLED.setMaxPowerInVoltsAndMilliamps(5, 1200)`: with both remotes charging (~0.6 A each), the C3 Mini and the voice module, the total peaks around the charger's 3 A. The score itself needs at most ~0.8 A; only full-screen animations are dimmed at the outdoor brightness.
+
+> **LED data line**: the C3 Mini sends 3.3 V, the panels nominally expect 3.5 V or more. It usually works. If the screen flickers, add a 74AHCT125 (powered from the 5 V rail) between GPIO 4 and the 330 Ω resistor.
 
 ## Changing the model
 

@@ -37,7 +37,8 @@ cd firmware/scoreboard && pio run -t upload
   sides; dock a new remote and it takes that side (an arrow in the player's colour shows it). Each remote:
   - **Short press**: scores a point for that side.
   - **Hold 1.2 s**: triggers **undo** (or swaps the starting server at 0–0).
-  - **Hold both remotes together**: starts a new match on release (also works with both wired buttons).
+  - **Hold both remotes together for 2 s**: starts a new match (also works with both wired buttons). A shorter
+    overlap does nothing: neither press scores (`include/both_hold.h`).
 - **Remote battery indicators** on row 15 (`include/remote_battery.h`):
   - **Docked** (plugged into the charging bay): 6-LED gauge per side (green ≥ 60 %, yellow 20–59 %, red < 20 %;
     top LED pulses while charging, solid green once charged).

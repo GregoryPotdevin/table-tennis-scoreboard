@@ -3,7 +3,6 @@
 Exports the print-ready STL files and, optionally, the meshes of the web page.
 
 Usage: python3 export.py              writes stl/
-       CASE_225=1 python3 export.py   writes stl/case_225/ (see PRINTED.md)
        python3 export.py SITE_DIR     also writes SITE_DIR/mesh/ for the 3D viewer
 """
 import json
@@ -87,7 +86,7 @@ def assembly_meshes():
 
 def main():
     site = sys.argv[1] if len(sys.argv) > 1 else None
-    stl_dir = os.path.join(HERE, "stl", "case_225") if os.environ.get("CASE_225") else os.path.join(HERE, "stl")
+    stl_dir = os.path.join(HERE, "stl")
     parts = print_parts()
     for name, m in parts.items():
         path = os.path.join(stl_dir, f"{name}.stl")

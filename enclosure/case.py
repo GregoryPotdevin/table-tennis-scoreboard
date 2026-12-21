@@ -12,7 +12,6 @@ it (face down; blue + white lines on an AMS), held by magnet pairs and centred b
 plate (wall side down). The grid and the diffuser come from matrix_enclosure.py (one two-colour
 object on an AMS). export.py writes the STL files, fit_check.py checks the assembly.
 """
-import os
 
 import numpy as np
 
@@ -23,11 +22,10 @@ from matrix_enclosure import box, cyl, rrect, union, CrossSection, Manifold, Q
 # ------------------------------------------------------------------ PARAMETERS
 # bay for the remotes (see remote.py for their size)
 CLR = 0.5               # clearance around a remote in the bay
-CENTRE = 20.0           # central block holding the two charging connectors (back to back, room for their solder tails)
-END_RECESS = 1.0        # the remotes' outer ends, this far inside the sides
-# CASE_225=1: the 225 mm wide case, to match a back printed before the 229 mm version (see PRINTED.md)
-if os.environ.get("CASE_225"):
-    CENTRE, END_RECESS = 18.0, 0.0
+# The 225 mm width is frozen: a body, a back and a kickstand are already printed (see PRINTED.md), and
+# fit_check.py checks every new part against them.
+CENTRE = 18.0           # central block holding the two charging connectors, back to back
+END_RECESS = 0.0        # the remotes' outer ends, this far inside the sides
 CONN = rm.CONN          # connector face y x z: flat side of the 4-pin magnetic pogo pair, flange included
 CONN_DEPTH = 6.0
 DISCS = False           # steel discs for the remotes' magnets: not needed (the connector magnets hold
@@ -75,15 +73,16 @@ PB_PILOT = 2.5          # its pilot, down into the back plate (1.2 mm of plate l
 SPK_D = 40.0            # optional speaker (spoken score), facing the vents: Ø40 x 6 mm fits, a smaller one is glued in the middle
 SPK_Y_FROM_TOP = 27.0   # its centre, below the top edge (the vents' middle)
 VENTS = 9               # slots in the back plate, above the board
-# fold-out kickstand: U-frame flush in the back plate (wall mounting unchanged), hinged on two M3 x 14
-# screws from the outside in, hard stop at 56 deg (screen leans back 30 deg on a table), held shut by 2 magnet pairs
+# fold-out kickstand: U-frame flush in the back plate (wall mounting unchanged), hinged on two headless
+# M3 x 16 screws from the outside in, hard stop at 56 deg (screen leans back 30 deg on a table), held shut by 2 magnet pairs
 KICK_X = (42.0, 55.0)   # inner and outer |x| of the two legs (clear of the pillars at +/-32.5 and PB at 69.1)
 KICK_Y = (4.0, 138.0)   # bottom edge and hinge axis y (134 mm long; the keyhole bosses start at 146.6)
 KICK_BAR = 13.0         # height of the bottom crossbar
 KICK_CLR = 0.4          # clearance in the back-plate pocket
 KICK_KNUCKLE = (45.0, 50.0)   # |x| of each hinge knuckle (straddled by lugs on the back plate)
-KICK_PIVOT_Z = 38.8     # hinge axis z: 3.2 mm inside the plate, so the M3 screw heads and a screwdriver clear it
-HINGE_HEAD_D = 6.2       # M3 pan or socket head (5.5 mm) + clearance
+KICK_PIVOT_Z = 41.2     # hinge axis z, 0.8 mm from the plate's inner face (frozen: same as the printed parts)
+HINGE_PIN_D = 3.4       # groove in the plate for the headless M3 x 16 hinge pins and their 1.5 mm hex key
+HINGE_GUSSET = (62.0, 9.0, 6.7)   # rib from each outer lug to the plate beside the leg's recess: outer |x|, width, height
 KICK_TOP_GAP = 1.0      # top-of-leg reveal below KICK_Y[1]
 KICK_OPEN = 56.0        # open stop angle (degrees): the screen leans back 30 deg on a table
 # the stop: the back plate above each leg is cut along the leg's outer face at KICK_OPEN, so the leg
@@ -111,6 +110,7 @@ BLOCK_Z = REM_Z0 + REM_T + 0.2              # front of the bay block of the back
 REM_BX = CENTRE / 2 + CLR + rm.BTN_X        # x of a docked remote's button
 SLOT_H = rm.BEZEL + 1.5
 SLOT_EDGE = 1.2                             # white edge around the façade slots, track width
+SLOT_PLAY = 0.5                             # façade slots this much longer inwards: fits every 225 mm body
 SLOT_GAP = 0.0                              # the slot's white edge runs into the outer border
 BADGE_R = 10.5                              # charging badge on the centre line, under the screen
 BOSS_X = W / 2 - WALL - me.BOSS_D / 2 + 0.5
@@ -214,8 +214,8 @@ def facade_window():
 def slot_cs(sx, grow=0.0):
     """2D outline of the façade slot on side sx: a half circle around the docked button, open to the side"""
     r = SLOT_H / 2 + grow
-    c = CrossSection.circle(r, 2 * Q).translate((REM_BX, BAY_MID))
-    c = c + CrossSection.square((W / 2 + 2 - REM_BX, 2 * r)).translate((REM_BX, BAY_MID - r))
+    c = CrossSection.circle(r, 2 * Q).translate((REM_BX - SLOT_PLAY, BAY_MID))
+    c = c + CrossSection.square((W / 2 + 2 - REM_BX + SLOT_PLAY, 2 * r)).translate((REM_BX - SLOT_PLAY, BAY_MID - r))
     return c if sx > 0 else c.mirror((1, 0))
 
 
@@ -274,7 +274,7 @@ def deco_white():
     badge = disc - CrossSection.circle(BADGE_R - SLOT_EDGE, 2 * Q).translate((0, BAY_MID))
     deco = [edge, frame, line - disc, badge, bolt_cs(0, BAY_MID)] + labels
     for sx in (-1, 1):
-        x0, x1 = BADGE_R - 0.2, REM_BX - SLOT_H / 2 - 2.6
+        x0, x1 = BADGE_R - 0.2, REM_BX - SLOT_PLAY - SLOT_H / 2 - 2.6
         track = CrossSection.square((x1 - x0, SLOT_EDGE)).translate((x0, BAY_MID - SLOT_EDGE / 2))
         track = track + CrossSection.circle(1.8, Q).translate((x1, BAY_MID))
         # the slot's edge ends on the outer border (or short of it, with round ends, if SLOT_GAP > 0)
@@ -343,6 +343,9 @@ def back():
         # inner lug (self-tapping M3 pilot) and outer lug (M3 clearance), rising towards -z
         feats.append(box(sx * (kn0 - 5.4), sx * (kn0 - 0.4), ky1 - 3.2, ky1 + 3.5, KICK_PIVOT_Z - 3.5, zi))
         feats.append(box(sx * (kn1 + 0.4), sx * (kn1 + 4.0), ky1 - 3.2, ky1 + 3.5, KICK_PIVOT_Z - 3.5, zi))
+        # rib rooting the outer lug in the full plate: the shelf over the leg's recess is only 1.2 mm thick
+        gx, gw, gh = HINGE_GUSSET
+        feats.append(box(sx * (kn1 + 0.4), sx * gx, ky1 - 1.8 - gw, ky1 - 1.8, zi - gh, zi))
     d = union([d] + feats)
     for x, y in PB_HOLES:
         d = d - cyl(x, y, PB_Z1 - 1, zi + 1.8, PB_PILOT)
@@ -362,14 +365,14 @@ def back():
     for sx in (-1, 1):
         d = d - box(sx * (kx0 - KICK_CLR), sx * (kx1 + KICK_CLR), ky0 - KICK_CLR, ky1, zi, D + BACK_T + 1)
         stop = box(-200, 200, -50, 50, -50, D + BACK_T - KICK_PIVOT_Z).rotate((-KICK_OPEN, 0, 0)).translate((0, ky1, KICK_PIVOT_Z))
-        d = d - (box(sx * (kx0 - KICK_CLR), sx * (kx1 + KICK_CLR), ky1 - 0.01, ky1 + 8, zi - 1.3, D + BACK_T + 1) ^ stop)
+        d = d - (box(sx * (kx0 - KICK_CLR), sx * (kx1 + KICK_CLR), ky1 - 0.01, ky1 + 8, zi, D + BACK_T + 1) ^ stop)
         # pass-through slot in the backing shelf for the hinge knuckle to swing cleanly
         d = d - box(sx * (kn0 - 0.4), sx * (kn1 + 0.4), ky1 - 4.2, ky1 + 3.6, KICK_PIVOT_Z - 3.6, D + BACK_T + 1)
         # horizontal M3 hinge pin holes along x (outer lug clearance, inner lug self-tapping pilot)
         d = d - xcyl(ky1, KICK_PIVOT_Z, sx * (kn1 + 0.2), sx * (kn1 + 4.2), me.SCREW_CLEAR, teardrop=True)
         d = d - xcyl(ky1, KICK_PIVOT_Z, sx * (kn0 - 5.6), sx * (kn0 - 0.2), me.SCREW_PILOT, teardrop=True)
-        # room for the screw head and the screwdriver, outside the outer lug
-        d = d - xcyl(ky1, KICK_PIVOT_Z, sx * (kn1 + 4.1), sx * (W / 2), HINGE_HEAD_D, teardrop=True)
+        # groove for the headless pin and its hex key, outside the outer lug
+        d = d - xcyl(ky1, KICK_PIVOT_Z, sx * (kn1 + 3.9), sx * 100.0, HINGE_PIN_D)
         # magnet seat in the bay block to snap the kickstand shut
         d = d - cyl(sx * KICK_MAG_X, ky0 + KICK_BAR / 2, zi - FMAG_PLATE_T - FMAG_RECESS, zi + 0.1, FMAG_D + FMAG_CLEAR)
     # countersunk M3 screw holes (head towards the wall)
@@ -413,7 +416,7 @@ def kickstand():
         parts.append(box(sx * kn0, sx * kn1, leg_top - 1.5, ky1, KICK_PIVOT_Z, D + BACK_T - 0.8))
     k = union(parts)
     for sx in (-1, 1):
-        k = k - xcyl(ky1, KICK_PIVOT_Z, sx * (kn0 - 0.5), sx * (kn1 + 0.5), me.SCREW_CLEAR, teardrop=True)
+        k = k - xcyl(ky1, KICK_PIVOT_Z, sx * (kn0 - 0.5), sx * (kx1 + 0.5), me.SCREW_CLEAR, teardrop=True)   # past the leg's corner too
         # magnet pocket on the inner face of the crossbar (open up when printing wall-side down)
         k = k - cyl(sx * KICK_MAG_X, ky0 + KICK_BAR / 2, D - 0.05, D + FMAG_PLATE_T + FMAG_RECESS, FMAG_D + FMAG_CLEAR)
     return k
