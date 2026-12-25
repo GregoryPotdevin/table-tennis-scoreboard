@@ -25,6 +25,8 @@ The case is 225 × 194.6 × 46.6 mm: a black body that holds everything, and a 1
 
 The three two-colour objects also exist as single files in `enclosure/3mf/` (`2_facade`, `3_screen_filter`, `5_remote_front`): the parts are already together, white on filament 1, the other colour on filament 2, with no print settings inside. Bambu Studio says that the file is not from Bambu Lab: that is expected. The 3MF files were written from Bambu Studio's source code and checked against the STL files, but not opened in Bambu Studio yet: check the two colours in the preview before you print.
 
+With an ESP32-C3 SuperMini instead of the Lolin C3 Mini, also print `8_supermini_adapter` (PLA, flat, 1 g): it slides into the same cradle. Slide the antenna end of the board under the two lips, headers through the slots, and put a dot of glue on the two corners next to the USB socket.
+
 Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `3_diffuser_white` (3 layers of 0.2 mm, 100 %, concentric) plus `3_grid` (matte black) as two parts.
 
 ## Bill of materials
@@ -34,7 +36,7 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 | Qty | Part | Notes |
 |---|---|---|
 | 4 | WS2812B 8×8 rigid LED panel, 65 × 65 mm | LED pitch 8.125 mm |
-| 1 | Lolin C3 Mini | |
+| 1 | Lolin C3 Mini | or an ESP32-C3 SuperMini on the printed `8_supermini_adapter`: same pin numbers |
 | 2 | 30 mm illuminated snap-in arcade button, white | **5 V LED** (a 12 V LED stays dark) |
 | 2 | 12 mm momentary push button, metal, flat head | ≤ 24 mm deep, nut ≤ 16 mm |
 | 2 | magnetic pogo connector pair, 4 pins, 5 V 1 A | flat half in the case, spring half in the remote |

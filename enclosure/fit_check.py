@@ -155,6 +155,34 @@ def main():
     gap = (zc - me.ESP_T - bd["top"]) - z_pb
     check(f"{me.BOARD} parts clear the panels", gap >= 2, f"{gap:.1f} mm")
 
+    # the same cradle with an ESP32-C3 SuperMini on its adapter, on the latest and on the printed back
+    zp = zc - (me.ESP_T + me.SM_PLATE) / 2 + me.SM_PLATE        # wall side of the plate, centred in the board's place
+    seat = lambda m: m.rotate((0, 180, 0)).translate((0, yb, zp))
+    adapter = seat(me.supermini_adapter())
+    t, ys = me.SM_PLATE, me.SM_Y
+    ym0 = ys + me.SM_L / 2 - me.SM_PINS * 1.27
+    pcb_sm = box(-me.SM_W / 2, me.SM_W / 2, ys, ys + me.SM_L, t, t + me.SM_T)
+    sm = pcb_sm + box(-4.6, 4.6, ys - 1.3, ys + 7, t + me.SM_T, t + me.SM_T + me.SM_TOP)     # USB-C socket
+    sm = sm + box(-6, 6, ys + 7, ys + me.SM_L, t + me.SM_T, t + me.SM_T + 1.5)
+    for sx in (-1, 1):
+        xr = sx * me.SM_ROWS / 2
+        sm = sm + box(xr - 1.27, xr + 1.27, ym0, ym0 + me.SM_PINS * 2.54, t - HEADER_PLASTIC - DUPONT, t)
+        for y in (ys + 1.2, ys + 5.2):                          # solder of the socket's tabs
+            sm = sm + box(sx * 3.2, sx * 5.0, y - 0.8, y + 0.8, t - 0.8, t)
+    plug = box(-6.2, 6.2, ys - 20, ys - 1.3, t + me.SM_T - 1.9, t + me.SM_T + 5.1)
+    overlap(sm + plug, me.supermini_adapter(), "SuperMini, Dupont, USB plug / its adapter", tol=0.01)
+    lips = me.supermini_adapter() ^ pcb_sm.translate((0, 0, 1.5))
+    check("SuperMini held by the adapter's lips", lips.volume() > 0.5, f"{lips.volume():.1f} mm3 in the way")
+    sm = seat(sm)
+    back0 = load_printed("4_case_back", 0, cs.D + cs.BACK_T)
+    for n, bk in (("latest back", back), ("PRINTED back", back0)):
+        overlap(adapter + sm, bk, f"SuperMini on its adapter / {n}", tol=0.01)
+    overlap(adapter + sm, shell + panels + btn, "SuperMini on its adapter / shell, panels, buttons", tol=0.01)
+    gap = sm.bounding_box()[2] - z_pb
+    check("SuperMini parts clear the panels", gap >= 1, f"{gap:.1f} mm")
+    bend = cs.D - sm.bounding_box()[5]
+    check("SuperMini: room to bend the Dupont wires", bend >= WIRE_BEND, f"{bend:.1f} mm behind the housings")
+
     # power board: perfboard, parts on top (towards the front)
     x0, y0, z1 = cs.PB_X0, cs.PB_Y0, cs.PB_Z1
     pcb = box(x0, x0 + cs.PB[0], y0, y0 + cs.PB[1], z1 - cs.PB[2], z1)

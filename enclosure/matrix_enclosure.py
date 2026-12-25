@@ -175,6 +175,38 @@ def esp32_cradle(zi, y_usb):
     return out
 
 
+# ESP32-C3 SuperMini (smaller than the Lolin C3 Mini) in the same cradle: nominal sizes, 2 rows of 8 pins
+SM_L, SM_W, SM_T, SM_TOP = 22.5, 18.0, 1.6, 3.3     # PCB (1.0 to 1.6 thick), parts height on top
+SM_ROWS, SM_PINS = 15.24, 8
+SM_PLATE = 1.2             # goes in the cradle's grooves like a Lolin C3 Mini
+SM_Y = 1.5                 # USB edge of the board from the plate's edge
+SM_PLAY = 0.2
+
+
+def supermini_adapter():
+    """plate the size of a Lolin C3 Mini: x centred, y = 0 at the USB edge, z = 0 on the wall side, board
+    on top (z = SM_PLATE), headers and Dupont housings through the slots. Printed as drawn."""
+    t, y0, y1 = SM_PLATE, SM_Y, SM_Y + SM_L
+    p = box(-ESP_W / 2, ESP_W / 2, 0, ESP_L, 0, t)
+    yc = (y0 + y1) / 2
+    for sx in (-1, 1):
+        xr = sx * SM_ROWS / 2
+        p = p - box(xr - 1.55, xr + 1.55, yc - SM_PINS * 1.27 - 0.6, yc + SM_PINS * 1.27 + 0.6, -1, t + 1)
+    p = p - box(-6.8, 6.8, -1, y0 + 6.8, -1, t + 1)                # USB plug overmould, solder tabs of the socket
+    yw = y1 + SM_PLAY
+    for sx in (-1, 1):
+        # stop on the USB side
+        p = p + box(sx * 7.0, sx * 9.6, 0.2, y0 - SM_PLAY, 0, t + 1.0)
+        # side stops
+        p = p + box(sx * (SM_W / 2 + SM_PLAY), sx * (SM_W / 2 + SM_PLAY + 1.4), y0 + 5, y1 + 2, 0, t + 1.4)
+        # antenna side: wall and lip over the corners of the board (45 deg underneath, no support)
+        zl = t + SM_T + 0.1
+        prof = [(yw, 0), (yw + 2, 0), (yw + 2, zl + 1.7), (yw - 0.9, zl + 1.7), (yw - 0.9, zl + 0.9), (yw, zl)]
+        a, b = sorted((sx * 6.3, sx * (SM_W / 2 + SM_PLAY + 1.4)))
+        p = p + Manifold.extrude(CrossSection([[(y, z) for y, z in prof]]), b - a).rotate((90, 0, 90)).translate((a, 0, 0))
+    return p
+
+
 # ------------------------------------------------------------------ EXPORT
 def to_trimesh(m):
     mesh = m.to_mesh()
