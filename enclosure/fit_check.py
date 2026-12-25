@@ -203,11 +203,26 @@ def main():
     hh = 8.5 + HEADER_PLASTIC                                   # female + male header
     var = pcb + box(xm - 9, xm + 9, ym - 11.25, ym + 11.25, zt - hh - me.SM_T - me.SM_TOP, zt)
     var = var + box(xm - 4.6, xm + 4.6, ym - 12.6, ym, zt - hh - me.SM_T - me.SM_TOP, zt - hh)
-    xc, yc = at("E14")
+    xc, yc = at("C15")
     var = var + cyl(xc, yc, zt - 21, zt, 10.5)                  # 1000 uF up to 10 x 20
-    for h in ("L14", "N14"):
+    for h in ("L15", "N15"):
         xf, yf = at(h)
         var = var + box(xf - 1.6, xf + 1.6, yf - 6, yf + 6, zt - 19, zt)
+    blocks = {"SuperMini": box(xm - 9, xm + 9, ym - 12.6, ym + 11.25, zt - 17, zt), "1000 uF": cyl(xc, yc, zt - 21, zt, 10.5),
+              **{k: box(at(h)[0] - 1.6, at(h)[0] + 1.6, at(h)[1] - 6, at(h)[1] + 6, zt - 19, zt) for k, h in (("F1", "L15"), ("F2", "N15"))}}
+    for k, (sig, gnd, _, _) in pbd.SOCKETS.items():             # 2-pin sockets, plug and wires: 20 mm
+        (xs, ys2), (xg, yg) = at(sig), at(gnd)
+        (ln, big, small), xc, yc = pbd.XH, (xs + xg) / 2, (ys2 + yg) / 2
+        blocks[k] = box(xc - ln / 2, xc + ln / 2, yc - big, yc + small, zt - 20, zt) if ys2 == yg else \
+            box(xc - small, xc + big, yc - ln / 2, yc + ln / 2, zt - 20, zt)
+        var = var + blocks[k]
+    names = list(blocks)
+    worst = max(((blocks[p] ^ blocks[q]).volume(), f"{p} / {q}") for i, p in enumerate(names) for q in names[i + 1:])
+    check("SuperMini on the power board: parts side by side", worst[0] < 0.01, f"worst {worst[1]}: {worst[0]:.1f} mm3")
+    for h in pbd.WIRES:                                         # room around each soldered wire
+        w = cyl(*at(h), zt - 20, zt, 2.0)
+        hit = [k for k, b in blocks.items() if (w ^ b).volume() > 0.01]
+        check(f"power board: wire {h} free", not hit, ", ".join(hit) or "clear")
     for x, y in cs.PB_HOLES:
         var = var + cyl(x, y, zt - 2.5, zt, 6.0)                # screw heads
     lim = [("body, panels, buttons", shell + panels + btn), ("PRINTED body", load_printed("1_case_body", 0)),
