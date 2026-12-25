@@ -14,6 +14,8 @@ neutral, so it goes with any façade) and the back.
 """
 import sys
 
+import numpy as np
+
 import matrix_enclosure as me
 from matrix_enclosure import box, cyl, union, Manifold, Q
 
@@ -64,7 +66,7 @@ def body():
 
 
 def pogo_shim():
-    """goes to the bottom of a connector pocket (6 mm deep, 26 mm long) behind a 3.9 mm connector: face 0.1 mm proud,
+    """case only: goes to the bottom of a connector pocket of the bay (6 mm deep, 26 mm long) behind a 3.9 mm connector: face 0.1 mm proud,
     connector centred by the two ends, one side open so that it slips over the soldered wires. Local frame: z = 0 at
     the bottom of the pocket, x along the pins."""
     ln, wd, base = CONN[1] - 0.1, CONN[0] - 0.1, CONN_DEPTH - CONN_REAL[2] + 0.1
@@ -80,9 +82,14 @@ def front_shell():
     # connector holder at the inner end
     zc = CONN_Z
     c = c + box(WALL - 0.01, CONN_DEPTH + 1.0, H / 2 - 6, H / 2 + 6, FACE, split - 0.2)
-    c = c - box(-1, CONN_DEPTH, H / 2 - CONN[0] / 2 - 0.1, H / 2 + CONN[0] / 2 + 0.1,
-                zc - CONN[1] / 2 - 0.1, zc + CONN[1] / 2 + 0.1)
-    c = c - box(CONN_DEPTH - 0.01, CONN_DEPTH + 1.1, H / 2 - 1.5, H / 2 + 1.5, zc - 5, zc + 5)   # wires
+    # pocket at the size of the real connector (0.15 mm around it, face 0.1 mm proud): no shim here
+    ln, wd, dp = CONN_REAL[0] / 2 + 0.15, CONN_REAL[1] / 2 + 0.15, CONN_REAL[2] - 0.1
+    c = c - box(-1, dp, H / 2 - wd, H / 2 + wd, zc - ln, zc + ln)
+    # room for the solder tails, open on one side for the wires, 45 degree roof (printed face down)
+    x1 = CONN_DEPTH + 1.1
+    c = c - box(dp - 0.01, x1, H / 2 - 1.8, H / 2 + 1.8, zc - 5.2, zc + 5.2)
+    c = c - Manifold.hull_points(np.array([[x, y, z] for y in (H / 2, H / 2 + 6.1) for x, z in
+                                           ((dp + 0.4, zc - 5.2), (x1, zc - 5.2), (dp + 0.4, zc + 5.2), (x1, zc + 5.2 + x1 - dp - 0.4))]))
     for x, y in BOSSES:
         c = c + cyl(x, y, FACE - 0.01, split, BOSS_D) - cyl(x, y, split - 8, split + 1, SCREW_PILOT)
     c = c - cyl(BTN_X, H / 2, -1, FACE + 1, BTN_HOLE)
@@ -126,7 +133,8 @@ def internals():
         "board": box(BOARD_X0, BOARD_X0 + BOARD[0], H / 2 - BOARD[1] / 2, H / 2 + BOARD[1] / 2, BOARD_Z[0], BOARD_Z[1]),
         "usb_plug": box(CONN_DEPTH + 1.5, BOARD_X0, H / 2 - 5.5, H / 2 + 5.5, BOARD_Z[0], BOARD_Z[0] + 6),
         "battery": box(BATT_X0, BATT_X0 + BATT[0], H / 2 - BATT[1] / 2, H / 2 + BATT[1] / 2, BATT_Z0, BATT_Z0 + BATT[2]),
-        "connector": box(0, CONN_DEPTH, H / 2 - CONN[0] / 2, H / 2 + CONN[0] / 2, zc - CONN[1] / 2, zc + CONN[1] / 2),
+        "connector": box(-0.1, CONN_REAL[2] - 0.1, H / 2 - CONN_REAL[1] / 2, H / 2 + CONN_REAL[1] / 2,
+                         zc - CONN_REAL[0] / 2, zc + CONN_REAL[0] / 2),
         "magnets": union([cyl(x, y, T - 0.8 - MAG_T, T - 0.8, MAG_D) for x, y in MAG_POS]),
     }
 

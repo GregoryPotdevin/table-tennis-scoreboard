@@ -114,7 +114,7 @@ def print_parts():
     out["4_case_back"] = me.lay_flat(cs.back(), flip=True)                          # wall side down
     out["7_kickstand"] = me.lay_flat(cs.kickstand(), flip=True)                     # outer face down, knuckles up
     out["8_supermini_adapter"] = me.lay_flat(me.supermini_adapter())                # only with an ESP32-C3 SuperMini
-    out["9_pogo_shim"] = me.lay_flat(rm.pogo_shim())                                 # x4, behind 3.9 mm connectors
+    out["9_pogo_shim"] = me.lay_flat(rm.pogo_shim())                                 # x2, behind the case's connectors
     front = rm.front_shell()
     out["remote/5_remote_front"] = me.lay_flat(front)                                # face down
     names = ("remote/multicolour/5a_remote_black", "remote/multicolour/5b_remote_white")

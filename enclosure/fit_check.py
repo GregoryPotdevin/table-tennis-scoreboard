@@ -293,7 +293,9 @@ def main():
         put = lambda m: m.rotate((0, sx * 90, 0)).translate((sx * (cs.CENTRE / 2 - cs.CONN_DEPTH), cs.BAY_MID, zc))
         overlap(put(rm.pogo_shim() + real), shell + back, f"pogo shim and connector / body ({'left' if sx > 0 else 'right'} bay)", tol=0.01)
     put = lambda m: m.rotate((0, -90, 0)).translate((rm.CONN_DEPTH, rm.H / 2, rm.CONN_Z))
-    overlap(put(rm.pogo_shim() + real), rm.front_shell() + rm.back(), "pogo shim and connector / remote", tol=0.01)
+    overlap(put(real), rm.front_shell() + rm.back(), "3.9 mm pogo connector, solder tails / remote (no shim)", tol=0.01)
+    push = put(real).translate((0.3, 0, 0)) ^ rm.front_shell()
+    check("remote: the pocket stops the connector", push.volume() > 1, f"{push.volume():.1f} mm3 in the way 0.3 mm further")
 
     # removable façade plate
     plate = cs.facade()

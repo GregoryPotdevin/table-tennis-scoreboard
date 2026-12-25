@@ -29,4 +29,4 @@ The printed back has no ring: glue the speaker over the vents, cone towards them
 
 ## Charging connectors
 
-Measured: 7.8 mm for a mated pair, so 3.9 mm per half in a 6 mm pocket. Put a printed `9_pogo_shim` behind each one (4 in all). It fits the printed body and the remotes as they are. Use thin wires (0.25 mm²), bent flat at the pins.
+Measured: 7.8 mm for a mated pair, so 3.9 mm per half in a 6 mm pocket. Put a printed `9_pogo_shim` behind each of the case's two connectors: it fits the printed body as it is. The remote's front has a pocket of the right size since 25 December and needs no shim (a front printed from an older file does). Its back has not changed since 14 December. Use thin wires (0.25 mm²), bent flat at the pins.
