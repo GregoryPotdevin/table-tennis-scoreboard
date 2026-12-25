@@ -26,8 +26,8 @@ BTN_BODY = (27.0, 26.0)                # body + microswitch + spade terminals + 
 # magnetic pogo connector, 4 pins, flange with 2 holes ("5V 1A 4P with hole"): spring side here
 CONN = (4.5, 26.0)                     # face, y x z (flange included)
 CONN_DEPTH = 6.0
-# measured on the real connector: 7.8 mm for the mated pair; ears 22 to 23.5 mm end to end (from a photo)
-CONN_REAL = (23.5, 4.5, 3.9)           # length, width (assumed), depth of one half, without its pins
+# measured on the real connector: 23.3 x 4.0 mm, 7.8 mm deep for the mated pair
+CONN_REAL = (23.3, 4.0, 3.9)           # length with the ears, width, depth of one half, without its pins
 BOARD = (48.0, 25.4)                   # ESP32 LOLIN32 REV1 TYPE-C: 48 mm measured
 BOARD_X0 = 16.0                        # its USB-C end; a right-angle USB-C plug before it
 BOARD_Z = (6.0, 13.0)                  # envelope of the board and its parts
@@ -69,7 +69,7 @@ def pogo_shim():
     the bottom of the pocket, x along the pins."""
     ln, wd, base = CONN[1] - 0.1, CONN[0] - 0.1, CONN_DEPTH - CONN_REAL[2] + 0.1
     s = box(-ln / 2, ln / 2, -wd / 2, wd / 2, 0, CONN_DEPTH - 0.4)
-    s = s - box(-CONN_REAL[0] / 2 - 0.05, CONN_REAL[0] / 2 + 0.05, -wd, wd, base, CONN_DEPTH)
+    s = s - box(-CONN_REAL[0] / 2 - 0.15, CONN_REAL[0] / 2 + 0.15, -wd, wd, base, CONN_DEPTH)
     return s - box(-5.2, 5.2, -wd / 2 + 1.0, wd, -1, base + 1)
 
 

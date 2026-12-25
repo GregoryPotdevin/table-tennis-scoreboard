@@ -140,6 +140,20 @@ def assembly_meshes():
     }
 
 
+def pogo_cutaways():
+    """the plastic around a pogo connector, lower half only, for the soldering view of the page. Frame: z = 0 at the
+    connector's face, growing towards its pins; y up; x along the pins (façade at -x in the left bay, else +x)"""
+    zc, m = cs.REM_Z0 + rm.CONN_Z, cs.BAY_MID
+    case = cs.shell() ^ me.box(-cs.CENTRE / 2 - 1, cs.CENTRE / 2 + 1, m - 9, m, zc - 16, zc + 16)
+    remote = (rm.front_shell() + rm.back()) ^ me.box(-1, 13, rm.H / 2 - 9, rm.H / 2, rm.CONN_Z - 16, rm.CONN_Z + 16)
+    c = cs.CENTRE / 2
+    left = case.transform([[0, 0, 1, -zc], [0, 1, 0, -m], [-1, 0, 0, c]])
+    right = case.transform([[0, 0, -1, zc], [0, 1, 0, -m], [1, 0, 0, c]])
+    rem = remote.transform([[0, 0, -1, rm.CONN_Z], [0, 1, 0, -rm.H / 2], [1, 0, 0, 0]])
+    keep = me.box(-20, 20, -20, 20, -1, 13)
+    return {"assembly/pogo_left": left ^ keep, "assembly/pogo_right": right ^ keep, "assembly/pogo_remote": rem ^ keep}
+
+
 def main():
     site = sys.argv[1] if len(sys.argv) > 1 else None
     stl_dir = os.path.join(HERE, "stl")
@@ -162,7 +176,7 @@ def main():
         for name, m in parts.items():
             write_json_mesh(m, os.path.join(site, "mesh", "print", name.split("/")[-1] + ".json"))
         rparts = list(rm.internals())
-        for name, m in assembly_meshes().items():
+        for name, m in {**assembly_meshes(), **pogo_cutaways()}.items():
             write_json_mesh(m, os.path.join(site, "mesh", name + ".json"))
         with open(os.path.join(site, "mesh", "dims.json"), "w") as f:
             json.dump({**cs.dims(), "lip": me.LIP_T, "chamfer": me.CHAMFER_ANGLE,
