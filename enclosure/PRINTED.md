@@ -29,4 +29,4 @@ The printed back has no ring: glue the speaker over the vents, cone towards them
 
 ## Charging connectors
 
-Their bodies are assumed to take 9 mm each, wires included: no margin in the 18 mm block. Use thin wires (0.25 mm²), bent flat at the pins, and try them before gluing.
+Measured: 7.8 mm for a mated pair, so 3.9 mm per half in a 6 mm pocket. Put a printed `9_pogo_shim` behind each one (4 in all). It fits the printed body and the remotes as they are. Use thin wires (0.25 mm²), bent flat at the pins.

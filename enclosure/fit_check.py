@@ -283,6 +283,18 @@ def main():
                               cs.BAY_MID - 1.5, cs.BAY_MID + 1.5, zc - 4.5, zc + 4.5) for sx in (-1, 1)])
     overlap(open_back, shell + back, "connector solder tails and wires / body (channel)", tol=0.01)
 
+    # the real connectors, 3.9 mm deep, on their printed shims
+    ln, wd, dp = rm.CONN_REAL
+    zb = cs.CONN_DEPTH - dp + 0.1
+    pins = me.union([cyl(x, 0, zb - 1.5, zb, 1.8) for x in (-3.81, -1.27, 1.27, 3.81)])     # tails and solder
+    real = box(-ln / 2, ln / 2, -wd / 2, wd / 2, zb, zb + dp) + pins
+    overlap(real, rm.pogo_shim(), "3.9 mm pogo connector, solder tails / shim", tol=0.01)
+    for sx in (-1, 1):
+        put = lambda m: m.rotate((0, sx * 90, 0)).translate((sx * (cs.CENTRE / 2 - cs.CONN_DEPTH), cs.BAY_MID, zc))
+        overlap(put(rm.pogo_shim() + real), shell + back, f"pogo shim and connector / body ({'left' if sx > 0 else 'right'} bay)", tol=0.01)
+    put = lambda m: m.rotate((0, -90, 0)).translate((rm.CONN_DEPTH, rm.H / 2, rm.CONN_Z))
+    overlap(put(rm.pogo_shim() + real), rm.front_shell() + rm.back(), "pogo shim and connector / remote", tol=0.01)
+
     # removable façade plate
     plate = cs.facade()
     mb, mp = cs.magnets()

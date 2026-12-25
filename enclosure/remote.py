@@ -26,6 +26,8 @@ BTN_BODY = (27.0, 26.0)                # body + microswitch + spade terminals + 
 # magnetic pogo connector, 4 pins, flange with 2 holes ("5V 1A 4P with hole"): spring side here
 CONN = (4.5, 26.0)                     # face, y x z (flange included)
 CONN_DEPTH = 6.0
+# measured on the real connector: 7.8 mm for the mated pair; ears 22 to 23.5 mm end to end (from a photo)
+CONN_REAL = (23.5, 4.5, 3.9)           # length, width (assumed), depth of one half, without its pins
 BOARD = (48.0, 25.4)                   # ESP32 LOLIN32 REV1 TYPE-C: 48 mm measured
 BOARD_X0 = 16.0                        # its USB-C end; a right-angle USB-C plug before it
 BOARD_Z = (6.0, 13.0)                  # envelope of the board and its parts
@@ -59,6 +61,16 @@ def rbar(x0, x1, y0, y1, z0, z1, r):
 
 def body():
     return rbar(0, L, 0, H, 0, T, EDGE_R)
+
+
+def pogo_shim():
+    """goes to the bottom of a connector pocket (6 mm deep, 26 mm long) behind a 3.9 mm connector: face 0.1 mm proud,
+    connector centred by the two ends, one side open so that it slips over the soldered wires. Local frame: z = 0 at
+    the bottom of the pocket, x along the pins."""
+    ln, wd, base = CONN[1] - 0.1, CONN[0] - 0.1, CONN_DEPTH - CONN_REAL[2] + 0.1
+    s = box(-ln / 2, ln / 2, -wd / 2, wd / 2, 0, CONN_DEPTH - 0.4)
+    s = s - box(-CONN_REAL[0] / 2 - 0.05, CONN_REAL[0] / 2 + 0.05, -wd, wd, base, CONN_DEPTH)
+    return s - box(-5.2, 5.2, -wd / 2 + 1.0, wd, -1, base + 1)
 
 
 def front_shell():
