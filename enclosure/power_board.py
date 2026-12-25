@@ -19,24 +19,28 @@ ESP.update({f"K{r}": p for r, p in zip(range(2, 10), ("21", "20", "10", "9", "8"
 # bare wire or solder bridges on the solder side
 TRACKS = [("5V", "E9", "E14"), ("5V", "C14", "N14"), ("5V", "G14", "G16"), ("5V", "J14", "J16"),
           ("GND", "E8", "A8"), ("GND", "A8", "A19"), ("GND", "A19", "M19"), ("GND", "C16", "C19"),
-          ("GND", "G17", "G19"), ("GND", "J17", "J19"), ("GND", "N2", "N12"),
+          ("GND", "G17", "G19"), ("GND", "J17", "J19"), ("GND", "A3", "A8"),
+          ("GND", "N4", "N6"), ("GND", "N11", "N12"),
           ("DATA", "E6", "C6"), ("DIN", "C10", "B10"),
-          ("RESET", "K4", "L4"), ("RESET", "L4", "L2"), ("RESET", "L2", "M2"),
-          ("UNDO", "K7", "L7"), ("UNDO", "L7", "L5"), ("UNDO", "L5", "M5"),
-          ("RIGHT", "K8", "M8"),
+          ("RESET", "K4", "L4"), ("RESET", "L4", "L2"), ("RESET", "L2", "N2"),
+          ("UNDO", "K7", "M7"), ("UNDO", "M7", "M8"), ("UNDO", "M8", "N8"),
+          ("RIGHT", "K8", "L8"),
           ("LEFT", "K9", "L9"), ("LEFT", "L9", "L11"), ("LEFT", "L11", "M11"),
           ("BAY_L", "L16", "L18"), ("BAY_R", "N16", "N18")]
-# one insulated wire on the solder side, over the 5 V rail
-JUMPER = ("GND", "N12", "M19")
+# insulated wires on the solder side: net, ends, points in between (column, row as numbers from A1 = 0, 0)
+JUMPERS = [("GND", "N5", "N12", [(12.5, 5), (12.5, 10)]), ("GND", "N12", "M19", [(12.5, 12), (12.5, 17)]),
+           ("RIGHT", "L8", "B3", [(9, 6), (5, 3)])]
 # two-legged parts
 PARTS = {"C": ("C14", "C16"), "R": ("C6", "C10"), "F1": ("L14", "L16"), "F2": ("N14", "N16")}
 # 2-pin sockets (JST XH or plain 2.54 mm pins), 3 holes apart: name -> (signal or + hole, GND hole, label)
 SOCKETS = {
-    "S1": ("M2", "N2", "RESET", "reset"), "S2": ("M5", "N5", "UNDO", "undo"),
-    "S3": ("M8", "N8", "RIGHT", "contact du bouton arcade droit"), "S4": ("M11", "N11", "LEFT", "contact du bouton arcade gauche"),
+    "S3": ("B3", "A3", "RIGHT", "contact du bouton arcade droit"), "S4": ("M11", "N11", "LEFT", "contact du bouton arcade gauche"),
     "S5": ("G16", "G17", "5V", "LED du bouton arcade gauche"), "S6": ("J16", "J17", "5V", "LED du bouton arcade droit"),
 }
 XH = (7.5, 3.4, 2.35)      # JST XH 2-pin header: length along the pins, depth on each side of them
+# screw terminals, 5.08 mm pitch, wires towards the right edge: name -> (signal hole, GND hole, net, label)
+TERMINALS = {"T1": ("N2", "N4", "RESET", "reset"), "T2": ("N8", "N6", "UNDO", "undo")}
+TERM = (10.16, 7.8, 10.5)  # length along the pins, depth (pins in the middle), height
 # wires to the case: hole -> (net, colour, label)
 WIRES = {
     "B10": ("DIN", "#1f9d4d", "DIN panneau 1"),
@@ -60,8 +64,7 @@ def track_holes(a, b):
 def check():
     """every track on one net, no hole on two nets, every net complete"""
     groups = []
-    for net, a, b in TRACKS + [JUMPER]:
-        g = track_holes(a, b) if (net, a, b) != JUMPER else {a, b}
+    for g in [track_holes(a, b) for _, a, b in TRACKS] + [{a, b} for _, a, b, _ in JUMPERS]:
         for o in [o for o in groups if o & g]:
             g |= o
             groups.remove(o)
@@ -72,7 +75,7 @@ def check():
     want["GND"] |= {PARTS["C"][1]}
     for h, (net, _, _) in WIRES.items():
         want[net].add(h)
-    for sig, gnd, net, _ in SOCKETS.values():
+    for sig, gnd, net, _ in [*SOCKETS.values(), *TERMINALS.values()]:
         want[net].add(sig)
         want["GND"].add(gnd)
     assert ESP["E9"] == "5V" and ESP["E8"] == "GND" and ESP["E6"] == "4"
@@ -84,7 +87,7 @@ def check():
         assert not any(o & g for n, o in want.items() if n != net), net
         extra = {h for h in g if h in ESP} - holes          # a track over another pin of the board
         assert not extra, (net, extra)
-    legs = [h for p in PARTS.values() for h in p] + list(WIRES) + list(ESP) + [h for k in SOCKETS.values() for h in k[:2]]
+    legs = [h for p in PARTS.values() for h in p] + list(WIRES) + list(ESP) + [h for k in [*SOCKETS.values(), *TERMINALS.values()] for h in k[:2]]
     assert len(legs) == len(set(legs)), "two legs in one hole"
     return True
 
@@ -108,14 +111,17 @@ def side(back):
         for x in (13, 387):
             o.append(f'<text x="{x}" y="{xy(f"A{r}")[1] + 5:.1f}" text-anchor="middle" class="g">{r}</text>')
     op = 1 if back else .28
+    late = []
     for net, a, b in TRACKS:
         (x0, y0), (x1, y1) = xy(a), xy(b)
         w = 11 if net in ("5V", "GND") else 8
         o.append(f'<line x1="{x0:.1f}" y1="{y0:.1f}" x2="{x1:.1f}" y2="{y1:.1f}" stroke="{NET[net]}" stroke-width="{w}" stroke-linecap="round" opacity="{op}"/>')
     if back:
-        (x0, y0), (x1, y1) = xy(JUMPER[1]), xy(JUMPER[2])
-        o.append(f'<path d="M{x0:.1f} {y0:.1f}L{(x0 + x1) / 2:.1f} {y0 + 25:.1f}L{(x0 + x1) / 2:.1f} {y1 - 25:.1f}L{x1:.1f} {y1:.1f}" fill="none" stroke="#fff" stroke-width="11"/>'
-                 f'<path d="M{x0:.1f} {y0:.1f}L{(x0 + x1) / 2:.1f} {y0 + 25:.1f}L{(x0 + x1) / 2:.1f} {y1 - 25:.1f}L{x1:.1f} {y1:.1f}" fill="none" stroke="#2b6fd6" stroke-width="7"/>')
+        for net, a, b, via in JUMPERS:
+            pts = [xy(a)] + [(400 - (MARGIN[0] + c * PITCH) * 10, (MARGIN[1] + r * PITCH) * 10) for c, r in via] + [xy(b)]
+            d = "M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in pts)
+            for col, w in (("#fff", 11), ("#2b6fd6" if net == "GND" else "#8a3fc4", 7)):
+                late.append(f'<path d="{d}" fill="none" stroke="{col}" stroke-width="{w}" stroke-linejoin="round"/>')
     for c in COLS:
         for r in range(1, ROWS + 1):
             x, y = xy(f"{c}{r}")
@@ -128,13 +134,17 @@ def side(back):
             for h in legs:
                 x, y = xy(h)
                 o.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="7" fill="#fff" stroke="#111" stroke-width="2"/>')
-        for sig, gnd, net, _ in SOCKETS.values():
+        for sig, gnd, net, _ in [*SOCKETS.values(), *TERMINALS.values()]:
             for h, col in ((sig, NET[net]), (gnd, NET["GND"])):
                 x, y = xy(h)
                 o.append(f'<rect x="{x - 7:.1f}" y="{y - 7:.1f}" width="14" height="14" fill="{col}" stroke="#fff" stroke-width="2"/>')
         for h, (n, col, _) in WIRES.items():
             x, y = xy(h)
             o.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="7" fill="{col}" stroke="#fff" stroke-width="2"/>')
+        o += late
+        for h in {h for _, a, b, _ in JUMPERS for h in (a, b)}:
+            x, y = xy(h)
+            o.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="6" fill="#fff" stroke="#111" stroke-width="2"/>')
         return "".join(o)
     # ESP32
     (xa, ya), (xb, yb) = xy("E2"), xy("K9")
@@ -165,6 +175,12 @@ def side(back):
             o.append(f'<rect x="{x0 - 34:.1f}" y="{(y0 + y1) / 2 - 37.5:.1f}" width="57.5" height="75" rx="4" fill="#f7f7f4" stroke="#444" stroke-width="2"/><text x="{x0 - 20:.1f}" y="{(y0 + y1) / 2 + 5:.1f}" text-anchor="middle" class="s">{k}</text>')
         for x, y, col, sg in ((x0, y0, NET[net], "+" if net == "5V" else ""), (x1, y1, NET["GND"], "−")):
             o.append(f'<rect x="{x - 9:.1f}" y="{y - 9:.1f}" width="18" height="18" fill="{col}"/><text x="{x:.1f}" y="{y + 5:.1f}" text-anchor="middle" class="s" fill="#fff">{sg}</text>')
+    for k, (sig, gnd, net, _) in TERMINALS.items():
+        (x, y0), (_, y1) = xy(sig), xy(gnd)
+        ln, dp = TERM[0] * 10, TERM[1] * 10
+        o.append(f'<rect x="{x - dp / 2:.1f}" y="{(y0 + y1) / 2 - ln / 2:.1f}" width="{dp:.1f}" height="{ln:.1f}" rx="3" fill="#2f8fd8" stroke="#15507d" stroke-width="2"/><text x="{x - 24:.1f}" y="{(y0 + y1) / 2 + 5:.1f}" text-anchor="middle" class="s" fill="#fff">{k}</text>')
+        for y, col, sg in ((y0, NET[net], ""), (y1, NET["GND"], "−")):
+            o.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="13" fill="{col}" stroke="#fff" stroke-width="2"/><text x="{x:.1f}" y="{y + 5:.1f}" text-anchor="middle" class="s" fill="#fff">{sg}</text>')
     for n, (h, (_, col, _)) in enumerate(WIRES.items(), 1):
         x, y = xy(h)
         o.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="11.5" fill="{col}" stroke="#fff" stroke-width="1.5"/><text x="{x:.1f}" y="{y + 4.5:.1f}" text-anchor="middle" class="n" fill="#fff">{n}</text>')
@@ -184,7 +200,7 @@ if __name__ == "__main__":
     print("Netlist OK")
     for n, (h, (_, _, label)) in enumerate(WIRES.items(), 1):
         print(f"{n:2d} {h:4s} {label}")
-    for k, (sig, gnd, _, label) in SOCKETS.items():
+    for k, (sig, gnd, _, label) in {**SOCKETS, **TERMINALS}.items():
         print(f"{k} {sig}/{gnd} {label}")
     if len(sys.argv) > 1:
         s = svg()

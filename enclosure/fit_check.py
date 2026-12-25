@@ -216,6 +216,14 @@ def main():
         blocks[k] = box(xc - ln / 2, xc + ln / 2, yc - big, yc + small, zt - 20, zt) if ys2 == yg else \
             box(xc - small, xc + big, yc - ln / 2, yc + ln / 2, zt - 20, zt)
         var = var + blocks[k]
+    for k, (sig, gnd, _, _) in pbd.TERMINALS.items():           # screw terminals, 10 mm for the wires on their right
+        (xs, ys2), (_, yg) = at(sig), at(gnd)
+        (ln, dp, ht), yc = pbd.TERM, (ys2 + yg) / 2
+        blocks[k] = box(xs - dp / 2, xs + dp / 2, yc - ln / 2 + 0.01, yc + ln / 2 - 0.01, zt - ht, zt)
+        var = var + blocks[k] + box(xs - dp / 2 - 10, xs, yc - 4.5, yc + 4.5, zt - 7, zt - 1)
+    heads = me.union([cyl(x, y, zt - 2.5, zt, 6.0) for x, y in cs.PB_HOLES])
+    hit = [k for k, b in blocks.items() if (b ^ heads).volume() > 0.01]
+    check("power board: screw heads free", not hit, ", ".join(hit) or "clear")
     names = list(blocks)
     worst = max(((blocks[p] ^ blocks[q]).volume(), f"{p} / {q}") for i, p in enumerate(names) for q in names[i + 1:])
     check("SuperMini on the power board: parts side by side", worst[0] < 0.01, f"worst {worst[1]}: {worst[0]:.1f} mm3")
