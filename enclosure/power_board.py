@@ -138,9 +138,9 @@ def side(back):
             for h, col in ((sig, NET[net]), (gnd, NET["GND"])):
                 x, y = xy(h)
                 o.append(f'<rect x="{x - 7:.1f}" y="{y - 7:.1f}" width="14" height="14" fill="{col}" stroke="#fff" stroke-width="2"/>')
-        for h, (n, col, _) in WIRES.items():
+        for n, (h, (_, col, _)) in enumerate(WIRES.items(), 1):
             x, y = xy(h)
-            o.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="7" fill="{col}" stroke="#fff" stroke-width="2"/>')
+            o.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="10" fill="{col}" stroke="#fff" stroke-width="1.5"/><text x="{x:.1f}" y="{y + 4.5:.1f}" text-anchor="middle" class="n" fill="#fff">{n}</text>')
         o += late
         for h in {h for _, a, b, _ in JUMPERS for h in (a, b)}:
             x, y = xy(h)
@@ -157,6 +157,8 @@ def side(back):
         x, y = xy(h)
         used = p in ("5V", "GND", "4", "5", "6", "7", "10")
         o.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="7" fill="{"#ffd35c" if used else "#777"}"/>')
+        if p == "GND":                      # the drawing of the USB socket starts under this label
+            o.append(f'<rect x="{x + 10:.1f}" y="{y - 8:.1f}" width="35" height="16" rx="2" fill="#1b1d20"/>')
         o.append(f'<text x="{x + (12 if h[0] == "E" else -12):.1f}" y="{y + 5:.1f}" text-anchor="{"start" if h[0] == "E" else "end"}" class="s" fill="{"#ffd35c" if used else "#aaa"}">{p}</text>')
     # parts
     (x, y0), (_, y1) = xy("C14"), xy("C16")

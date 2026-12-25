@@ -81,7 +81,7 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
 ## Assembly
 
 1. **Façade magnets.** Glue one Ø8 × 1 magnet into each seat on the front of the body and one into each pocket behind the façade, 0.1 mm below the surface (the hole behind each body seat lets you push out a magnet glued the wrong way). All body magnets with the same pole facing forward, all façade magnets with the opposite pole facing back: check with a loose magnet before the glue sets.
-2. **Top buttons, pre-wired.** First solder (or crimp spade connectors) ~40 cm wires. Arcade button: yellow on one switch terminal, black on the other, red on the LED +, and a short bridge from the LED − to the black terminal. Mini button: grey on one terminal, black on the other. Snap the arcade buttons into the top edge, screw in the mini buttons: undo on the left, reset on the right (seen from the front). The wires hang inside the body until step 8.
+2. **Top buttons, pre-wired.** First solder (or crimp spade connectors) ~40 cm wires. Arcade button: one 2-wire cable on the switch, another on the LED (red on +), both labelled. (With the C3 Mini in its cradle, 3 wires do: yellow and black on the switch, red on the LED +, and a short bridge from the LED − to the black terminal.) Mini button: grey on one terminal, black on the other. Snap the arcade buttons into the top edge, screw in the mini buttons: undo on the left, reset on the right (seen from the front). The wires hang inside the body until step 8.
 3. **Charging connectors.** On the flat half of each connector, bridge the two middle pins (5 V), then solder 2 wires of ~35 cm (thin, 0.25 mm², bent sideways right at the pins): orange to 5 V, black to GND. **Left bay** (seen from the front): bridge the two outer pins and solder the black wire to them. **Right bay**: solder the black wire to the outer pin away from the façade only, and leave the outer pin towards the façade free: that is how a remote knows which bay it charges in (and so which side it scores for). Body face down, bay towards you: feed the wires through the connector's pocket from the bay side into the 8 mm vertical channel in the middle of the block, then push them up: they come out above the bay ceiling, inside the body. **Before gluing**, mate each flat half with its spring half: they only attract one way round. Mark the end of all four halves that goes towards the façade, the same magnetic end for all. Pull the wires gently while pushing the connector into its pocket, flush with the block, then glue it (gel superglue). The 4 wires wait for step 8.
 4. **Screen filter.** Body face down: the filter goes to the bottom of the guide frame, white side against the face, grid notches towards you.
 5. **Panels.** First chain them on the table: each panel's output to the next one's input (DOUT → DIN, 5 V, GND; the supplied 3-pin leads or 3 wires of 10 cm), 1 → 2 → 3 → 4. On panel 1's input, solder 3 wires of ~40 cm: green on DIN, red (0.5 mm²) on 5 V, black (0.5 mm²) on GND. Then lay them in, LEDs towards the grid. Chain order, seen from the front: 1 bottom right (bottom left with the body face down), 2 bottom left, 3 top right, 4 top left.
@@ -91,6 +91,7 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
     - GND (black): panel 1, both arcade buttons, both mini buttons, both connectors, USB-C module → GND rail;
     - 5 V (red): panel 1, USB-C module, the arcade buttons' LED + → 5 V rail;
     - connectors (orange): each to its fuse, the fuse's other leg to the 5 V rail;
+    - with the SuperMini on the power board, follow the hole by hole plan instead of the next line;
     - C3 Mini, with female Dupont leads: 5V ← 5 V rail, GND ← GND rail, GPIO 4 ← the 330 Ω resistor (its other leg takes panel 1's green wire), GPIO 5 ← left arcade yellow, GPIO 6 ← right arcade yellow, GPIO 7 ← undo grey, GPIO 10 ← reset grey.
 
     Tape them into 2 bundles (buttons at the top, connectors and panel at the bottom). Details in the table below.
@@ -101,7 +102,7 @@ Without an AMS, print `2_facade` and `remote/5_remote_front` (one colour), and `
     - glue four stacks of 2 magnets into the back;
     - snap the button into the face;
     - wire the board (table below), secure the battery below the board with double-sided tape or foam;
-    - glue the spring connector at the inner end, its marked end towards the face (check that it attracts the connector in the bay before gluing);
+    - glue the spring connector at the inner end, its face flush with the plastic (only the spring tips stick out; shim it from behind if it is thinner than the 6 mm pocket, in the case too), its marked end towards the face (check that it attracts the connector in the bay before gluing);
     - close with 4 M2 × 8 countersunk screws.
 13. **Store them.** Slide each remote in from the side, button facing out. The right one goes in upside down, which the symmetric connector allows. To take one out: thumb on the face, finger in the groove of the back, pull.
 
@@ -115,7 +116,7 @@ Under the screen, the white inlay draws a charging circuit: a lightning bolt in 
 
 Everything goes through the **power board**, a 40 × 60 mm perfboard screwed on 4 posts of the back beside the screen. It carries a 5 V rail and a GND rail, the 1000 µF capacitor, the 330 Ω data resistor and the two fuses, so the current for the LEDs and the remotes does not go through the Lolin C3 Mini.
 
-**ESP32-C3 SuperMini on the power board**: it can sit on the perfboard itself, on two 8-pin female headers, instead of the cradle, with two screw terminals for undo and reset and 2-pin sockets (JST XH) for the arcade buttons: two cables per arcade button, one for the switch and one for the LED. Never plug a switch into an LED socket (S5, S6): pressing it would short the 5 V. The hole by hole plan is on the project page (Montage tab) and in `enclosure/power_board.py`, which also checks the netlist; `fit_check.py` checks that it fits.
+**ESP32-C3 SuperMini on the power board**: it can sit on the perfboard itself, on two 8-pin female headers, instead of the cradle, with two screw terminals for undo and reset and 2-pin sockets (JST XH) for the arcade buttons: two cables per arcade button, one for the switch and one for the LED. Never plug a switch into an LED socket (S5, S6): pressing it would short the 5 V. The hole by hole plan is on the project page (Câblage tab) and in `enclosure/power_board.py`, which also checks the netlist; `fit_check.py` checks that it fits.
 
 | What | Wires | Connection |
 |---|---|---|
