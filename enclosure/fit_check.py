@@ -19,6 +19,8 @@ from manifold3d import Manifold, Mesh
 import case as cs
 import matrix_enclosure as me
 import power_board as pbd
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pcb"))
+import layout as pcl
 import remote as rm
 from matrix_enclosure import box, cyl
 
@@ -239,6 +241,21 @@ def main():
         overlap(var, m, f"SuperMini on the power board / {n}", tol=0.01)
     tall = var.bounding_box()[2]
     check("SuperMini on the power board: depth left in front", (box(x0, x0 + cs.PB[0], y0, y0 + cs.PB[1], tall - 3, zt) ^ (shell + panels + btn)).volume() < 0.01, "3 mm more is free")
+
+    # variant: the printed circuit board of pcb/, same size and holes
+    pcl.check()
+    def pc(xa, ya, xb, yb, h, h0=0.0):                          # board coordinates (component side, y down) -> case
+        return box(x0 + cs.PB[0] - xb, x0 + cs.PB[0] - xa, y0 + cs.PB[1] - yb, y0 + cs.PB[1] - ya, zt - h, zt - h0)
+    check("circuit board: same size and holes as the power board", (pcl.W, pcl.H) == cs.PB[:2] and sorted(pcl.HOLES) == sorted(
+        (x - x0, y - y0) for x, y in cs.PB_HOLES), f"{pcl.W:.0f} x {pcl.H:.0f} mm")
+    ex, ey = pcl.esp_pins()["IO0"]
+    check("circuit board: SuperMini in the same place", abs(ex - (pbd.MARGIN[0] + 4 * pbd.PITCH)) < 0.01 and abs(ey - (pbd.MARGIN[1] + pbd.PITCH)) < 0.01, f"pin 0 at {ex:.2f}, {ey:.2f} mm")
+    pcv = pcb + pc(*pcl.ESP_BODY) + me.union([pc(*b) for b in pcl.bodies().values()] + [cyl(x, y, zt - 2.5, zt, 6.0) for x, y in cs.PB_HOLES])
+    for r in ("J1", "J9", "J10"):                               # 8 mm for the wires of the screw terminals to turn
+        a0, b0, a1, b1, _ = pcl.bodies()[r]
+        pcv = pcv + (pc(a0 + 1, b1, a1 - 1, b1 + 8, 7, 1) if r == "J1" else pc(a1, b0 + 1, a1 + 8, b1 - 1, 7, 1))
+    for n, m in lim:
+        overlap(pcv, m, f"circuit board, parts, plugs and wires / {n}", tol=0.01)
 
     # USB-C input module at the top of the tunnel in the bay block, socket facing down
     pw, pl, pt = cs.USB_PCB

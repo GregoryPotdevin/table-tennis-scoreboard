@@ -1,0 +1,13 @@
+Quantity,Reference,Part,Value
+3,"J1 J9 J10","Screw terminal, 5.08 mm, 2 ways",""
+1,"J2","JST XH 2.5 mm vertical header, 3 pins (B3B-XH-A)",""
+6,"J3 J4 J5 J6 J7 J8","JST XH 2.5 mm vertical header, 2 pins (B2B-XH-A)",""
+1,"J13","JST XH 2.5 mm vertical header, 4 pins (B4B-XH-A)",""
+1,"J14","Pin header 2.54 mm, 1 x 2",""
+1,"R1","Resistor 1/4 W, 6.3 mm body","330"
+2,"R2 R3","Resistor 1/4 W, 6.3 mm body","100"
+1,"R4","Resistor 1/4 W, 6.3 mm body","1k"
+1,"D1","Schottky diode DO-41","1N5819"
+1,"C1","Electrolytic capacitor, D10, 5 mm pitch, 20 mm high at most","1000uF 10V, D10"
+2,"F1 F2","Resettable fuse, 5.08 mm pitch, 0.75 A hold","PTC 0.75A"
+2,"U1A U1B","Female header 2.54 mm, 1 x 8, 8.5 mm high (for the ESP32-C3 SuperMini)",""
