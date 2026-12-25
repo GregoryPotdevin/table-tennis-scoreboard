@@ -115,6 +115,8 @@ Under the screen, the white inlay draws a charging circuit: a lightning bolt in 
 
 Everything goes through the **power board**, a 40 × 60 mm perfboard screwed on 4 posts of the back beside the screen. It carries a 5 V rail and a GND rail, the 1000 µF capacitor, the 330 Ω data resistor and the two fuses, so the current for the LEDs and the remotes does not go through the Lolin C3 Mini.
 
+**ESP32-C3 SuperMini on the power board**: it can sit on the perfboard itself, on two 8-pin female headers, instead of the cradle. The hole by hole plan is on the project page (Montage tab) and in `enclosure/power_board.py`, which also checks the netlist; `fit_check.py` checks that it fits.
+
 | What | Wires | Connection |
 |---|---|---|
 | power | USB-C | 5 V 3 A charger plugged in under the case, in the middle (even on the wall). The module sits at the top of a tunnel in the back's bay block, 30 mm above the bottom face, so a straight plug goes all the way in; the tunnel also opens at the back below the kickstand's crossbar (hidden when folded). Its 2 wires (0.5 mm²) go through a notch in the bay ceiling to the power board's rails |

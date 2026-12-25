@@ -18,6 +18,7 @@ from manifold3d import Manifold, Mesh
 
 import case as cs
 import matrix_enclosure as me
+import power_board as pbd
 import remote as rm
 from matrix_enclosure import box, cyl
 
@@ -190,6 +191,31 @@ def main():
     pb = pcb + parts
     overlap(pb, shell + panels + btn + esp, "power board and parts / body, panels, buttons, C3 Mini")
     overlap(parts, back, "power board parts / back (posts, rim, bay block)")
+
+    # variant: the SuperMini on the power board (power_board.py), on female headers, tall parts upright
+    pbd.check()
+    def at(hole):
+        c, r = pbd.cr(hole)
+        return x0 + cs.PB[0] - pbd.MARGIN[0] - c * pbd.PITCH, y0 + cs.PB[1] - pbd.MARGIN[1] - r * pbd.PITCH
+    zt = z1 - cs.PB[2]                                          # component side
+    (xe, ye), (xk, yk) = at("E2"), at("K9")
+    xm, ym = (xe + xk) / 2, (ye + yk) / 2
+    hh = 8.5 + HEADER_PLASTIC                                   # female + male header
+    var = pcb + box(xm - 9, xm + 9, ym - 11.25, ym + 11.25, zt - hh - me.SM_T - me.SM_TOP, zt)
+    var = var + box(xm - 4.6, xm + 4.6, ym - 12.6, ym, zt - hh - me.SM_T - me.SM_TOP, zt - hh)
+    xc, yc = at("E14")
+    var = var + cyl(xc, yc, zt - 21, zt, 10.5)                  # 1000 uF up to 10 x 20
+    for h in ("L14", "N14"):
+        xf, yf = at(h)
+        var = var + box(xf - 1.6, xf + 1.6, yf - 6, yf + 6, zt - 19, zt)
+    for x, y in cs.PB_HOLES:
+        var = var + cyl(x, y, zt - 2.5, zt, 6.0)                # screw heads
+    lim = [("body, panels, buttons", shell + panels + btn), ("PRINTED body", load_printed("1_case_body", 0)),
+           ("PRINTED back", back0), ("latest back", back), ("façade magnets", cs.magnets()[0])]
+    for n, m in lim:
+        overlap(var, m, f"SuperMini on the power board / {n}", tol=0.01)
+    tall = var.bounding_box()[2]
+    check("SuperMini on the power board: depth left in front", (box(x0, x0 + cs.PB[0], y0, y0 + cs.PB[1], tall - 3, zt) ^ (shell + panels + btn)).volume() < 0.01, "3 mm more is free")
 
     # USB-C input module at the top of the tunnel in the bay block, socket facing down
     pw, pl, pt = cs.USB_PCB
