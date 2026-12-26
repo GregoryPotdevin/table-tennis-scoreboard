@@ -229,7 +229,7 @@ def main():
     names = list(blocks)
     worst = max(((blocks[p] ^ blocks[q]).volume(), f"{p} / {q}") for i, p in enumerate(names) for q in names[i + 1:])
     check("SuperMini on the power board: parts side by side", worst[0] < 0.01, f"worst {worst[1]}: {worst[0]:.1f} mm3")
-    for h in pbd.WIRES:                                         # room around each soldered wire
+    for h in [*pbd.WIRES, *(h for h in pbd.OPTIONS if h not in pbd.ESP)]:                                         # room around each soldered wire
         w = cyl(*at(h), zt - 20, zt, 2.0)
         hit = [k for k, b in blocks.items() if (w ^ b).volume() > 0.01]
         check(f"power board: wire {h} free", not hit, ", ".join(hit) or "clear")

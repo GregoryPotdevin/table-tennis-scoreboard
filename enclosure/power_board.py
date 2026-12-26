@@ -49,6 +49,12 @@ WIRES = {
     "E19": ("GND", "#222", "module USB-C −"), "F19": ("GND", "#222", "panneau 1, GND"),
     "H19": ("GND", "#222", "baie gauche"), "I19": ("GND", "#222", "baie droite"),
 }
+# optional voice (DFPlayer Mini) and buzzer: hole -> (net, colour, label); on ESP32 pins the wire is soldered on the back
+OPTIONS = {
+    "F14": ("5V", "#d3302f", "voix, VCC"), "K19": ("GND", "#222", "voix, GND"),
+    "K2": ("21", "#0f8f8a", "voix, RX, par 1 kΩ"), "K3": ("20", "#0f8f8a", "voix, TX"),
+    "E5": ("3", "#b0479a", "buzzer +"), "A6": ("GND", "#222", "buzzer −"),
+}
 
 
 def cr(h):
@@ -87,7 +93,10 @@ def check():
         assert not any(o & g for n, o in want.items() if n != net), net
         extra = {h for h in g if h in ESP} - holes          # a track over another pin of the board
         assert not extra, (net, extra)
-    legs = [h for p in PARTS.values() for h in p] + list(WIRES) + list(ESP) + [h for k in [*SOCKETS.values(), *TERMINALS.values()] for h in k[:2]]
+    for h, (net, _, label) in OPTIONS.items():
+        g = [g for g in groups if h in g]
+        assert (ESP[h] == net and not g) if h in ESP else (len(g) == 1 and want[net] <= g[0]), label
+    legs = [h for h in OPTIONS if h not in ESP] + [h for p in PARTS.values() for h in p] + list(WIRES) + list(ESP) + [h for k in [*SOCKETS.values(), *TERMINALS.values()] for h in k[:2]]
     assert len(legs) == len(set(legs)), "two legs in one hole"
     return True
 
@@ -96,12 +105,20 @@ NET = {"5V": "#d3302f", "GND": "#222", "DATA": "#1f9d4d", "DIN": "#1f9d4d", "RES
        "RIGHT": "#d9a400", "LEFT": "#d9a400", "BAY_L": "#ef7d1a", "BAY_R": "#ef7d1a"}
 
 
-def side(back):
+def side(back, options=False):
     """one drawing, board 400 x 600 at 10 px per mm; back = seen from the solder side (mirrored)"""
     def xy(h):
         c, r = cr(h)
         x = (MARGIN[0] + c * PITCH) * 10
         return (400 - x if back else x), (MARGIN[1] + r * PITCH) * 10
+    def opt():
+        """optional wires, numbered after the others, in a group the page can hide"""
+        q = ['<g class="opt">']
+        for n, (h, (_, col, _)) in enumerate(OPTIONS.items(), len(WIRES) + 1):
+            if options and (back or h not in ESP):
+                x, y = xy(h)
+                q.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="12" fill="{col}" stroke="#fff" stroke-width="2.5" stroke-dasharray="4 2.3"/><text x="{x:.1f}" y="{y + 4.5:.1f}" text-anchor="middle" class="n" fill="#fff">{n}</text>')
+        return "".join(q) + "</g>" if options else ""
     o = ['<rect width="400" height="600" rx="10" fill="#e3c58b" stroke="#9b7a3c" stroke-width="2"/>']
     o += [f'<circle cx="{x}" cy="{y}" r="16" fill="#fff" stroke="#9b7a3c" stroke-width="2"/>' for x in (25, 375) for y in (25, 575)]
     for c in COLS:
@@ -145,7 +162,7 @@ def side(back):
         for h in {h for _, a, b, _ in JUMPERS for h in (a, b)}:
             x, y = xy(h)
             o.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="6" fill="#fff" stroke="#111" stroke-width="2"/>')
-        return "".join(o)
+        return "".join(o) + opt()
     # ESP32
     (xa, ya), (xb, yb) = xy("E2"), xy("K9")
     o.append(f'<rect x="{(xa + xb) / 2 - 90:.1f}" y="{(ya + yb) / 2 - 112.5:.1f}" width="180" height="225" rx="4" fill="#1b1d20" opacity=".93"/>')
@@ -186,7 +203,7 @@ def side(back):
     for n, (h, (_, col, _)) in enumerate(WIRES.items(), 1):
         x, y = xy(h)
         o.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="11.5" fill="{col}" stroke="#fff" stroke-width="1.5"/><text x="{x:.1f}" y="{y + 4.5:.1f}" text-anchor="middle" class="n" fill="#fff">{n}</text>')
-    return "".join(o)
+    return "".join(o) + opt()
 
 
 def svg():
@@ -204,6 +221,8 @@ if __name__ == "__main__":
         print(f"{n:2d} {h:4s} {label}")
     for k, (sig, gnd, _, label) in {**SOCKETS, **TERMINALS}.items():
         print(f"{k} {sig}/{gnd} {label}")
+    for n, (h, (_, _, label)) in enumerate(OPTIONS.items(), len(WIRES) + 1):
+        print(f"{n:2d} {h:4s} {label} (option)")
     if len(sys.argv) > 1:
         s = svg()
         import re            # CSS would win over the fill attribute: move it to style
