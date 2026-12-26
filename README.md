@@ -25,7 +25,7 @@ The case is 225 × 194.6 × 46.6 mm: a black body that holds everything, and a 1
 
 The three two-colour objects also exist as single files in `enclosure/3mf/` (`2_facade`, `3_screen_filter`, `5_remote_front`): the parts are already together, white on filament 1, the other colour on filament 2, with no print settings inside. Bambu Studio says that the file is not from Bambu Lab: that is expected. The 3MF files were written from Bambu Studio's source code and checked against the STL files, but not opened in Bambu Studio yet: check the two colours in the preview before you print.
 
-The pogo connectors are 3.9 mm deep, but the case's pockets are 6 mm: print 2 `9_pogo_shim` (PLA, flat, ends up, 100 % infill), one behind each connector of the case. The remotes' pockets have the right size. It centres the connector and slips over the soldered wires from its open side.
+The pogo connectors are 3.9 mm deep, but the case's pockets are 6 mm: print 2 `9_pogo_shim` (PLA, flat, ends up, 100 % infill), one behind each connector of the case. The remotes' pockets have the right size. The remote's front also has thin stops around the board (1 mm of play, to snap off if your board is bigger) and a rib along each wall for an optional 43 × 12 mm strip of perfboard on edge, for the transistor and the resistors. It centres the connector and slips over the soldered wires from its open side.
 
 With an ESP32-C3 SuperMini instead of the Lolin C3 Mini, also print `8_supermini_adapter` (PLA, flat, 1 g): it slides into the same cradle. Slide the antenna end of the board under the two lips, headers through the slots, and put a dot of glue on the two corners next to the USB socket.
 

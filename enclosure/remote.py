@@ -49,6 +49,10 @@ CONN_Z = (FACE + T - BACK) / 2              # connector centre, between the face
 MAG_POS = [(x, H / 2 + sy * MAG_GAP / 2) for x in MAG_X for sy in (-1, 1)]   # 4 stacks of 2
 SCREW_PILOT, SCREW_CLEAR, BOSS_D = 1.7, 2.4, 5.0   # M2 x 8 screws
 BOSSES = [(x, y) for x in (4.5, L - 3.5) for y in (5.0, H - 5.0)]
+# aids for the electronics, all optional: thin stops around the board (1 mm of play, nothing under it, open at its USB
+# end), to snap off with pliers if a size turns out wrong; and a low rib along each wall, for a strip of perfboard on edge
+STOP_PLAY, STOP_T, STOP_Z = 1.0, 1.2, 7.5
+STRIP = (43.0, 12.0, 2.0)              # perfboard strip: length, height, width of its slot along the wall
 RING = (0.5, 2.5)                      # white edge on the face, inset from the outline
 
 
@@ -93,7 +97,21 @@ def front_shell():
     for x, y in BOSSES:
         c = c + cyl(x, y, FACE - 0.01, split, BOSS_D) - cyl(x, y, split - 8, split + 1, SCREW_PILOT)
     c = c - cyl(BTN_X, H / 2, -1, FACE + 1, BTN_HOLE)
-    return c
+    return c + board_aids()
+
+
+def board_aids():
+    x1, hy = BOARD_X0 + BOARD[0] + STOP_PLAY - 0.4, BOARD[1] / 2 + STOP_PLAY
+    parts = []
+    for s in (-1, 1):
+        y = H / 2 + s * hy
+        for x in (24.0, 52.0):         # sides
+            parts.append(box(x, x + 6, min(y, y + s * STOP_T), max(y, y + s * STOP_T), FACE - 0.01, STOP_Z))
+        ye = H / 2 + s * (hy - 1.5)    # end: the board leans on it when the USB plug is pushed in
+        parts.append(box(x1, x1 + STOP_T, min(ye, ye - s * 2.5), max(ye, ye - s * 2.5), FACE - 0.01, STOP_Z))
+        w = H / 2 + s * (H / 2 - WALL - STRIP[2])
+        parts.append(box(20.0, 20.0 + STRIP[0], min(w, w - s), max(w, w - s), FACE - 0.01, FACE + 2.0))
+    return union(parts)
 
 
 def back():
@@ -163,6 +181,13 @@ def checks():
     worst = max(((I[a] ^ I[b]).volume(), a, b) for k, a in enumerate(names) for b in names[k + 1:]
                 if {a, b} not in ({"bezel", "cap"}, {"bezel", "switch"}, {"cap", "switch"}))
     chk("purchased parts / each other", worst[0] < 0.5, f"worst {worst[1]} / {worst[2]}: {worst[0]:.1f} mm3")
+    aids = board_aids()
+    grown = box(BOARD_X0 - 4, BOARD_X0 + BOARD[0] + 0.5, H / 2 - BOARD[1] / 2 - 0.9, H / 2 + BOARD[1] / 2 + 0.9, FACE, BOARD_Z[1])
+    chk("board 4 mm longer and 1.8 mm wider than assumed / its stops", (grown ^ aids).volume() < 0.01, f"{(grown ^ aids).volume():.1f} mm3")
+    strips = union([box(20.0, 20.0 + STRIP[0], *sorted((H / 2 + s * 19.9, H / 2 + s * 18.3)), FACE + 0.05, FACE + STRIP[1]) for s in (-1, 1)])
+    parts = union([box(22.0, 61.0, *sorted((H / 2 + s * 18.3, H / 2 + s * 14.3)), STOP_Z + 0.2, FACE + STRIP[1]) for s in (-1, 1)])
+    v = ((strips + parts) ^ (printed + union([I[n] for n in names]))).volume()
+    chk("perfboard strips on edge, 4 mm parts / everything", v < 0.01, f"{v:.1f} mm3")
     skin = 0.8
     chk("magnets close to the back face", skin <= 0.8, f"{skin} mm of plastic")
     return ok, rows
