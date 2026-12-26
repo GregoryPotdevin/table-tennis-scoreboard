@@ -57,3 +57,6 @@ jobs:
       - name: Run enclosure collision & clearance checks
         working-directory: enclosure
         run: python3 case.py
+      - name: Same checks on version 2 of the case
+        working-directory: enclosure
+        run: CASE=2 python3 case.py

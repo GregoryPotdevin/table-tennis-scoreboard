@@ -13,6 +13,8 @@ plate (wall side down). The grid and the diffuser come from matrix_enclosure.py 
 object on an AMS). export.py writes the STL files, fit_check.py checks the assembly.
 """
 
+import os
+
 import numpy as np
 
 import matrix_enclosure as me
@@ -20,6 +22,10 @@ import remote as rm
 from matrix_enclosure import box, cyl, rrect, union, CrossSection, Manifold, Q
 
 # ------------------------------------------------------------------ PARAMETERS
+# CASE=2 in the environment: version 2, with every electronic part on the body and a back without any wire.
+# Only the body and the back differ, plus two new parts: the charging
+# dock (a piece of the body in version 1) and the frame holding the LED panels (the pillars of the back in version 1). Version 1 (default) is the one already printed: it must not change.
+V2 = os.environ.get("CASE") == "2"
 # bay for the remotes (see remote.py for their size)
 CLR = 0.5               # clearance around a remote in the bay
 # The 225 mm width is frozen: a body, a back and a kickstand are already printed (see PRINTED.md), and
@@ -135,6 +141,26 @@ PB_Z1 = D - PB_POST                         # its back face (solder side, toward
 PB_HOLES = [(PB_X0 + dx, PB_Y0 + dy) for dx in (2.5, PB[0] - 2.5) for dy in (2.5, PB[1] - 2.5)]
 USB_Z0 = BLOCK_Z + 0.1                          # board's front face, just behind the bay block's face
 USB_ZR = USB_Z0 + USB_PCB[2] + USB_REC[1] / 2   # receptacle axis depth
+# version 2: the power board stands on the body's face, beside the screen on the right seen from the front, parts
+# towards the back: with the back removed, it reads like its drawing. The speaker sits in a tube on the other side.
+B2_POST = 8.5                                   # posts: the wires of the screw terminals pass over the LED panels
+B2_X0 = -(W / 2 - WALL - 1.0)                   # edge along the wall
+B2_Y0 = CEIL_TOP + 12.2                         # low: 38 mm for the terminals and the wires of the button above
+B2_Z0 = FACE + B2_POST                          # solder side
+B2_HOLES = [(B2_X0 + dx, B2_Y0 + dy) for dx in (2.5, PB[0] - 2.5) for dy in (2.5, PB[1] - 2.5)]
+SPK2 = (COLUMN_X, CEIL_TOP + 52.0)              # speaker centre
+SPK2_TOP, SPK2_SEAT = D - 3.5, D - 10.0         # end of the tube, seat of the speaker's rim
+SPK2_D = SPK_D + 0.6
+# version 2: the central block is a separate part, the charging dock. Its connectors and the USB-C module are soldered
+# and glued on the table, their wires lie in open grooves; it drops in from the back and one screw holds it from below.
+DOCK_NECK, DOCK_NECK_Z = 7.5, 13.2              # neck through the bay ceiling: half width, front (behind the LED panels)
+DOCK_CLR = 0.2
+DOCK_SCREW_Z = 17.0                             # M3 x 10 countersunk, through the bottom wall
+DOCK_GROOVE = (3.0, 6.8, 3.0, 1.0)              # wire grooves: x from, x to, half width, half width of their slit
+# version 2: a frame screwed on 4 posts holds the panels, so the screen works, upright, without the back. Four feet
+# press the panels through foam where the pillars of version 1 did; the wires between panels pass under the bars.
+FRAME_Z, FRAME_T, FRAME_W = 17.0, 4.0, 9.0
+FRAME_POSTS = [(-70.7, 54.5), (70.7, 78.0), (-70.7, 150.0), (70.7, 150.0)]     # clear of the board, speaker, guide frame
 USB_TUN = (PLUG[0] / 2 + 0.4, USB_ZR - PLUG[1] / 2 - 0.4, USB_ZR + PLUG[1] / 2 + 0.4)  # tunnel: |x|, z0, z1
 
 
@@ -172,7 +198,10 @@ def shell():
                  FACE, me.LIP_T + me.STACK - 0.4) - box(-POCKET / 2, POCKET / 2, YC - POCKET / 2, YC + POCKET / 2, 0, 99))
     # bay ceiling and central connector block
     c = c + box(-W / 2 + WALL - 0.01, W / 2 - WALL + 0.01, CEIL, CEIL_TOP, FACE - 0.01, D)
-    c = c + box(-CENTRE / 2, CENTRE / 2, WALL - 0.01, CEIL + 0.01, FACE - 0.01, BLOCK_Z - 0.2)
+    if not V2:
+        c = c + box(-CENTRE / 2, CENTRE / 2, WALL - 0.01, CEIL + 0.01, FACE - 0.01, BLOCK_Z - 0.2)
+    else:
+        c = c + v2_supports()
     for x, y in BOSS_POS:
         c = c + cyl(x, y, FACE, D, me.BOSS_D) - cyl(x, y, D - 16, D + 1, me.SCREW_PILOT)
     c = c - box(-POCKET / 2, POCKET / 2, YC - POCKET / 2, YC + POCKET / 2, me.LIP_T, FACE + 0.01)
@@ -188,21 +217,131 @@ def shell():
         c = c - box(sx * (REM_BX - SLOT_H / 2), sx * (W / 2 + 1), BAY_MID - SLOT_H / 2, BAY_MID + SLOT_H / 2,
                     -1, FACE + 1)
         # connector pocket in the central block
+        if V2:
+            continue                    # in the dock
         c = c - box(sx * (CENTRE / 2 - CONN_DEPTH), sx * (CENTRE / 2 + 1),
                     BAY_MID - CONN[0] / 2 - 0.1, BAY_MID + CONN[0] / 2 + 0.1,
                     zc - CONN[1] / 2 - 0.1, zc + CONN[1] / 2 + 0.1)
     # wire channel from the connectors up through the ceiling
-    c = c - box(-CENTRE / 2 + CONN_DEPTH, CENTRE / 2 - CONN_DEPTH, BAY_MID - 2, CEIL_TOP + 1, zc - 5, zc + 5)
+    if not V2:
+        c = c - box(-CENTRE / 2 + CONN_DEPTH, CENTRE / 2 - CONN_DEPTH, BAY_MID - 2, CEIL_TOP + 1, zc - 5, zc + 5)
     # USB-C tunnel: opening in the bottom wall (open at the back edge), notch in the bay ceiling for the wires
     tx, tz0, tz1 = USB_TUN
     c = c - box(-tx, tx, -1, WALL + 0.5, tz0, D + 1)
-    c = c - box(-3.0, 3.0, CEIL - 0.5, CEIL_TOP + 1, USB_Z0 - 0.5, D + 1)
+    if not V2:
+        c = c - box(-3.0, 3.0, CEIL - 0.5, CEIL_TOP + 1, USB_Z0 - 0.5, D + 1)
+    else:                               # seat of the dock: slot for its neck, hole for its screw
+        n = DOCK_NECK + DOCK_CLR
+        c = c - box(-n, n, CEIL - 0.5, CEIL_TOP + 1, DOCK_NECK_Z - DOCK_CLR, D + 1)
+        c = c - ycyl(0, DOCK_SCREW_Z, -1, WALL + 1, me.SCREW_CLEAR, teardrop=True)
+        c = c - cyl(0, -DOCK_SCREW_Z, -0.01, 1.8, 6.6, me.SCREW_CLEAR).rotate((-90, 0, 0))
     # façade: magnet seats (a ledge behind holds the magnet) and pin holes
     for x, y in FMAG_POS:
         c = c - cyl(x, y, -0.01, FMAG_BODY_T + FMAG_RECESS, FMAG_D + FMAG_CLEAR) - cyl(x, y, 0, FACE + 0.01, FMAG_D - 2)
     for x, y in PIN_POS:
         c = c - cyl(x, y, -0.01, PIN_L + 0.2, PIN_D + 0.4)
     return c
+
+
+def dock():
+    """version 2: the charging dock, back to back connectors at the front, USB-C module and tunnel at the back.
+    Printed upright: the grooves and the tunnel are vertical, nothing needs supports."""
+    c2, zc = CENTRE / 2, REM_Z0 + rm.CONN_Z
+    d = box(-c2, c2, WALL + 0.02, CEIL - 0.3, FACE + 0.1, D - 0.1)
+    d = d + box(-DOCK_NECK, DOCK_NECK, CEIL - 1, CEIL_TOP, DOCK_NECK_Z, D - 0.1)
+    ln, wd, dp = rm.CONN_REAL[0] / 2 + 0.15, rm.CONN_REAL[1] / 2 + 0.15, rm.CONN_REAL[2] - 0.1
+    g0, g1, gw, gs = DOCK_GROOVE
+    ze = DOCK_NECK_Z + gw + 1.5                 # the grooves lean towards the back, to come out behind the panels
+    def lane(x0, x1, y0, w0, z0, y1, w1, z1):   # prism between two heights, its width and depth changing evenly
+        return Manifold.hull_points(np.array([[x, y, z + s * w] for x in (x0, x1) for y, w, z in ((y0, w0, z0), (y1, w1, z1)) for s in (-1, 1)]))
+    y0, yf, y1 = BAY_MID - 1.8, BAY_MID + 11.0, CEIL_TOP + 1
+    zf = zc + (ze - zc) * (yf - y0) / (y1 - y0)
+    for sx in (-1, 1):
+        # pocket at the size of the real connector: it stops at the bottom, no shim; its tails and wires behind it
+        d = d - box(sx * (c2 - dp), sx * (c2 + 1), BAY_MID - wd, BAY_MID + wd, zc - ln, zc + ln)
+        d = d - box(sx * g0, sx * (c2 - dp + 0.1), y0, BAY_MID + 1.8, zc - 5.2, zc + 5.2)
+        # groove open on the side: wide above the connector, then a slit the wires are pressed through
+        d = d - lane(sx * g0, sx * (c2 + 1), y0 + 1.8, 5.2, zc, yf, gs, zf)
+        d = d - lane(sx * g0, sx * g1, y0, gw, zc, y1, gw, ze)
+        d = d - lane(sx * g0, sx * (c2 + 1), yf - 0.1, gs, zf, y1, gs, ze)
+    # USB-C: tunnel for the plug, seat of the module, its two wires up through the neck; all open towards the back
+    tx, tz0, _ = USB_TUN
+    pw, pl = USB_PCB[:2]
+    d = d - box(-tx, tx, -1, USB_MOUTH, tz0, D + 1)
+    d = d - box(-pw / 2 - USB_CLR, pw / 2 + USB_CLR, USB_MOUTH - 0.5, USB_MOUTH + USB_OVER + pl + USB_CLR, USB_Z0 - 0.1, D + 1)
+    d = d - box(-3.0, 3.0, USB_MOUTH, CEIL_TOP + 1, USB_Z0 - 0.1, D + 1)
+    return d - cyl(0, -DOCK_SCREW_Z, WALL - 1, WALL + 9, me.SCREW_PILOT).rotate((-90, 0, 0))
+
+
+def v2_supports():
+    """version 2: posts of the power board and tube of the speaker, both rising from the face"""
+    s = union([cyl(x, y, FACE - 0.01, B2_Z0, 7.0) - cyl(x, y, FACE + 1.0, B2_Z0 + 1, PB_PILOT) for x, y in B2_HOLES])
+    x, y = SPK2
+    r = SPK2_D
+    tube = cyl(x, y, FACE - 0.01, SPK2_TOP, r + 3.2) - cyl(x, y, FACE - 1, SPK2_SEAT - 4.0, r)
+    tube = tube - cyl(x, y, SPK2_SEAT - 4.01, SPK2_SEAT - 1.7, r, r - 4.6)       # 45 degrees: no support under the seat
+    tube = tube - cyl(x, y, SPK2_SEAT - 1.71, SPK2_SEAT + 1, r - 4.6) - cyl(x, y, SPK2_SEAT, D, r)
+    tube = tube - box(x - 3, x + 3, y - r, y - r / 2 + 5, FACE, D)               # slot for its two wires, open to the top
+    inside = box(POCKET / 2 + GUIDE / 2, W / 2 - WALL / 2, 0, H, 0, D)
+    posts = union([cyl(x, y, FACE - 0.01, FRAME_Z, 7.0) - cyl(x, y, FACE + 1.0, FRAME_Z + 1, PB_PILOT) for x, y in FRAME_POSTS])
+    return s + (tube ^ inside) + posts
+
+
+def panel_frame():
+    """version 2: holds the four LED panels. Printed back side down, feet up. Panel numbers engraved on the back"""
+    z0, z1, w = FRAME_Z, FRAME_Z + FRAME_T, FRAME_W / 2
+    disc = lambda p, d: cyl(p[0], p[1], z0, z1, d)
+    def bar(p, q):
+        return Manifold.batch_hull([disc(p, FRAME_W), disc(q, FRAME_W)])
+    parts = []
+    for k in (0, 1):                            # bottom, top
+        a, b = FRAME_POSTS[2 * k:2 * k + 2]
+        pa, pb = [(sx * me.SCREEN / 4, YC + (2 * k - 1) * me.SCREEN / 4) for sx in (-1, 1)]
+        parts += [bar(a, pa), bar(pa, pb), bar(pb, b), disc(pa, 15.0), disc(pb, 15.0)]
+    for sx in (-1, 1):
+        x = sx * me.SCREEN / 4
+        parts.append(bar((x, YC - me.SCREEN / 4), (x, YC + me.SCREEN / 4)))
+    f = union(parts + [cyl(x, y, Z_PANEL_BACK + me.FOAM - me.FOAM_SQUEEZE, z0 + 0.01, me.PILLAR_D) for x, y in PILLARS])
+    for x, y in FRAME_POSTS:
+        f = f - cyl(x, y, z0 - 1, z1 + 1, me.SCREW_CLEAR)
+    for sx in (-1, 1):                          # slots for cable ties
+        for y in (YC - 15, YC + 15):
+            for d in (-1, 1):
+                x = sx * me.SCREEN / 4 + d * 3.0
+                f = f - box(x - 0.8, x + 0.8, y - 2, y + 2, z0 - 1, z1 + 1)
+    for n, (sx, sy) in enumerate(((-1, -1), (1, -1), (-1, 1), (1, 1)), 1):       # chain order, read from the back
+        t = text_cs(str(n), 0, 4.4, 12.0).mirror((1, 0)).translate((sx * me.SCREEN / 4, YC + sy * me.SCREEN / 4))
+        f = f - t.extrude(1.0).translate((0, 0, z1 - 0.6))
+    return f
+
+
+def cable_clip(length=8.0):
+    """version 2: snaps on a bar of the panel frame and holds the wires that run along it. Printed on its side.
+    Profile: x across the bar, y from the bar's front face towards the back; extruded along the bar"""
+    b, t, g = FRAME_W / 2 + 0.15, 1.3, FRAME_T + 0.15
+    sq = lambda x0, x1, y0, y1: CrossSection.square((x1 - x0, y1 - y0)).translate((x0, y0))
+    p = sq(-b - t, b + t, -1.3, g + 1.4 + 7.0 + t) - sq(-b, b, 0, g) - sq(-b, b, g + 1.4, g + 8.4)
+    p = p - sq(-b + 1.4, b - 0.4, -2, 0.1)                         # a hook on one side, a 0.4 mm snap on the other
+    return (p - sq(-1.3, 1.3, g + 8, g + 12)).extrude(length)      # 2.6 mm mouth: the wires go in one by one
+
+
+def clip_places():
+    """where the page and the checks put the clips: (x, y, angle of the bar)"""
+    out = []
+    for k, xs in ((0, (-52.0, 0.0, 52.0)), (1, (-52.0, -14.0, 14.0, 52.0))):
+        a, b = FRAME_POSTS[2 * k:2 * k + 2]
+        line = [a] + [(sx * me.SCREEN / 4, YC + (2 * k - 1) * me.SCREEN / 4) for sx in (-1, 1)] + [b]
+        for x in xs:
+            for p, q in zip(line, line[1:]):
+                if p[0] <= x <= q[0]:
+                    f = (x - p[0]) / (q[0] - p[0])
+                    out.append((x, p[1] + f * (q[1] - p[1]), float(np.degrees(np.arctan2(q[1] - p[1], q[0] - p[0])))))
+    return out
+
+
+def placed_clips():
+    c = cable_clip().translate((0, 0, -4)).transform([[0, 0, 1, 0], [1, 0, 0, 0], [0, 1, 0, 0]])
+    return union([c.rotate((0, 0, a)).translate((x, y, FRAME_Z)) for x, y, a in clip_places()])
 
 
 def facade_window():
@@ -319,19 +458,23 @@ def back():
     feats.append(rim)
     # bay block: closes the back of the bay, flush with the sides
     feats.append(box(-W / 2 + 0.6, W / 2 - 0.6, WALL + 0.2, CEIL - 0.2, BLOCK_Z, zi))
+    if V2:                              # the middle belongs to the dock; a rib keeps the USB-C module in its seat
+        feats[-1] = feats[-1] - box(-CENTRE / 2 - 0.3, CENTRE / 2 + 0.3, -1, H, 0, zi + 1)
+        feats.append(box(-3.0, 3.0, USB_MOUTH + 1.5, USB_MOUTH + 7.0, USB_Z0 + USB_PCB[2] + USB_REC[1] + 0.3, zi))
     # pressure pillars: they press each panel through a foam pad
     L = PILLAR_GAP - me.FOAM + me.FOAM_SQUEEZE
-    for x, y in PILLARS:
+    for x, y in () if V2 else PILLARS:
         feats.append(cyl(x, y, zi - L, zi, me.PILLAR_D) - cyl(x, y, zi - L - 1, zi - 1, me.PILLAR_D - 4))
     # keyhole bosses
     for sx in (-1, 1):
         feats.append(box(sx * me.KEY_X - 8, sx * me.KEY_X + 8, KEY_Y - 8, KEY_Y + me.KEY_TRAVEL + 10, zi - 4, zi))
     # Lolin C3 Mini cradle, centred behind the screen
-    feats += me.esp32_cradle(zi, ESP_Y_USB)
-    # speaker seat over the vents: a low ring, the speaker is glued in, cone towards the vents
-    feats.append(cyl(0, H - SPK_Y_FROM_TOP, zi - 2.5, zi, SPK_D + 0.6 + 3.2) - cyl(0, H - SPK_Y_FROM_TOP, zi - 3, zi + 1, SPK_D + 0.6))
+    if not V2:
+        feats += me.esp32_cradle(zi, ESP_Y_USB)
+        # speaker seat over the vents: a low ring, the speaker is glued in, cone towards the vents
+        feats.append(cyl(0, H - SPK_Y_FROM_TOP, zi - 2.5, zi, SPK_D + 0.6 + 3.2) - cyl(0, H - SPK_Y_FROM_TOP, zi - 3, zi + 1, SPK_D + 0.6))
     # power board posts (M3 x 8 screws through 1.6 mm PCB = 6.4 mm into a 6.8 mm pilot)
-    for x, y in PB_HOLES:
+    for x, y in () if V2 else PB_HOLES:
         feats.append(cyl(x, y, PB_Z1, zi, 7.0))
     # kickstand inner backing shelf (keeps the case enclosed behind the upper leg slots, 13.8 mm bridge)
     # and two pairs of M3 hinge lugs straddling each kickstand knuckle
@@ -347,16 +490,17 @@ def back():
         gx, gw, gh = HINGE_GUSSET
         feats.append(box(sx * (kn1 + 0.4), sx * gx, ky1 - 1.8 - gw, ky1 - 1.8, zi - gh, zi))
     d = union([d] + feats)
-    for x, y in PB_HOLES:
+    for x, y in () if V2 else PB_HOLES:
         d = d - cyl(x, y, PB_Z1 - 1, zi + 1.8, PB_PILOT)
     # USB-C tunnel up the bay block (open towards the body: the module drops in from the front), its
     # pocket at the top, the wires' channel up to the ceiling, and the rear opening below the crossbar
     tx, tz0, tz1 = USB_TUN
     pw, pl, pt = USB_PCB
-    d = d - box(-tx, tx, -1, USB_MOUTH, BLOCK_Z - 1, tz1)
-    d = d - box(-pw / 2 - USB_CLR, pw / 2 + USB_CLR, USB_MOUTH - 0.5, USB_MOUTH + USB_OVER + pl + USB_CLR,
-                BLOCK_Z - 1, USB_Z0 + pt + USB_REC[1] + USB_CLR)
-    d = d - box(-3.0, 3.0, USB_MOUTH, CEIL + 1, BLOCK_Z - 1, USB_Z0 + pt + 1.5)
+    if not V2:
+        d = d - box(-tx, tx, -1, USB_MOUTH, BLOCK_Z - 1, tz1)
+        d = d - box(-pw / 2 - USB_CLR, pw / 2 + USB_CLR, USB_MOUTH - 0.5, USB_MOUTH + USB_OVER + pl + USB_CLR,
+                    BLOCK_Z - 1, USB_Z0 + pt + USB_REC[1] + USB_CLR)
+        d = d - box(-3.0, 3.0, USB_MOUTH, CEIL + 1, BLOCK_Z - 1, USB_Z0 + pt + 1.5)
     d = d - box(-USB_REAR_W / 2, USB_REAR_W / 2, -1, KICK_Y[0] + KICK_BAR + KICK_CLR, tz0, D + BACK_T + 1)
     # kickstand flush recess in the back plate (z = D .. D + BACK_T)
     d = d - box(-kx1 - KICK_CLR, kx1 + KICK_CLR, ky0 - KICK_CLR, ky0 + KICK_BAR + KICK_CLR, zi, D + BACK_T + 1)
@@ -398,6 +542,10 @@ def back():
     for i in range(VENTS):
         x = (i - (VENTS - 1) / 2) * 6
         d = d - box(x - 1.5, x + 1.5, H - 38, H - 16, zi - 1, D + BACK_T + 1)
+    if V2:                              # ... and in front of the speaker
+        for i in range(-2, 3):
+            x, h = SPK2[0] + i * 6, np.sqrt(17.0 ** 2 - (abs(i) * 6 + 1.5) ** 2)
+            d = d - box(x - 1.5, x + 1.5, SPK2[1] - h, SPK2[1] + h, zi - 1, D + BACK_T + 1)
     return d
 
 
@@ -472,6 +620,8 @@ def dims():
                 PB=PB, PB_X0=PB_X0, PB_Y0=PB_Y0, PB_Z1=PB_Z1, PB_PARTS=PB_PARTS,
                 USB_PCB=USB_PCB, USB_REC=USB_REC, USB_OVER=USB_OVER, USB_Z0=USB_Z0, USB_ZR=USB_ZR, USB_MOUTH=USB_MOUTH,
                 PLUG=PLUG, USB_TUN=USB_TUN,
+                **(dict(V2=1, B2_X0=B2_X0, B2_Y0=B2_Y0, B2_Z0=B2_Z0, SPK2=SPK2, SPK2_SEAT=SPK2_SEAT, DOCK_SCREW_Z=DOCK_SCREW_Z, DOCK_NECK_Z=DOCK_NECK_Z,
+                        FRAME_POSTS=FRAME_POSTS, FRAME_Z=FRAME_Z, FRAME_T=FRAME_T, CLIPS=clip_places()) if V2 else {}),
                 KICK_Y=KICK_Y, KICK_PIVOT_Z=KICK_PIVOT_Z, KICK_OPEN=KICK_OPEN, KICK_KNUCKLE=KICK_KNUCKLE)
 
 

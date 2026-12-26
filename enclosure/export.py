@@ -3,6 +3,7 @@
 Exports the print-ready STL and 3MF files and, optionally, the meshes of the web page.
 
 Usage: python3 export.py              writes stl/ and 3mf/
+       CASE=2 python3 export.py [SITE_DIR]   the same for version 2, in v2/
        python3 export.py SITE_DIR     also writes SITE_DIR/mesh/ for the 3D viewer
 """
 import json
@@ -17,6 +18,7 @@ import matrix_enclosure as me
 import remote as rm
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "v2") if cs.V2 else HERE      # CASE=2: every file of version 2
 
 BED_CENTRE = 128.0      # P2S bed: 256 x 256 mm
 
@@ -113,8 +115,13 @@ def print_parts():
     out["3_diffuser_white"] = me.lay_flat(me.diffuser())
     out["4_case_back"] = me.lay_flat(cs.back(), flip=True)                          # wall side down
     out["7_kickstand"] = me.lay_flat(cs.kickstand(), flip=True)                     # outer face down, knuckles up
-    out["8_supermini_adapter"] = me.lay_flat(me.supermini_adapter())                # only with an ESP32-C3 SuperMini
-    out["9_pogo_shim"] = me.lay_flat(rm.pogo_shim())                                 # x2, behind the case's connectors
+    if not cs.V2:
+        out["8_supermini_adapter"] = me.lay_flat(me.supermini_adapter())                # only with an ESP32-C3 SuperMini
+        out["9_pogo_shim"] = me.lay_flat(rm.pogo_shim())                                 # x2, behind the case's connectors
+    else:
+        out["10_charging_dock"] = me.lay_flat(cs.dock().rotate((90, 0, 0)))              # upright, neck up
+        out["11_panel_frame"] = me.lay_flat(cs.panel_frame(), flip=True)                 # back side down, feet up
+        out["12_cable_clip"] = me.lay_flat(cs.cable_clip())                              # x7, on its side
     front = rm.front_shell()
     out["remote/5_remote_front"] = me.lay_flat(front)                                # face down
     names = ("remote/multicolour/5a_remote_black", "remote/multicolour/5b_remote_white")
@@ -136,6 +143,7 @@ def assembly_meshes():
         "assembly/diffuser": me.diffuser().translate((0, cs.YC, 0)),
         "assembly/grid": me.grid().translate((0, cs.YC, me.DIFF_T)),
         "remote/front_black": rb, "remote/front_white": rw, "remote/back": rm.back(),
+        **({"assembly/dock": cs.dock(), "assembly/panel_frame": cs.panel_frame(), "assembly/clips": cs.placed_clips()} if cs.V2 else {}),
         **{f"remote/{k}": m for k, m in rm.internals().items()},
     }
 
@@ -144,7 +152,7 @@ def pogo_cutaways():
     """the plastic around a pogo connector, lower half only, for the soldering view of the page. Frame: z = 0 at the
     connector's face, growing towards its pins; y up; x along the pins (façade at -x in the left bay, else +x)"""
     zc, m = cs.REM_Z0 + rm.CONN_Z, cs.BAY_MID
-    case = cs.shell() ^ me.box(-cs.CENTRE / 2 - 1, cs.CENTRE / 2 + 1, m - 9, m, zc - 16, zc + 16)
+    case = (cs.dock() if cs.V2 else cs.shell()) ^ me.box(-cs.CENTRE / 2 - 1, cs.CENTRE / 2 + 1, m - 9, m, zc - 16, zc + 16)
     remote = (rm.front_shell() + rm.back()) ^ me.box(-1, 13, rm.H / 2 - 9, rm.H / 2, rm.CONN_Z - 16, rm.CONN_Z + 16)
     c = cs.CENTRE / 2
     left = case.transform([[0, 0, 1, -zc], [0, 1, 0, -m], [-1, 0, 0, c]])
@@ -156,7 +164,7 @@ def pogo_cutaways():
 
 def main():
     site = sys.argv[1] if len(sys.argv) > 1 else None
-    stl_dir = os.path.join(HERE, "stl")
+    stl_dir = os.path.join(OUT, "stl")
     parts = print_parts()
     for name, m in parts.items():
         path = os.path.join(stl_dir, f"{name}.stl")
@@ -165,9 +173,9 @@ def main():
         b = t.bounds
         print(f"{name:38s} {b[1][0]-b[0][0]:6.1f} x {b[1][1]-b[0][1]:6.1f} x {b[1][2]-b[0][2]:5.1f} mm"
               f"  {t.volume/1000:6.1f} cm3")
-    os.makedirs(os.path.join(HERE, "3mf"), exist_ok=True)
+    os.makedirs(os.path.join(OUT, "3mf"), exist_ok=True)
     for name, group in TWO_COLOUR.items():
-        write_3mf(name, [(g.split("/")[-1], parts[g]) for g in group], os.path.join(HERE, "3mf", f"{name}.3mf"))
+        write_3mf(name, [(g.split("/")[-1], parts[g]) for g in group], os.path.join(OUT, "3mf", f"{name}.3mf"))
         print(f"3mf/{name}.3mf")
     print(f"Case: {cs.W:.1f} x {cs.H:.1f} x {cs.D + cs.BACK_T + cs.FACADE_T:.1f} mm, remote: {rm.L} x {rm.H} x {rm.T} mm")
     if site:

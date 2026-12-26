@@ -163,6 +163,17 @@ Button LED behaviour (`firmware/remote/`):
 
 > **LED data line**: the C3 Mini sends 3.3 V, the panels nominally expect 3.5 V or more. It usually works. If the screen flickers, add a 74AHCT125 (powered from the 5 V rail) between GPIO 4 and the 330 Ω resistor.
 
+## Version 2 of the case (`enclosure/v2/`)
+
+Same look and same electronics, easier to assemble and repair. Checked by calculation only: **never printed yet**.
+- Everything is on the body: power board, speaker, MP3 module. The back is a plain cover without any wire.
+- `10_charging_dock`: the two pogo connectors and the USB-C module go on a small separate block, soldered and glued on the table. Their wires lie in open grooves; the dock drops in from the back and one M3 x 10 screw holds it from below.
+- `11_panel_frame`: holds the LED panels with four M3 x 10 screws, so the screen can be tested without the back.
+- `12_cable_clip` (x7): snaps on the bars of the frame and holds the wires.
+- The façade, screen filter, kickstand and remotes are the same as in version 1. The body and the back only fit each other.
+
+`CASE=2 python3 case.py` checks it, `CASE=2 python3 export.py` writes `enclosure/v2/`. Without `CASE=2`, version 1 is unchanged.
+
 ## Changing the model
 
 The sizes of the bought parts are assumed: measure yours.

@@ -16,7 +16,7 @@ import numpy as np
 import trimesh
 from manifold3d import Manifold, Mesh
 
-import case as cs
+import case as cs      # CASE=2 in the environment: version 2
 import matrix_enclosure as me
 import power_board as pbd
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pcb"))
@@ -70,10 +70,15 @@ def printed_parts(shell, back, plate, kick):
     body0 = load_printed("1_case_body", 0)
     back0 = load_printed("4_case_back", 0, zo)
     kick0 = load_printed("7_kickstand", cs.KICK_Y[0], zo)
-    overlap(body0, back0, "PRINTED body / PRINTED back")
+    if not cs.V2:                      # version 2 replaces the body and the back together, and keeps everything else
+        overlap(body0, back0, "PRINTED body / PRINTED back")
+        overlap(body0, back, "PRINTED body / latest back")
+        overlap(shell, back0, "latest body / PRINTED back")
+    else:
+        for sx in (-1, 1):
+            v = max(((shell + back) ^ cs.remote_envelope(sx, out)).volume() for out in np.arange(0, cs.REM_L + 10, 5))
+            check(f"V2: remote {'left' if sx > 0 else 'right'} slides in the version 2 case", v < 0.5, f"max overlap {v:.1f} mm3")
     overlap(body0, plate, "PRINTED body / façade (pins, magnets, slots)", tol=0.01)
-    overlap(body0, back, "PRINTED body / latest back")
-    overlap(shell, back0, "latest body / PRINTED back")
     overlap(kick0, back0, "PRINTED kickstand / PRINTED back", tol=0.05)
     overlap(kick0, back, "PRINTED kickstand / latest back", tol=0.05)
     overlap(kick, back0, "latest kickstand / PRINTED back", tol=0.05)
@@ -108,6 +113,16 @@ def main():
     leds = me.union(leds)
 
     # printed parts
+    if cs.V2:                      # the charging dock drops in from the back, then belongs to the body
+        dock = cs.dock()
+        overlap(dock, shell, "V2: charging dock in its seat / body", tol=0.01)
+        v = max((dock.translate((0, 0, z)) ^ (shell + panels + cs.buttons())).volume() for z in (0.5, 2, 5, 10, 20, 30, 40))
+        check("V2: the dock drops in from the back, screen in place", v < 0.01, f"max overlap {v:.2f} mm3")
+        screw = cyl(0, -cs.DOCK_SCREW_Z, 0.05, 10.0, 2.4) + cyl(0, -cs.DOCK_SCREW_Z, 0.05, 1.85, 6.2, 3.2)
+        overlap(screw.rotate((-90, 0, 0)), shell + dock, "V2: M3 x 10 screw of the dock, head flush", tol=0.01)
+        check("V2: the screw bites in the dock", (cyl(0, -cs.DOCK_SCREW_Z, cs.WALL + 1, 10, 3.0).rotate((-90, 0, 0)) ^ dock).volume() > 5, "M3 in a 2.5 mm pilot")
+        check("V2: the dock is one piece", len(dock.decompose()) == 1, f"{dock.volume() / 1000:.1f} cm3")
+        shell = shell + dock
     overlap(shell, back, "shell / back")
     for name, p in (("diffuser", diff), ("grid", grid)):
         overlap(shell, p, f"shell / {name}")
@@ -127,7 +142,25 @@ def main():
           f"foam {me.FOAM:.1f} mm squeezed by {squeeze:.2f} mm")
     tips = me.union([cyl(x, y, z_pb + me.FOAM - me.FOAM_SQUEEZE - 0.01, z_pb + me.FOAM, me.PILLAR_D)
                      for x, y in cs.PILLARS])
-    check("pillars reach the foam", (tips ^ back).volume() > 1, "pillar ends inside the foam layer")
+    holder = cs.panel_frame() if cs.V2 else back
+    check("pillars reach the foam", (tips ^ holder).volume() > 100, "their four ends inside the foam layer")
+    if cs.V2:
+        hold, rest = holder, shell + back + cs.buttons() + panels
+        overlap(hold, rest, "V2: panel frame / body, dock, back, buttons, panels", tol=0.01)
+        rest = shell + cs.buttons()
+        v = max((hold.translate((0, 0, z)) ^ rest).volume() for z in (0.5, 2, 5, 10, 20, 30, 40))
+        check("V2: the panel frame drops in from the back", v < 0.01, f"max overlap {v:.2f} mm3")
+        v = max((cs.dock().translate((0, 0, z)) ^ hold).volume() for z in (0, 2, 5, 10, 20, 30, 40))
+        check("V2: dock and panel frame go in and out in any order", v < 0.01, f"max overlap {v:.2f} mm3")
+        zf = cs.FRAME_Z + cs.FRAME_T
+        scr = me.union([cyl(x, y, zf - 10, zf, 2.4) + cyl(x, y, zf, cs.D + 60, 6.0) for x, y in cs.FRAME_POSTS])
+        overlap(scr, shell + hold + cs.buttons(), "V2: M3 x 10 screws of the frame, their heads and screwdriver", tol=0.01)
+        clips = cs.placed_clips()
+        overlap(clips, shell + hold + cs.buttons() + panels + back + cs.magnets()[0], "V2: cable clips on the frame / everything around", tol=0.01)
+        check("V2: the clips hold on the bars", (clips.translate((0, 0, 0.6)) ^ hold).volume() > 1, "hook and snap in the way when pulled off")
+        gap = (cs.H - cs.WALL - cs.ARC_DEPTH) - (cs.B2_Y0 + cs.PB[1])
+        check("V2: room between the arcade buttons' terminals and the board", gap >= 30, f"{gap:.1f} mm")
+        check("V2: the panel frame is one piece", len(hold.decompose()) == 1, f"{hold.volume() / 1000:.1f} cm3")
     overlap(panels, back, "panels / back (pillars)")
 
     # buttons on the top edge
@@ -137,62 +170,66 @@ def main():
     gap = (cs.H - cs.WALL - 6) - (cs.YC + cs.POCKET / 2 + cs.GUIDE)
     check("arcade nut above the screen's guide frame", gap > 0.5, f"{gap:.1f} mm")
 
-    # ESP32 board + Dupont connectors
-    hw = me.ESP_W / 2
-    zc = cs.D - me.ESP_HEIGHT
-    yb = cs.ESP_Y_USB + me.ESP_CLEAR / 2
-    bd = me.BOARDS[me.BOARD]
-    board = box(-hw, hw, yb, yb + me.ESP_L, zc - me.ESP_T, zc)
-    pw = bd["rows"] / 2 - 2.0
-    module = box(-pw, pw, yb, yb + me.ESP_L, zc - me.ESP_T - bd["top"], zc - me.ESP_T)
-    y0 = yb + (me.ESP_L - bd["pins"] * 2.54) / 2
-    conn = me.union([box(sx * bd["rows"] / 2 - 1.27, sx * bd["rows"] / 2 + 1.27, y0, y0 + bd["pins"] * 2.54,
-                         zc, zc + HEADER_PLASTIC + DUPONT) for sx in (-1, 1)])
-    solder = me.union([box(sx * bd["rows"] / 2 - 1.27, sx * bd["rows"] / 2 + 1.27, y0, y0 + bd["pins"] * 2.54,
-                           zc - me.ESP_T - 1.0, zc - me.ESP_T) for sx in (-1, 1)])
-    esp = board + module + conn + solder
-    overlap(esp, back, f"{me.BOARD} + Dupont / back (cradle, plate)")
-    overlap(esp, shell + panels + btn, f"{me.BOARD} / shell, panels, buttons")
-    bend = cs.D - (zc + HEADER_PLASTIC + DUPONT)
-    check("room to bend the Dupont wires", bend >= WIRE_BEND, f"{bend:.1f} mm behind the housings")
-    gap = (zc - me.ESP_T - bd["top"]) - z_pb
-    check(f"{me.BOARD} parts clear the panels", gap >= 2, f"{gap:.1f} mm")
-
-    # the same cradle with an ESP32-C3 SuperMini on its adapter, on the latest and on the printed back
-    zp = zc - (me.ESP_T + me.SM_PLATE) / 2 + me.SM_PLATE        # wall side of the plate, centred in the board's place
-    seat = lambda m: m.rotate((0, 180, 0)).translate((0, yb, zp))
-    adapter = seat(me.supermini_adapter())
-    t, ys = me.SM_PLATE, me.SM_Y
-    ym0 = ys + me.SM_L / 2 - me.SM_PINS * 1.27
-    pcb_sm = box(-me.SM_W / 2, me.SM_W / 2, ys, ys + me.SM_L, t, t + me.SM_T)
-    sm = pcb_sm + box(-4.6, 4.6, ys - 1.3, ys + 7, t + me.SM_T, t + me.SM_T + me.SM_TOP)     # USB-C socket
-    sm = sm + box(-6, 6, ys + 7, ys + me.SM_L, t + me.SM_T, t + me.SM_T + 1.5)
-    for sx in (-1, 1):
-        xr = sx * me.SM_ROWS / 2
-        sm = sm + box(xr - 1.27, xr + 1.27, ym0, ym0 + me.SM_PINS * 2.54, t - HEADER_PLASTIC - DUPONT, t)
-        for y in (ys + 1.2, ys + 5.2):                          # solder of the socket's tabs
-            sm = sm + box(sx * 3.2, sx * 5.0, y - 0.8, y + 0.8, t - 0.8, t)
-    plug = box(-6.2, 6.2, ys - 20, ys - 1.3, t + me.SM_T - 1.9, t + me.SM_T + 5.1)
-    overlap(sm + plug, me.supermini_adapter(), "SuperMini, Dupont, USB plug / its adapter", tol=0.01)
-    lips = me.supermini_adapter() ^ pcb_sm.translate((0, 0, 1.5))
-    check("SuperMini held by the adapter's lips", lips.volume() > 0.5, f"{lips.volume():.1f} mm3 in the way")
-    sm = seat(sm)
+    esp = Manifold()
     back0 = load_printed("4_case_back", 0, cs.D + cs.BACK_T)
-    for n, bk in (("latest back", back), ("PRINTED back", back0)):
-        overlap(adapter + sm, bk, f"SuperMini on its adapter / {n}", tol=0.01)
-    overlap(adapter + sm, shell + panels + btn, "SuperMini on its adapter / shell, panels, buttons", tol=0.01)
-    gap = sm.bounding_box()[2] - z_pb
-    check("SuperMini parts clear the panels", gap >= 1, f"{gap:.1f} mm")
-    bend = cs.D - sm.bounding_box()[5]
-    check("SuperMini: room to bend the Dupont wires", bend >= WIRE_BEND, f"{bend:.1f} mm behind the housings")
+    if not cs.V2:
+        # ESP32 board + Dupont connectors
+        hw = me.ESP_W / 2
+        zc = cs.D - me.ESP_HEIGHT
+        yb = cs.ESP_Y_USB + me.ESP_CLEAR / 2
+        bd = me.BOARDS[me.BOARD]
+        board = box(-hw, hw, yb, yb + me.ESP_L, zc - me.ESP_T, zc)
+        pw = bd["rows"] / 2 - 2.0
+        module = box(-pw, pw, yb, yb + me.ESP_L, zc - me.ESP_T - bd["top"], zc - me.ESP_T)
+        y0 = yb + (me.ESP_L - bd["pins"] * 2.54) / 2
+        conn = me.union([box(sx * bd["rows"] / 2 - 1.27, sx * bd["rows"] / 2 + 1.27, y0, y0 + bd["pins"] * 2.54,
+                             zc, zc + HEADER_PLASTIC + DUPONT) for sx in (-1, 1)])
+        solder = me.union([box(sx * bd["rows"] / 2 - 1.27, sx * bd["rows"] / 2 + 1.27, y0, y0 + bd["pins"] * 2.54,
+                               zc - me.ESP_T - 1.0, zc - me.ESP_T) for sx in (-1, 1)])
+        esp = board + module + conn + solder
+        overlap(esp, back, f"{me.BOARD} + Dupont / back (cradle, plate)")
+        overlap(esp, shell + panels + btn, f"{me.BOARD} / shell, panels, buttons")
+        bend = cs.D - (zc + HEADER_PLASTIC + DUPONT)
+        check("room to bend the Dupont wires", bend >= WIRE_BEND, f"{bend:.1f} mm behind the housings")
+        gap = (zc - me.ESP_T - bd["top"]) - z_pb
+        check(f"{me.BOARD} parts clear the panels", gap >= 2, f"{gap:.1f} mm")
+
+        # the same cradle with an ESP32-C3 SuperMini on its adapter, on the latest and on the printed back
+        zp = zc - (me.ESP_T + me.SM_PLATE) / 2 + me.SM_PLATE        # wall side of the plate, centred in the board's place
+        seat = lambda m: m.rotate((0, 180, 0)).translate((0, yb, zp))
+        adapter = seat(me.supermini_adapter())
+        t, ys = me.SM_PLATE, me.SM_Y
+        ym0 = ys + me.SM_L / 2 - me.SM_PINS * 1.27
+        pcb_sm = box(-me.SM_W / 2, me.SM_W / 2, ys, ys + me.SM_L, t, t + me.SM_T)
+        sm = pcb_sm + box(-4.6, 4.6, ys - 1.3, ys + 7, t + me.SM_T, t + me.SM_T + me.SM_TOP)     # USB-C socket
+        sm = sm + box(-6, 6, ys + 7, ys + me.SM_L, t + me.SM_T, t + me.SM_T + 1.5)
+        for sx in (-1, 1):
+            xr = sx * me.SM_ROWS / 2
+            sm = sm + box(xr - 1.27, xr + 1.27, ym0, ym0 + me.SM_PINS * 2.54, t - HEADER_PLASTIC - DUPONT, t)
+            for y in (ys + 1.2, ys + 5.2):                          # solder of the socket's tabs
+                sm = sm + box(sx * 3.2, sx * 5.0, y - 0.8, y + 0.8, t - 0.8, t)
+        plug = box(-6.2, 6.2, ys - 20, ys - 1.3, t + me.SM_T - 1.9, t + me.SM_T + 5.1)
+        overlap(sm + plug, me.supermini_adapter(), "SuperMini, Dupont, USB plug / its adapter", tol=0.01)
+        lips = me.supermini_adapter() ^ pcb_sm.translate((0, 0, 1.5))
+        check("SuperMini held by the adapter's lips", lips.volume() > 0.5, f"{lips.volume():.1f} mm3 in the way")
+        sm = seat(sm)
+        back0 = load_printed("4_case_back", 0, cs.D + cs.BACK_T)
+        for n, bk in (("latest back", back), ("PRINTED back", back0)):
+            overlap(adapter + sm, bk, f"SuperMini on its adapter / {n}", tol=0.01)
+        overlap(adapter + sm, shell + panels + btn, "SuperMini on its adapter / shell, panels, buttons", tol=0.01)
+        gap = sm.bounding_box()[2] - z_pb
+        check("SuperMini parts clear the panels", gap >= 1, f"{gap:.1f} mm")
+        bend = cs.D - sm.bounding_box()[5]
+        check("SuperMini: room to bend the Dupont wires", bend >= WIRE_BEND, f"{bend:.1f} mm behind the housings")
 
     # power board: perfboard, parts on top (towards the front)
     x0, y0, z1 = cs.PB_X0, cs.PB_Y0, cs.PB_Z1
     pcb = box(x0, x0 + cs.PB[0], y0, y0 + cs.PB[1], z1 - cs.PB[2], z1)
     parts = box(x0 + 1, x0 + cs.PB[0] - 1, y0 + 1, y0 + cs.PB[1] - 1, z1 - cs.PB[2] - cs.PB_PARTS, z1 - cs.PB[2])
     pb = pcb + parts
-    overlap(pb, shell + panels + btn + esp, "power board and parts / body, panels, buttons, C3 Mini")
-    overlap(parts, back, "power board parts / back (posts, rim, bay block)")
+    if not cs.V2:
+        overlap(pb, shell + panels + btn + esp, "power board and parts / body, panels, buttons, C3 Mini")
+        overlap(parts, back, "power board parts / back (posts, rim, bay block)")
 
     # variant: the SuperMini on the power board (power_board.py), on female headers, tall parts upright
     pbd.check()
@@ -237,10 +274,13 @@ def main():
         var = var + cyl(x, y, zt - 2.5, zt, 6.0)                # screw heads
     lim = [("body, panels, buttons", shell + panels + btn), ("PRINTED body", load_printed("1_case_body", 0)),
            ("PRINTED back", back0), ("latest back", back), ("façade magnets", cs.magnets()[0])]
+    if cs.V2:
+        lim = []                                                # checked below, in its place on the body
     for n, m in lim:
         overlap(var, m, f"SuperMini on the power board / {n}", tol=0.01)
     tall = var.bounding_box()[2]
-    check("SuperMini on the power board: depth left in front", (box(x0, x0 + cs.PB[0], y0, y0 + cs.PB[1], tall - 3, zt) ^ (shell + panels + btn)).volume() < 0.01, "3 mm more is free")
+    if not cs.V2:
+        check("SuperMini on the power board: depth left in front", (box(x0, x0 + cs.PB[0], y0, y0 + cs.PB[1], tall - 3, zt) ^ (shell + panels + btn)).volume() < 0.01, "3 mm more is free")
 
     # variant: the printed circuit board of pcb/, same size and holes
     pcl.check()
@@ -256,6 +296,29 @@ def main():
         pcv = pcv + (pc(a0 + 1, b1, a1 - 1, b1 + 8, 7, 1) if r == "J1" else pc(a1, b0 + 1, a1 + 8, b1 - 1, 7, 1))
     for n, m in lim:
         overlap(pcv, m, f"circuit board, parts, plugs and wires / {n}", tol=0.01)
+
+    if cs.V2:                                                   # the same boards, turned towards the back on the body's posts
+        turn = lambda m: m.translate((-x0 - cs.PB[0], -y0, -z1)).rotate((0, 180, 0)).translate((cs.B2_X0, cs.B2_Y0, cs.B2_Z0))
+        spk2 = cyl(*cs.SPK2, cs.SPK2_SEAT + 0.01, cs.SPK2_SEAT + 6.0, cs.SPK_D) + cyl(*cs.SPK2, cs.FACE + 4, cs.SPK2_SEAT + 0.01, 30.0)
+        mp3 = box(cs.COLUMN_X - 18, cs.COLUMN_X + 12, cs.CEIL_TOP + 1.5, cs.CEIL_TOP + 1.5 + 23, cs.FACE + 0.1, cs.FACE + 14)
+        around = [("body", shell), ("panels", panels), ("buttons", btn), ("back", back), ("façade magnets", cs.magnets()[0]), ("speaker, MP3 module", spk2 + mp3)]
+        pb = turn(var) + turn(pcv)
+        around.append(("panel frame", cs.panel_frame() + me.union([cyl(x, y, cs.FRAME_Z, cs.FRAME_Z + 7, 6.0) for x, y in cs.FRAME_POSTS]) + cs.placed_clips()))
+        for n, b in (("perfboard", var), ("circuit board", pcv)):
+            for k, m in around:
+                overlap(turn(b), m, f"V2: {n}, parts, plugs and wires / {k}", tol=0.01)
+        for n, b in (("speaker Ø40, up to 27 mm deep", spk2), ("MP3 module 30 x 23 x 14 mm, wired", mp3)):
+            for k, m in around[:5] + around[6:]:
+                overlap(b, m, f"V2: {n} / {k}", tol=0.01)
+        deep = turn(var + pcv).bounding_box()[5]
+        check("V2: room behind the parts of the board", cs.D - deep >= 3, f"{cs.D - deep:.1f} mm")
+        drv = me.union([cyl(x, y, cs.B2_Z0 + 2, cs.D + 60, 6.0) for x, y in cs.B2_HOLES])      # head and screwdriver
+        overlap(drv, shell + btn, "V2: screwdriver to the four screws of the board / body, buttons", tol=0.01)
+        post = me.union([cyl(x, y, cs.B2_Z0 - 6.4, cs.B2_Z0, 2.4) for x, y in cs.B2_HOLES])
+        overlap(post, shell, "V2: M3 x 8 screws in their pilots", tol=0.01)
+        keep = me.union([box(sx * 39, sx * 63, 120, 145, 30, cs.D) for sx in (-1, 1)])             # hinge lugs and ribs
+        left = (back ^ box(-200, 200, cs.CEIL_TOP + 1, 300, 0, cs.D - 4.5)) - keep
+        check("V2: nothing deep on the back but the hinges", left.volume() < 0.01, f"{left.volume():.1f} mm3")
 
     # USB-C input module at the top of the tunnel in the bay block, socket facing down
     pw, pl, pt = cs.USB_PCB
@@ -294,13 +357,14 @@ def main():
                          cs.BAY_MID - cs.CONN[0] / 2, cs.BAY_MID + cs.CONN[0] / 2, zc - cs.CONN[1] / 2,
                          zc + cs.CONN[1] / 2) for sx in (-1, 1)])
     chan = cs.CENTRE - 2 * CONN_BODY
-    check("charging connectors back to back: solder tails and bent wires fit the channel", chan >= 0,
+    if not cs.V2:
+        check("charging connectors back to back: solder tails and bent wires fit the channel", chan >= 0,
           f"{chan:.1f} mm left between the two connectors' wired backs ({cs.CENTRE - 2 * cs.CONN_DEPTH:.1f} mm channel)")
-    open_back = me.union([box(sx * (cs.CENTRE / 2 - CONN_BODY), sx * (cs.CENTRE / 2 - cs.CONN_DEPTH),
+    open_back = Manifold() if cs.V2 else me.union([box(sx * (cs.CENTRE / 2 - CONN_BODY), sx * (cs.CENTRE / 2 - cs.CONN_DEPTH),
                               cs.BAY_MID - 1.5, cs.BAY_MID + 1.5, zc - 4.5, zc + 4.5) for sx in (-1, 1)])
     overlap(open_back, shell + back, "connector solder tails and wires / body (channel)", tol=0.01)
 
-    # the real connectors, 3.9 mm deep, on their printed shims
+    # the real connectors, 3.9 mm deep, on their printed shims (version 2: straight in their pockets)
     ln, wd, dp = rm.CONN_REAL
     zb = cs.CONN_DEPTH - dp + 0.1
     pins = me.union([cyl(x, 0, zb - 1.5, zb, 1.8) for x in (-3.81, -1.27, 1.27, 3.81)])     # tails and solder
@@ -308,7 +372,13 @@ def main():
     overlap(real, rm.pogo_shim(), "3.9 mm pogo connector, solder tails / shim", tol=0.01)
     for sx in (-1, 1):
         put = lambda m: m.rotate((0, sx * 90, 0)).translate((sx * (cs.CENTRE / 2 - cs.CONN_DEPTH), cs.BAY_MID, zc))
-        overlap(put(rm.pogo_shim() + real), shell + back, f"pogo shim and connector / body ({'left' if sx > 0 else 'right'} bay)", tol=0.01)
+        side = "left" if sx > 0 else "right"
+        if cs.V2:
+            overlap(put(real), shell + back, f"V2: 3.9 mm pogo connector, solder tails / {side} bay (no shim)", tol=0.01)
+            v = (put(real).translate((-0.3 * sx, 0, 0)) ^ shell).volume()
+            check(f"V2: the {side} pocket stops the connector", v > 1, f"{v:.1f} mm3 in the way 0.3 mm further")
+        else:
+            overlap(put(rm.pogo_shim() + real), shell + back, f"pogo shim and connector / body ({side} bay)", tol=0.01)
     put = lambda m: m.rotate((0, -90, 0)).translate((rm.CONN_DEPTH, rm.H / 2, rm.CONN_Z))
     overlap(put(real), rm.front_shell() + rm.back(), "3.9 mm pogo connector, solder tails / remote (no shim)", tol=0.01)
     push = put(real).translate((0.3, 0, 0)) ^ rm.front_shell()
@@ -345,7 +415,8 @@ def main():
 
     # optional speaker in its seat over the vents
     spk = cyl(0, cs.H - cs.SPK_Y_FROM_TOP, cs.D - 6.0, cs.D - 0.01, cs.SPK_D)
-    overlap(spk, shell + back + panels + esp + pb + cs.buttons(), "speaker Ø40 x 6 in its seat / case, panels, boards, buttons", tol=0.01)
+    if not cs.V2:
+        overlap(spk, shell + back + panels + esp + pb + cs.buttons(), "speaker Ø40 x 6 in its seat / case, panels, boards, buttons", tol=0.01)
     # fold-out kickstand + rear USB-C access window
     kick = cs.kickstand()
     overlap(kick, back, "kickstand (closed) / back", tol=0.05)
@@ -402,8 +473,9 @@ def main():
     check("M3 screws engage the bosses", 5 <= engage <= 15, f"{engage:.1f} mm in a 16 mm pilot")
     pb_engage = cs.PB_SCREW - cs.PB[2]
     pb_pilot = (cs.D + 1.8) - cs.PB_Z1
-    check("M3 x 8 power board screws clear pilot bottom", 5 <= pb_engage < pb_pilot and me.BACK_T - 1.8 >= 1.0,
-          f"{pb_engage:.1f} mm in a {pb_pilot:.1f} mm pilot ({me.BACK_T - 1.8:.1f} mm back wall left)")
+    if not cs.V2:
+        check("M3 x 8 power board screws clear pilot bottom", 5 <= pb_engage < pb_pilot and me.BACK_T - 1.8 >= 1.0,
+              f"{pb_engage:.1f} mm in a {pb_pilot:.1f} mm pilot ({me.BACK_T - 1.8:.1f} mm back wall left)")
     check("wall screw head fits the keyhole pocket", WALL_HEAD_T < 3.0 and WALL_HEAD_D < me.KEY_HEAD,
           f"head {WALL_HEAD_D} x {WALL_HEAD_T} mm, pocket {me.KEY_HEAD} x 3 mm "
           f"-> screw sticks out {me.BACK_T + WALL_HEAD_T + 0.3 + WALL_PADS:.1f} mm from the wall ({WALL_PADS:.0f} mm pads)")
