@@ -15,6 +15,8 @@ jobs:
         run: bash firmware/scoreboard/host_test/run.sh
       - name: Run remote host tests
         run: bash firmware/remote/host_test/run.sh
+      - name: Run Bluetooth display trial host tests
+        run: bash firmware/idotmatrix_test/host_test/run.sh
 
   firmware-build:
     name: PlatformIO firmware build
@@ -38,6 +40,8 @@ jobs:
         run: pio run -d firmware/scoreboard
       - name: Build remote firmware (ESP32)
         run: pio run -d firmware/remote
+      - name: Build the Bluetooth display trial (LOLIN32 and C3)
+        run: pio run -d firmware/idotmatrix_test
       - name: Upload scoreboard OTA binary
         uses: actions/upload-artifact@v4
         with:

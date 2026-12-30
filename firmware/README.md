@@ -91,3 +91,15 @@ GNU++11). No board needed.
 ### Tests on a computer
 
 `remote/host_test/run.sh` checks the LED patterns, battery levels, docking status reporting and sleep rules with g++.
+
+## `idotmatrix_test/`: trial for a ready-made Bluetooth display
+
+Shows a score on an iDotMatrix 32×32 display from any ESP32, and measures how fast animations can go. Nothing to
+wire: the ESP32 on its USB cable, the display on its own. Close the phone app first (one connection only), then:
+
+```bash
+cd firmware/idotmatrix_test && pio run -e lolin32 -t upload -t monitor
+```
+
+`-e esp32-c3` for a Lolin C3 Mini. It loops by itself; the numbers it displays are frames per second (red:
+acknowledged messages, green: back to back). Keys are listed at the top of `src/main.cpp`.
