@@ -30,3 +30,13 @@ The printed back has no ring: glue the speaker over the vents, cone towards them
 ## Charging connectors
 
 Measured: 7.8 mm for a mated pair, so 3.9 mm per half in a 6 mm pocket. Put a printed `9_pogo_shim` behind each of the case's two connectors: it fits the printed body as it is. The remote's front has a pocket of the right size since 25 December and needs no shim (a front printed from an older file does). Its back has not changed since 14 December. Use thin wires (0.25 mm²), bent flat at the pins.
+
+## Screen filter for the real LED panels
+
+The panels measure about 131 x 132 mm once side by side, not 130 x 130, and the LED spacing changes at the joints. The original `3_screen_filter` does not line up with them. For the printed body and back:
+
+1. Print `stl/3b_led_gauge.stl` and lay it on the LEDs, arrow up: every LED of the row and the column must sit in a cell.
+2. Print `3mf/3b_screen_filter_real_panels.3mf` (made by `screen_filter_v1.py`, checked against the printed files). The panels rest on it, just behind the body's guide frame.
+3. Shorten the four pillars of the back by 2.8 mm, plus the thickness of anything left behind the panels.
+
+LED positions come from a photo scaled with the overall size: not tested on a print yet.
