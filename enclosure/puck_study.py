@@ -6,7 +6,7 @@ Two places for the same puck: "low" = on the front, under the screen; "top" = ly
 compact_study.py is the other layout looked at (bar-shaped remotes parked behind the screen).
 
 Same frame as case.py: +x is on the LEFT seen from the front, y up, z towards the wall (0 = front face).
-Usage: python3 puck_study.py [MESH_DIR]
+Usage: python3 puck_study.py [MESH_DIR [PRINT_DIR]]   PRINT_DIR gets the four parts of one puck, laid flat, as a trial print
 """
 import os
 import sys
@@ -21,15 +21,36 @@ from matrix_enclosure import box, cyl, rrect, union
 # ------------------------------------------------------------------ PUCK (own frame: centre at 0, 0; z = 0 button side, P_T magnets)
 # Under the table the puck sticks to two metal bars that run along it: the connector is on the centre line, between the
 # bars, and the magnets are 24 mm apart, as on the remotes of version 1.
+# A sandwich: the plate carries the two switches and the board, the lid carries the battery, the magnets and the connector;
+# three screws pull the plate and the lid together and pinch the shell between them. The cap clips on the two switches.
 PL, PW, P_T, P_R = 62.0, 35.0, 18.0, 5.0
-P_WALL, P_BACK, P_FACE, P_CAP = 1.3, 1.2, 2.0, 2.5    # the whole face is the button (a cap over the switch)
-POGO_X = 3.6                            # connector centre along the puck, past the battery
+P_BACK, TRAVEL = 1.2, 3.0
+W_UP, W_LOW, RIM = 1.6, 1.0, 3.4        # wall above and below the plate; the shell starts RIM below the top of the cap
+CAP_T, CAP_IN, CAP_W, SKIRT = 1.6, 1.9, 1.2, 4.2        # top of the cap, its inset, its wall, how deep the wall goes
+PLATE, PLATE_T = CAP_T + 5.8, 1.3       # a Choc V1 switch stands 5.8 above its plate, 2.2 below (8 mm in all)
+SW_X, POGO_X, MAG_X = 18.0, 17.9, 22.0
+SCREWS = [(-27.3, 0.0), (12.0, 13.0), (12.0, -13.0)]    # M2 x 6, from the back
+BY = 14.0                               # board edge on the USB-C side; the USB-C is in the long side of the puck
+Z_BO = PLATE + PLATE_T                  # the board is stuck under the plate, its parts look up through a window
+
+
+def switch(x):                          # both turned so that no pin is above the battery. Kailh Choc V1: 15 x 15, pegs cut flush, pins cut at 1.4 mm
+    return union([box(x - 7.5, x + 7.5, -7.5, 7.5, PLATE - 2.6, PLATE), box(x - 6.9, x + 6.9, -6.9, 6.9, PLATE - .01, PLATE + 2.2),
+                  box(x - 5, x + 5, -2.8, 2.8, CAP_T + .02, PLATE - 2.5),
+                  cyl(x, -5.9, PLATE + 2.1, PLATE + 3.6, 1.2), cyl(x + (5 if x > 0 else -5), -3.8, PLATE + 2.1, PLATE + 3.6, 1.2)]) - prongs(x, .05)
+
+
+def prongs(x, g=0.0):                   # the two legs that go into the stem: ASSUMED 3 x 1.2 mm, 5.7 mm apart
+    return union([box(x + s * 2.85 - .6 - g, x + s * 2.85 + .6 + g, -1.5 - g, 1.5 + g, CAP_T - .3, CAP_T + 2.8 + g) for s in (-1, 1)])
+
+
 P_IN = {                                # ASSUMED sizes: measure the real parts
-    "switch": box(-7.5, 7.5, -7.5, 7.5, P_FACE, P_FACE + 8.5),                  # low-profile key switch, in the middle
-    "board": box(7.7, 28.7, -8.9, 8.9, P_FACE + 1, P_FACE + 8.5),               # XIAO ESP32-C3: 21 x 17.8, USB-C at the end
-    "battery": box(-28.6, -8.6, -15, 15, 11.0, 16.3),                          # LiPo 502030: 5 x 20 x 30 mm, ~250 mAh
-    "pogo": box(POGO_X - 11.7, POGO_X + 11.7, -2, 2, P_T - 3.9, P_T),                        # the same 4-pin magnetic connector
-    "magnets": union([cyl(x, sy * rm.MAG_GAP / 2, P_T - 3.1, P_T - 1.2, 8) for x in (-3.5, 24.0) for sy in (-1, 1)]),
+    "switch": switch(-SW_X) + switch(SW_X),
+    "board": union([box(-8.9, 8.9, BY - 21, BY, Z_BO + .05, Z_BO + 1.05), box(-4.5, 4.5, BY - 5.8, BY + 1.5, Z_BO - 3.2, Z_BO + .1),      # XIAO ESP32-C6
+                    box(-6, 6, BY - 19, BY - 7, Z_BO - 1.8, Z_BO + .1)]),
+    "battery": box(-14.3, 5.7, -15, 15, 11.3, 16.6),                          # LiPo 502030: 5 x 20 x 30 mm, ~250 mAh
+    "pogo": box(POGO_X - 11.7, POGO_X + 11.7, -2, 2, P_T - 3.9, P_T),         # flat half of the 4-pin magnetic connector
+    "magnets": union([cyl(sx * MAG_X, sy * rm.MAG_GAP / 2, P_T - 3.1, P_T - 1.2, 8) for sx in (-1, 1) for sy in (-1, 1)]),
 }
 # ------------------------------------------------------------------ CASE
 WALL, LIP, BACK_T, W = cp.WALL, cp.LIP, cp.BACK_T, cp.W
@@ -54,24 +75,40 @@ def puck(z0=0.0, z1=P_T, inset=0.0, grow=0.0):
     return m if grow or inset else m - cyl(-20, 0, P_T - .9, P_T + 1, 4.4)      # dimple of the locating pin
 
 
-def cap(edge=2.4):
-    """the button: a hollow cap with a rounded edge, 1 mm inside the puck's outline"""
+def cap(edge=2.4, press=0.0):
+    """the button: a hollow cap with a rounded edge that slides inside the shell and clips on both switches"""
     a = np.linspace(0, np.pi / 2, 9)
-    m = union([puck(edge * (1 - np.sin(q)), P_CAP + .6, inset=1.0 + edge * (1 - np.cos(q))) for q in a])
-    return m - puck(1.6, P_CAP + 1, inset=2.6)
+    m = union([puck(edge * (1 - np.sin(q)), SKIRT, inset=CAP_IN + edge * (1 - np.cos(q))) for q in a])
+    m = m - puck(CAP_T, SKIRT + 1, inset=CAP_IN + CAP_W) - box(-5.2, 5.2, 10, 20, CAP_T + .1, 9)      # room for the USB-C when pressed
+    return (m + prongs(-SW_X) + prongs(SW_X)).translate((0, 0, press))
 
 
 def shell():
-    """white base: walls and the plate that holds the switch"""
-    s = puck(P_CAP + .7, P_T - P_BACK - .05) - puck(0, P_T, inset=P_WALL)
-    plate = box(-PL / 2 + 1, 7.6, -PW / 2 + 1, PW / 2 - 1, 5.6, 6.8) - box(-7.6, 7.6, -7.6, 7.6, 0, 20)
-    s = s + (plate ^ puck(0, P_T, inset=.5))
-    return s - box(28, 40, -4.8, 4.8, 3.8, 8.0)                     # USB-C of the board, at the end
+    """a plain tube; the step inside, at PLATE, is what the plate leans on"""
+    s = puck(RIM, P_T - P_BACK - .05) - puck(0, PLATE - .05, inset=W_UP) - puck(PLATE - .06, P_T, inset=W_LOW)
+    zc = Z_BO - 1.6
+    return s - box(-4.9, 4.9, 10, 20, zc - 1.95, zc + 1.95) - box(-6.2, 6.2, PW / 2 - .8, 20, zc - 3.2, zc + 3.2)
+
+
+def plate():
+    """everything but the battery is mounted on it, flat on the bench"""
+    m = puck(PLATE, Z_BO, inset=W_LOW + .15)
+    m = m - union([box(x - 7.0, x + 7.0, -7.0, 7.0, 0, 20) for x in (-SW_X, SW_X)]) - box(-7.4, 7.4, BY - 20, 20, 0, 20)
+    m = m + union([box(s * 9.6 - .5, s * 9.6 + .5, BY - 12, BY - 1, Z_BO - .1, Z_BO + 1.4) for s in (-1, 1)])        # board guides
+    m = m + union([cyl(x, y, Z_BO - .1, P_T - P_BACK - .1, 4.6) for x, y in SCREWS])
+    return m - union([cyl(x, y, Z_BO + 1.5, P_T, 1.6) for x, y in SCREWS])
 
 
 def lid():
-    m = puck(P_T - P_BACK, P_T) - box(POGO_X - 11.8, POGO_X + 11.8, -2.1, 2.1, 0, P_T + 1)
-    return m
+    m = puck(P_T - P_BACK, P_T)
+    m = m + union([cyl(sx * MAG_X, sy * rm.MAG_GAP / 2, P_T - 2.6, P_T - 1.1, 10) for sx in (-1, 1) for sy in (-1, 1)])
+    m = m ^ (puck(P_T - P_BACK, P_T) + puck(0, P_T - P_BACK + .1, inset=W_LOW + .15))
+    m = m - union([cyl(sx * MAG_X, sy * rm.MAG_GAP / 2, 0, P_T - 1.15, 8.2) for sx in (-1, 1) for sy in (-1, 1)])
+    m = m - box(POGO_X - 11.8, POGO_X + 11.8, -2.1, 2.1, 0, P_T + 1)
+    return m - union([cyl(x, y, 0, P_T + 1, 2.3) for x, y in SCREWS]) - union([cyl(x, y, P_T - .6, P_T + 1, 4.2) for x, y in SCREWS])
+
+
+PRINTED = {"cap": cap, "shell": shell, "plate": plate, "lid": lid}
 
 
 def dock(o, k, m, out=0.0):
@@ -166,17 +203,35 @@ def check(o):
 
 def check_puck():
     ok = True
-    inside = puck(P_FACE - .01, P_T - P_BACK, inset=P_WALL) + box(POGO_X - 11.8, POGO_X + 11.8, -2.1, 2.1, 5, P_T + 1)
-    n = list(P_IN)
-    res = [(f"{a} inside", (P_IN[a] - inside).volume()) for a in n] + \
-          [(f"{a} / {q}", (P_IN[a] ^ P_IN[q]).volume()) for i, a in enumerate(n) for q in n[i + 1:]]
-    case = shell() + lid()
-    res += [(f"{a} / shell, lid", (P_IN[a] ^ case).volume()) for a in n] + [("cap / shell", (cap() ^ case).volume())]
-    for a, v in res:
-        if v >= .1:
-            ok = False
-            print("FAIL puck", a, f"{v:.2f} mm3")
-    print("OK  " if ok else "FAIL", f"puck {PL:.0f} x {PW:.0f} x {P_T:.0f} mm, {puck().volume() / 1000:.0f} cm3 (v1 remote {rm.body().volume() / 1000:.0f} cm3)")
+    def t(name, v, lim=.1):
+        nonlocal ok
+        ok &= v < lim
+        if v >= lim:
+            print("FAIL puck", name, f"{v:.2f} mm3")
+    pr = {n: f() for n, f in PRINTED.items()}
+    every = {**pr, **P_IN}
+    n = list(every)
+    for i, a in enumerate(n):
+        for q in n[i + 1:]:
+            t(f"{a} / {q}", (every[a] ^ every[q]).volume())
+    for a, m in every.items():
+        t(f"{a} sticks out", (m - puck(-.01, P_T + .01, grow=.01)).volume())
+    # pressed to the end: everything but the moving stems must stay clear of the cap
+    stems = union([box(x - 5.1, x + 5.1, -2.9, 2.9, 0, PLATE - 2.4) for x in (-SW_X, SW_X)])
+    rest = union([m for a, m in every.items() if a != "cap"]) - stems - union([box(x - 4, x + 4, -2, 2, 0, PLATE + 1) for x in (-SW_X, SW_X)])      # and their legs, in the well of the switch
+    for q in (1, 2, TRAVEL):
+        t(f"cap pressed {q} mm", (cap(press=q) ^ rest).volume())
+    # goes together: plate from the back into the shell with its parts, then the lid with its parts
+    top = pr["plate"] + P_IN["switch"] + P_IN["board"]
+    bot = pr["lid"] + P_IN["battery"] + P_IN["magnets"] + P_IN["pogo"]
+    for q in range(0, 20):
+        t(f"plate slides in, {q} mm", (top.translate((0, 0, q)) ^ pr["shell"]).volume())
+        t(f"lid slides in, {q} mm", (bot.translate((0, 0, q)) ^ (top + pr["shell"])).volume())
+    for a in pr:
+        g = len(pr[a].decompose())
+        ok &= g == 1
+        print("OK  " if g == 1 else "FAIL", "puck", a, "in one piece", f"{pr[a].volume() / 1000 * 1.27:.0f} g")
+    print("OK  " if ok else "FAIL", f"puck {PL:.0f} x {PW:.0f} x {P_T:.0f} mm, no part touches another, presses {TRAVEL:.0f} mm, goes together")
     return ok
 
 
@@ -188,13 +243,26 @@ if __name__ == "__main__":
             os.makedirs(d, exist_ok=True)
             out = {"body": body(o), "back": back(o), **{n: m for n, m in parts(o).items() if n != "sheet"}}
             for n, s in (("L", 1), ("R", -1)):
-                out["base" + n], out["cap" + n] = dock(o, s, puck(P_CAP + .4)), dock(o, s, cap())
+                out["base" + n], out["cap" + n] = dock(o, s, shell() + plate() + lid()), dock(o, s, cap())
                 for q, m in P_IN.items():
                     out[q + n] = dock(o, s, m)
             for n, m in out.items():
                 ex.write_json_mesh(m, os.path.join(d, n + ".json"))
         d = os.path.join(sys.argv[1], "puck")
         os.makedirs(d, exist_ok=True)
-        for n, m in {"cap": cap(), "shell": shell(), "lid": lid(), **P_IN}.items():
+        for n, m in {**{n: f() for n, f in PRINTED.items()}, **P_IN}.items():
             ex.write_json_mesh(m.rotate((90, 0, 0)).translate((0, P_T, 0)), os.path.join(d, n + ".json"))
+    if len(sys.argv) > 2 and good:
+        # the cap is printed face down with a 45 degree edge instead of the round one, which would overhang on the bed
+        flat = {"cap": cap(edge=0) ^ union([puck(z, SKIRT, inset=CAP_IN + 1.2 - z) for z in np.arange(0, 1.21, .2)]),
+                "shell": shell(), "plate": plate(), "lid": lid().rotate((180, 0, 0))}
+        x, laid = 0.0, []
+        for i, (n, m) in enumerate(flat.items()):
+            m = ex.lay_flat_group([m])[0].translate((0, (i - 1.5) * (PW + 6), 0))
+            assert abs(m.bounding_box()[2]) < 1e-6
+            laid.append((n, m))
+        os.makedirs(sys.argv[2], exist_ok=True)
+        ex.write_3mf("Puck study: one puck", laid, os.path.join(sys.argv[2], "study_puck_trial.3mf"))
+        for n, m in laid:
+            ex.write_stl(m, os.path.join(sys.argv[2], f"study_puck_{n}.stl"))
     sys.exit(not good)
