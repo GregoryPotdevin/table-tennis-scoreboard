@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 STUDY, not ready to print: a flat scoreboard around a HUB75 P2 panel (64 x 64 pixels, 128 x 128 mm) and an ESP32
-LOLIN32, with two small magnetic pucks as remotes. The pucks clip on the FRONT, in two recesses under the screen,
-where they charge; docked, they are the scoreboard's own buttons, so the case needs no arcade button.
+LOLIN32, with two small magnetic pucks as remotes. Docked, the pucks charge and are the scoreboard's own buttons.
+Two places for the same puck: "low" = on the front, under the screen; "top" = lying on the top edge.
 compact_study.py is the other layout looked at (bar-shaped remotes parked behind the screen).
 
 Same frame as case.py: +x is on the LEFT seen from the front, y up, z towards the wall (0 = front face).
@@ -11,129 +11,190 @@ Usage: python3 puck_study.py [MESH_DIR]
 import os
 import sys
 
+import numpy as np
+
 import compact_study as cp
 import export as ex
 import remote as rm
-from matrix_enclosure import box, cyl, rrect, union, CrossSection
+from matrix_enclosure import box, cyl, rrect, union
 
-# ------------------------------------------------------------------ PUCK (own frame: centre at 0, 0; z = 0 front, P_T back)
-P, P_R, P_T = 44.0, 11.0, 18.0          # side, corner radius, thickness
-P_WALL, P_BACK, P_FACE = 1.8, 1.2, 2.0  # the whole front is the button (a cap over the switch)
-P_CAP = 2.5                             # height of the cap's skirt, moving part
+# ------------------------------------------------------------------ PUCK (own frame: centre at 0, 0; z = 0 button side, P_T magnets)
+# Under the table the puck sticks to two metal bars that run along it: the connector is on the centre line, between the
+# bars, and the magnets are 24 mm apart, as on the remotes of version 1.
+PL, PW, P_T, P_R = 62.0, 35.0, 18.0, 5.0
+P_WALL, P_BACK, P_FACE, P_CAP = 1.3, 1.2, 2.0, 2.5    # the whole face is the button (a cap over the switch)
+POGO_X = 3.6                            # connector centre along the puck, past the battery
 P_IN = {                                # ASSUMED sizes: measure the real parts
-    "switch": box(-19.4, -4.4, -7.5, 7.5, P_FACE, P_FACE + 8.5),                # low-profile key switch, 15 x 15
-    "board": box(-3.4, 17.6, -8.9, 8.9, P_FACE + 1, P_FACE + 8.5),              # XIAO ESP32-C3 / C6: 21 x 17.8, wired from below
-    "battery": box(-19.5, 10.5, -10, 10, 11.0, 16.3),                          # LiPo 502030: 5 x 20 x 30 mm, ~250 mAh
-    "pogo": box(13.8, 17.9, -11.8, 11.8, P_T - 3.9, P_T),                      # the same 4-pin magnetic connector
-    "magnets": union([cyl(x, s * 15.0, P_T - 3.1, P_T - 1.2, 8) for x in (-7.0, 7.0) for s in (-1, 1)]),
+    "switch": box(-7.5, 7.5, -7.5, 7.5, P_FACE, P_FACE + 8.5),                  # low-profile key switch, in the middle
+    "board": box(7.7, 28.7, -8.9, 8.9, P_FACE + 1, P_FACE + 8.5),               # XIAO ESP32-C3: 21 x 17.8, USB-C at the end
+    "battery": box(-28.6, -8.6, -15, 15, 11.0, 16.3),                          # LiPo 502030: 5 x 20 x 30 mm, ~250 mAh
+    "pogo": box(POGO_X - 11.7, POGO_X + 11.7, -2, 2, P_T - 3.9, P_T),                        # the same 4-pin magnetic connector
+    "magnets": union([cyl(x, sy * rm.MAG_GAP / 2, P_T - 3.1, P_T - 1.2, 8) for x in (-3.5, 24.0) for sy in (-1, 1)]),
 }
 # ------------------------------------------------------------------ CASE
-WALL, LIP, BACK_T = cp.WALL, cp.LIP, cp.BACK_T
-W = cp.W
-CLR, REC, FLOOR = 0.6, 8.0, 2.4                 # recess: clearance around a puck, depth, thickness of its floor
-CHIN = P + 2 * CLR + 4.4                        # band under the screen
-H = CHIN + cp.POCKET + WALL
-YS = CHIN + cp.POCKET / 2                       # screen centre
-PX, PY = W / 2 - 4.0 - CLR - P / 2, (CHIN + 1) / 2
-D = cp.Z_BACK + cp.PLUG_T                       # inner face of the back plate
+WALL, LIP, BACK_T, W = cp.WALL, cp.LIP, cp.BACK_T, cp.W
+CLR, FLOOR = 0.6, 2.4
+DOCK_T = 5.8                                    # connector half of the case, 3.9 mm, and its solder joints
+PX = 1.2 + CLR + PL / 2
+LOW, TOP = "low", "top"
+REC = {LOW: 7.5, TOP: 4.0}                      # recess depth
+CHIN = {LOW: PW + 2 * CLR + 4.4, TOP: WALL}     # below the screen
+ROOF = {LOW: WALL, TOP: 8.8}                    # above the screen; top: tray, connectors and their wires
+D = {LOW: cp.Z_BACK + cp.PLUG_T, TOP: PW + .4 - BACK_T}      # top: as deep as the puck; the LOLIN32 is behind the panel
+H = {o: CHIN[o] + cp.POCKET + ROOF[o] for o in (LOW, TOP)}
 
 
-def rsq(w, h, r):
-    return rrect(w, h, r)
+def ys(o):
+    return CHIN[o] + cp.POCKET / 2
 
 
-def puck(inset=0.0, z0=0.0, z1=P_T):
-    return rsq(P - 2 * inset, P - 2 * inset, P_R - inset).extrude(z1 - z0).translate((0, 0, z0))
+def puck(z0=0.0, z1=P_T, inset=0.0, grow=0.0):
+    e = grow - inset
+    m = rrect(PL + 2 * e, PW + 2 * e, P_R + e).extrude(z1 - z0).translate((0, 0, z0))
+    return m if grow or inset else m - cyl(-20, 0, P_T - .9, P_T + 1, 4.4)      # dimple of the locating pin
 
 
-def puck_at(k, m, out=0.0):
-    """docked on side k (+1: left seen from the front), or pulled out to the front; connector towards the outside"""
-    if k < 0:
-        m = m.rotate((0, 0, 180))
-    return m.translate((k * PX, PY, REC - P_T - out))
+def cap(edge=2.4):
+    """the button: a hollow cap with a rounded edge, 1 mm inside the puck's outline"""
+    a = np.linspace(0, np.pi / 2, 9)
+    m = union([puck(edge * (1 - np.sin(q)), P_CAP + .6, inset=1.0 + edge * (1 - np.cos(q))) for q in a])
+    return m - puck(1.6, P_CAP + 1, inset=2.6)
 
 
-def body():
-    o = rsq(W, H, 6).translate((0, H / 2)).extrude(D)
-    b = o - rsq(W - 2 * WALL, CHIN - WALL - 1.2, 3).translate((0, WALL + (CHIN - WALL - 1.2) / 2)).extrude(D).translate((0, 0, 2.0))
-    b = b - rsq(cp.POCKET, cp.POCKET, .8).translate((0, YS)).extrude(D).translate((0, 0, LIP))
-    b = b - rsq(cp.WINDOW, cp.WINDOW, .5).translate((0, YS)).extrude(9).translate((0, 0, -1))
-    # gap in the wall between the chin and the screen, behind the panel, for the ribbon and the power wires
-    b = b - box(-60, 60, CHIN - 3, CHIN + .5, cp.Z_BACK, D + 1)
+def shell():
+    """white base: walls and the plate that holds the switch"""
+    s = puck(P_CAP + .7, P_T - P_BACK - .05) - puck(0, P_T, inset=P_WALL)
+    plate = box(-PL / 2 + 1, 7.6, -PW / 2 + 1, PW / 2 - 1, 5.6, 6.8) - box(-7.6, 7.6, -7.6, 7.6, 0, 20)
+    s = s + (plate ^ puck(0, P_T, inset=.5))
+    return s - box(28, 40, -4.8, 4.8, 3.8, 8.0)                     # USB-C of the board, at the end
+
+
+def lid():
+    m = puck(P_T - P_BACK, P_T) - box(POGO_X - 11.8, POGO_X + 11.8, -2.1, 2.1, 0, P_T + 1)
+    return m
+
+
+def dock(o, k, m, out=0.0):
+    """docked on side k (+1: left seen from the front), or pulled out; the same way round on both sides"""
+    if o == LOW:
+        return m.translate((k * PX, (CHIN[o] + 1) / 2, REC[o] - P_T - out))
+    return m.rotate((90, 0, 0)).translate((k * PX, H[o] - REC[o] + P_T + out, (D[o] + BACK_T) / 2))
+
+
+def body(o):
+    h, d = H[o], D[o]
+    ol = rrect(W, h, 5).translate((0, h / 2))
+    b = ol.extrude(d)
+    if o == LOW:
+        c = CHIN[o]
+        b = b - rrect(W - 2 * WALL, c - WALL - 1.2, 3).translate((0, WALL + (c - WALL - 1.2) / 2)).extrude(d).translate((0, 0, 2.0))
+    else:
+        b = b + (ol.extrude(d + BACK_T) ^ box(-W, W, h - ROOF[o], h, 0, 99))        # the tray of the pucks, full depth
+    y = ys(o)
+    b = b - rrect(cp.POCKET, cp.POCKET, .8).translate((0, y)).extrude(d - LIP + (5 if o == LOW else 0)).translate((0, 0, LIP))
+    b = b - rrect(cp.WINDOW, cp.WINDOW, .5).translate((0, y)).extrude(9).translate((0, 0, -1))
+    if o == LOW:
+        b = b - box(-60, 60, CHIN[o] - 3, CHIN[o] + .5, cp.Z_BACK, d + 1)           # wires, behind the panel
     for k in (-1, 1):
-        b = b + rsq(P + 2 * CLR + 3.2, P + 2 * CLR + 3.2, P_R + 2).translate((k * PX, PY)).extrude(REC + FLOOR - .2).translate((0, 0, .2)) ^ o
-        b = b - rsq(P + 2 * CLR, P + 2 * CLR, P_R + CLR).translate((k * PX, PY)).extrude(REC + 1).translate((0, 0, -1))
-        b = b - box(k * PX + k * 13.7, k * PX + k * 18.0, PY - 11.9, PY + 11.9, REC - 1, REC + FLOOR + 1)       # connector
-    for k in (-1, 1):                               # undo and reset: small push buttons between the pucks
-        b = b - cyl(k * 10.0, PY, -1, 3, 9)
-    return b - box(-5.5, 5.5, -1, WALL + 1, D - 8, D - 2)              # USB-C, below
+        if o == LOW:
+            r = rrect(PL + 2 * CLR + 3, PW + 2 * CLR + 3, P_R + 2).translate((k * PX, (CHIN[o] + 1) / 2)).extrude(REC[o] + FLOOR)
+            b = b + (r ^ ol.extrude(d))
+        if o == LOW:
+            b = b - dock(o, k, puck(0, P_T, grow=CLR))
+        else:                       # open at the front and at the back: the puck is flush, held by the ends, pins and magnets
+            b = b - dock(o, k, box(-PL / 2 - CLR, PL / 2 + CLR, -30, 30, 0, P_T))
+        b = b - dock(o, k, box(POGO_X - 11.9, POGO_X + 11.9, -2.2, 2.2, P_T - 1, P_T + DOCK_T + (9 if o == LOW else .1)))
+        if o == TOP:
+            b = b - dock(o, k, box(POGO_X - 6, POGO_X + 6, 2, 13.5, P_T + 3.6, P_T + DOCK_T + .1))        # wires, to behind the panel
+        b = b + dock(o, k, cyl(-20, 0, P_T - .7, P_T + .1, 4))      # locating pin
+        x, z = k * 14, d - 9
+        b = b - box(x - 3, x + 3, -1, WALL + 1, z - 3, z + 3)                       # undo, reset: under the case
+    return b - box(-5.5, 5.5, -1, WALL + 1, d - 8, d - 2)                           # USB-C, below
 
 
-def back():
-    b = rsq(W, H, 6).translate((0, H / 2)).extrude(BACK_T).translate((0, 0, D))
+def back(o):
+    h = H[o]
+    b = rrect(W, h, 5).translate((0, h / 2)).extrude(BACK_T).translate((0, 0, D[o]))
+    if o == TOP:
+        b = b - box(-W, W, h - ROOF[o], h + 9, 0, 99)
     for s in (-1, 1):
-        y = H - 40
-        b = b - cyl(s * 45, y, D - 1, D + 9, 9) - box(s * 45 - 2.25, s * 45 + 2.25, y, y + 10, D - 1, D + 9)
+        y = h - 45
+        b = b - cyl(s * 45, y, 0, 99, 9) - box(s * 45 - 2.25, s * 45 + 2.25, y, y + 10, 0, 99)
     return b
 
 
-def parts():
-    s, z = cp.SHEET[0] / 2, REC + FLOOR
-    return {"sheet": box(-s, s, YS - s, YS + s, LIP, cp.Z_PAN),
-            "panel": box(-64, 64, YS - 64, YS + 64, cp.Z_PAN + .02, cp.Z_BACK),
-            "plugs": union([box(x - w / 2, x + w / 2, YS - 68 + y - h / 2, YS - 68 + y + h / 2, cp.Z_BACK, D - .3) for x, y, w, h in cp.PLUGS]),
-            "lolin": box(-24, 24, PY - 4, PY - 4 + cp.LOLIN[1], D - cp.LOLIN[2] - .2, D - .2),
-            "usb": box(-6, 6, WALL + .1, WALL + 12, D - 8, D - 1),
-            "power": box(27, 54, WALL + 4, WALL + 40, D - 12, D - .5),
-            "mini": union([cyl(k * 10, PY, -1.2, 8.5, 8.4) for k in (-1, 1)]),
-            "dock_pogo": union([box(k * (PX + 13.9), k * (PX + 17.8), PY - 11.7, PY + 11.7, REC + .02, REC + 7) for k in (-1, 1)])}
+def parts(o):
+    s, y, d = cp.SHEET[0] / 2, ys(o), D[o]
+    p = {"sheet": box(-s, s, y - s, y + s, LIP, cp.Z_PAN),
+         "panel": box(-64, 64, y - 64, y + 64, cp.Z_PAN + .02, cp.Z_BACK),
+         "plugs": union([box(x - w / 2, x + w / 2, y - 68 + q - e / 2, y - 68 + q + e / 2, cp.Z_BACK, cp.Z_BACK + cp.PLUG_T - .3) for x, q, w, e in cp.PLUGS]),
+         "usb": box(-6, 6, WALL + .1, WALL + 12, d - 8, d - 1),
+         "mini": union([box(k * 14 - 2.8, k * 14 + 2.8, -.8, WALL + 6, d - 11.8, d - 6.2) for k in (-1, 1)]),
+         "dock_pogo": union([dock(o, k, box(POGO_X - 11.7, POGO_X + 11.7, -2, 2, P_T + .05, P_T + DOCK_T)) for k in (-1, 1)])}
+    lo = 20.0
+    p["lolin"] = box(-62, -14, lo, lo + cp.LOLIN[1], d - cp.LOLIN[2], d - .1) if o == TOP else box(17, 65, 8, 8 + cp.LOLIN[1], d - cp.LOLIN[2], d - .1)
+    p["power"] = box(20, 58, 12, 38, d - 12, d - .5) if o == TOP else box(-58, -20, 8, 33, d - 12, d - .5)
+    return p
 
 
-def check():
+def check(o):
     ok = True
     def t(name, v):
         nonlocal ok
         ok &= v < .1
-        print("OK  " if v < .1 else "FAIL", name, f"{v:.2f} mm3")
-    ins = list(P_IN.items())
-    inside = puck(P_WALL, P_FACE - .01, P_T - P_BACK) + box(13, 18, -12, 12, 5, P_T + 1)
-    for n, m in ins:
-        t(f"puck: {n} inside", (m - inside).volume())
-    for i, (a, m) in enumerate(ins):
-        for q, m2 in ins[i + 1:]:
-            t(f"puck: {a} / {q}", (m ^ m2).volume())
-    items = {"body": body(), "back": back(), **parts(), "puck left": puck_at(1, puck()), "puck right": puck_at(-1, puck())}
+        print("OK  " if v < .1 else "FAIL", o, name, f"{v:.2f} mm3")
+    items = {"body": body(o), "back": back(o), **parts(o), "puck left": dock(o, 1, puck()), "puck right": dock(o, -1, puck())}
     k = list(items)
+    worst = 0
     for i, a in enumerate(k):
         for q in k[i + 1:]:
             v = (items[a] ^ items[q]).volume()
+            worst = max(worst, v)
             if v >= .1:
                 t(f"{a} / {q}", v)
+    t("no two parts touch, worst", worst)
     rest = union([m for n, m in items.items() if not n.startswith("puck")])
-    for s in (-1, 1):
-        t("puck clips in from the front", max((rest ^ puck_at(s, puck(), o)).volume() for o in range(0, 40, 2)))
+    t("pucks clip in and out", max((rest ^ dock(o, s, puck(), q)).volume() for s in (-1, 1) for q in range(0, 40, 2)))
     for n in ("body", "back"):
         g = len(items[n].decompose())
         ok &= g == 1
-        print("OK  " if g == 1 else "FAIL", n, "in one piece", f"{items[n].volume() / 1000:.0f} cm3")
-    print(f"puck {P:.0f} x {P:.0f} x {P_T:.0f} mm, {puck().volume() / 1000:.0f} cm3 (v1 remote {rm.body().volume() / 1000:.0f} cm3)")
-    print(f"case {W:.1f} x {H:.1f} x {D + BACK_T:.1f} mm, pucks {P_T - REC:.0f} mm proud")
+        print("OK  " if g == 1 else "FAIL", o, n, "in one piece", f"{items[n].volume() / 1000:.0f} cm3")
+    bb = union([items["puck left"], items["body"], items["back"]]).bounding_box()
+    print(f"{o}: case {W:.1f} x {H[o]:.1f} x {D[o] + BACK_T:.1f} mm; with the pucks {bb[3] - -W / 2:.1f} x {bb[4] - 0:.1f} x {bb[5] - bb[2]:.1f}; screen centre y {ys(o):.2f}")
+    return ok
+
+
+def check_puck():
+    ok = True
+    inside = puck(P_FACE - .01, P_T - P_BACK, inset=P_WALL) + box(POGO_X - 11.8, POGO_X + 11.8, -2.1, 2.1, 5, P_T + 1)
+    n = list(P_IN)
+    res = [(f"{a} inside", (P_IN[a] - inside).volume()) for a in n] + \
+          [(f"{a} / {q}", (P_IN[a] ^ P_IN[q]).volume()) for i, a in enumerate(n) for q in n[i + 1:]]
+    case = shell() + lid()
+    res += [(f"{a} / shell, lid", (P_IN[a] ^ case).volume()) for a in n] + [("cap / shell", (cap() ^ case).volume())]
+    for a, v in res:
+        if v >= .1:
+            ok = False
+            print("FAIL puck", a, f"{v:.2f} mm3")
+    print("OK  " if ok else "FAIL", f"puck {PL:.0f} x {PW:.0f} x {P_T:.0f} mm, {puck().volume() / 1000:.0f} cm3 (v1 remote {rm.body().volume() / 1000:.0f} cm3)")
     return ok
 
 
 if __name__ == "__main__":
-    good = check()
+    good = all([check_puck(), check(LOW), check(TOP)])
     if len(sys.argv) > 1:
-        d = sys.argv[1]
+        for o in (LOW, TOP):
+            d = os.path.join(sys.argv[1], o)
+            os.makedirs(d, exist_ok=True)
+            out = {"body": body(o), "back": back(o), **{n: m for n, m in parts(o).items() if n != "sheet"}}
+            for n, s in (("L", 1), ("R", -1)):
+                out["base" + n], out["cap" + n] = dock(o, s, puck(P_CAP + .4)), dock(o, s, cap())
+                for q, m in P_IN.items():
+                    out[q + n] = dock(o, s, m)
+            for n, m in out.items():
+                ex.write_json_mesh(m, os.path.join(d, n + ".json"))
+        d = os.path.join(sys.argv[1], "puck")
         os.makedirs(d, exist_ok=True)
-        base = puck(0, P_CAP + .4)
-        cap = puck(1.0, 0, P_CAP + .6)
-        out = {"body": body(), "back": back(), **parts()}
-        for n, s in (("L", 1), ("R", -1)):
-            out["base" + n], out["cap" + n] = puck_at(s, base), puck_at(s, cap)
-            for q, m in P_IN.items():
-                out[q + n] = puck_at(s, m)
-        for n, m in out.items():
-            ex.write_json_mesh(m, os.path.join(d, n + ".json"))
-        print(YS, PX, PY, sorted(out))
+        for n, m in {"cap": cap(), "shell": shell(), "lid": lid(), **P_IN}.items():
+            ex.write_json_mesh(m.rotate((90, 0, 0)).translate((0, P_T, 0)), os.path.join(d, n + ".json"))
     sys.exit(not good)
