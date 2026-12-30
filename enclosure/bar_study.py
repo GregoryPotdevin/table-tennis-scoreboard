@@ -25,6 +25,7 @@ D = S_T - BACK_T
 REC, FLOOR = 7.5, 2.2
 PX = W / 2 - 4.0 - pk.PL / 2
 CY = Y0 + H / 2
+KEY_X, KEY_Z = 40.0, D - 5.6              # undo and reset, under the bar, on both sides of the USB-C
 
 
 def recess(e=0.0, z0=S_T - RC_D):
@@ -48,6 +49,7 @@ def body():
         b = b + (rrect(pk.PL + 4.2, H, 6).extrude(REC + FLOOR).translate((k * PX, CY, 0)) ^ rrect(W, H, 5).extrude(D).translate((0, CY, 0)))
         b = b - dock(k, pk.puck(0, pk.P_T, grow=.6)) + dock(k, cyl(-20, 0, pk.P_T - .7, pk.P_T + .1, 4))
     b = b - box(RC_X - 6, RC_X + 6, -GAP - WALL - 1, 1, D - 7.5, D + 1)         # lead to the display
+    b = b - pk.key_holes(KEY_X, Y0, KEY_Z)
     return b - box(-4.8, 4.8, Y0 - 1, Y0 + WALL + 1, D - 7.0, D - 3.4)          # USB-C in, at the bottom
 
 
@@ -84,7 +86,8 @@ def flat_back():
 
 
 def parts():
-    p = {"xiao": box(12, 29.8, Y0 + 14, Y0 + 35, D - 4.6, D - .1),              # XIAO ESP32-C6
+    p = {**pk.key_parts(KEY_X, Y0, KEY_Z, WALL),
+         "xiao": box(12, 29.8, Y0 + 14, Y0 + 35, D - 4.6, D - .1),              # XIAO ESP32-C6
          "rx": box(-34, 9, Y0 + 21, Y0 + 38, D - 4.6, D - .1),                  # RXB6 receiver, 43 x 17 x 4 mm
          "usb": box(-6, 6, Y0 + WALL + .1, Y0 + WALL + 17, D - 7.4, D - .1),
          "cap": box(-32, -12, Y0 + 5, Y0 + 14, D - 9.5, D - .1),
@@ -98,6 +101,7 @@ def parts():
 def main():
     ok = True
     it = {"display": display(), "body": body(), "back": back(), **parts(), "puck left": dock(1, pk.puck()), "puck right": dock(-1, pk.puck())}
+    ok &= pk.all_there("bar", it, it["body"], Y0) and pk.all_there("frame", it, frame(), Y0)
     n = list(it)
     for i, a in enumerate(n):
         for q in n[i + 1:]:
