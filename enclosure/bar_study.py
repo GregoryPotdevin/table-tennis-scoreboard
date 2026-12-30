@@ -11,6 +11,7 @@ Usage: python3 bar_study.py [MESH_DIR]
 import os
 import sys
 
+os.environ["PUCK"] = "radio"             # no contacts in the bar
 import export as ex
 import puck_study as pk
 from manifold3d import CrossSection
@@ -84,9 +85,9 @@ def flat_back():
 
 def parts():
     p = {"xiao": box(12, 29.8, Y0 + 14, Y0 + 35, D - 4.6, D - .1),              # XIAO ESP32-C6
-         "rx": box(-31, -12, Y0 + 4, Y0 + 40, D - 7, D - .1),                   # 433 MHz receiver, ASSUMED 36 x 19 x 7 with its pins
+         "rx": box(-34, 9, Y0 + 21, Y0 + 38, D - 4.6, D - .1),                  # RXB6 receiver, 43 x 17 x 4 mm
          "usb": box(-6, 6, Y0 + WALL + .1, Y0 + WALL + 17, D - 7.4, D - .1),
-         "cap": box(-8, 8, Y0 + 24, Y0 + 34, D - 11, D - .1),
+         "cap": box(-32, -12, Y0 + 5, Y0 + 14, D - 9.5, D - .1),
          "lead": union([box(31, RC_X + 2, Y0 + 35, Y0 + 39, D - 5, D - 1), box(RC_X - 2, RC_X + 2, Y0 + 35, 6, D - 5, D - 1)]),
          "plug": box(RC_X - 5.8, RC_X + 5.8, 6.1, RC_H - .1, 13.4, D - .1) + box(RC_X - 4.2, RC_X + 4.2, RC_H - 1, RC_H + 6, 16.0, 18.4),
          "antenna": box(-95, 78, Y0 + 40.2, Y0 + 41.2, D - 7.5, D - 6.5),           # 173 mm of wire

@@ -6,6 +6,7 @@ Two places for the same puck: "low" = on the front, under the screen; "top" = ly
 compact_study.py is the other layout looked at (bar-shaped remotes parked behind the screen).
 
 Same frame as case.py: +x is on the LEFT seen from the front, y up, z towards the wall (0 = front face).
+PUCK=radio: the cheaper puck, a bare 433 MHz transmitter and a coin cell; no contacts, no charging, the same cap and switches.
 Usage: python3 puck_study.py [MESH_DIR [PRINT_DIR]]   PRINT_DIR gets the four parts of one puck, laid flat, as a trial print
 """
 import os
@@ -23,7 +24,8 @@ from matrix_enclosure import box, cyl, rrect, union
 # bars, and the magnets are 24 mm apart, as on the remotes of version 1.
 # A sandwich: the plate carries the two switches and the board, the lid carries the battery, the magnets and the connector;
 # three screws pull the plate and the lid together and pinch the shell between them. The cap clips on the two switches.
-PL, PW, P_T, P_R = 62.0, 35.0, 18.0, 5.0
+RADIO = os.environ.get("PUCK") == "radio"
+PL, PW, P_T, P_R = 62.0, 35.0, 15.5 if RADIO else 18.0, 5.0
 P_BACK, TRAVEL = 1.2, 3.0
 W_UP, W_LOW, RIM = 1.6, 1.0, 3.4        # wall above and below the plate; the shell starts RIM below the top of the cap
 CAP_T, CAP_IN, CAP_W, SKIRT = 1.6, 1.9, 1.2, 4.2        # top of the cap, its inset, its wall, how deep the wall goes
@@ -52,6 +54,10 @@ P_IN = {                                # ASSUMED sizes: measure the real parts
     "pogo": box(POGO_X - 11.7, POGO_X + 11.7, -2, 2, P_T - 3.9, P_T),         # flat half of the 4-pin magnetic connector
     "magnets": union([cyl(sx * MAG_X, sy * rm.MAG_GAP / 2, P_T - 3.1, P_T - 1.2, 8) for sx in (-1, 1) for sy in (-1, 1)]),
 }
+if RADIO:                               # sizes from shop listings, which disagree: measure
+    P_IN = {"switch": P_IN["switch"], "magnets": P_IN["magnets"],
+            "radio": box(-6.2, 6.2, -14.1, 14.1, 4.9, 8.4),                     # EV1527 transmitter 28.2 x 12.4, 3.5 with its parts
+            "cell": cyl(0, 0, 8.8, 14.1, 22)}                                   # CR2032 in its holder
 # ------------------------------------------------------------------ CASE
 WALL, LIP, BACK_T, W = cp.WALL, cp.LIP, cp.BACK_T, cp.W
 CLR, FLOOR = 0.6, 2.4
@@ -60,7 +66,7 @@ PX = 1.2 + CLR + PL / 2
 LOW, TOP = "low", "top"
 REC = {LOW: 7.5, TOP: 4.0}                      # recess depth
 CHIN = {LOW: PW + 2 * CLR + 4.4, TOP: WALL}     # below the screen
-ROOF = {LOW: WALL, TOP: 8.8}                    # above the screen; top: tray, connectors and their wires
+ROOF = {LOW: WALL, TOP: 6.2 if RADIO else 8.8}                    # above the screen; top: tray, connectors and their wires
 D = {LOW: cp.Z_BACK + cp.PLUG_T, TOP: PW + .4 - BACK_T}      # top: as deep as the puck; the LOLIN32 is behind the panel
 H = {o: CHIN[o] + cp.POCKET + ROOF[o] for o in (LOW, TOP)}
 
@@ -79,13 +85,17 @@ def cap(edge=2.4, press=0.0):
     """the button: a hollow cap with a rounded edge that slides inside the shell and clips on both switches"""
     a = np.linspace(0, np.pi / 2, 9)
     m = union([puck(edge * (1 - np.sin(q)), SKIRT, inset=CAP_IN + edge * (1 - np.cos(q))) for q in a])
-    m = m - puck(CAP_T, SKIRT + 1, inset=CAP_IN + CAP_W) - box(-5.2, 5.2, 10, 20, CAP_T + .1, 9)      # room for the USB-C when pressed
+    m = m - puck(CAP_T, SKIRT + 1, inset=CAP_IN + CAP_W) 
+    if not RADIO:
+        m = m - box(-5.2, 5.2, 10, 20, CAP_T + .1, 9)       # room for the USB-C when pressed
     return (m + prongs(-SW_X) + prongs(SW_X)).translate((0, 0, press))
 
 
 def shell():
     """a plain tube; the step inside, at PLATE, is what the plate leans on"""
     s = puck(RIM, P_T - P_BACK - .05) - puck(0, PLATE - .05, inset=W_UP) - puck(PLATE - .06, P_T, inset=W_LOW)
+    if RADIO:
+        return s
     zc = Z_BO - 1.6
     return s - box(-4.9, 4.9, 10, 20, zc - 1.95, zc + 1.95) - box(-6.2, 6.2, PW / 2 - .8, 20, zc - 3.2, zc + 3.2)
 
@@ -93,8 +103,9 @@ def shell():
 def plate():
     """everything but the battery is mounted on it, flat on the bench"""
     m = puck(PLATE, Z_BO, inset=W_LOW + .15)
-    m = m - union([box(x - 7.0, x + 7.0, -7.0, 7.0, 0, 20) for x in (-SW_X, SW_X)]) - box(-7.4, 7.4, BY - 20, 20, 0, 20)
-    m = m + union([box(s * 9.6 - .5, s * 9.6 + .5, BY - 12, BY - 1, Z_BO - .1, Z_BO + 1.4) for s in (-1, 1)])        # board guides
+    m = m - union([box(x - 7.0, x + 7.0, -7.0, 7.0, 0, 20) for x in (-SW_X, SW_X)]) - (box(-6.5, 6.5, -14.4, 14.4, 0, 20) if RADIO else box(-7.4, 7.4, BY - 20, 20, 0, 20))
+    if not RADIO:
+        m = m + union([box(s * 9.6 - .5, s * 9.6 + .5, BY - 12, BY - 1, Z_BO - .1, Z_BO + 1.4) for s in (-1, 1)])        # board guides
     m = m + union([cyl(x, y, Z_BO - .1, P_T - P_BACK - .1, 4.6) for x, y in SCREWS])
     return m - union([cyl(x, y, Z_BO + 1.5, P_T, 1.6) for x, y in SCREWS])
 
@@ -104,7 +115,8 @@ def lid():
     m = m + union([cyl(sx * MAG_X, sy * rm.MAG_GAP / 2, P_T - 2.6, P_T - 1.1, 10) for sx in (-1, 1) for sy in (-1, 1)])
     m = m ^ (puck(P_T - P_BACK, P_T) + puck(0, P_T - P_BACK + .1, inset=W_LOW + .15))
     m = m - union([cyl(sx * MAG_X, sy * rm.MAG_GAP / 2, 0, P_T - 1.15, 8.2) for sx in (-1, 1) for sy in (-1, 1)])
-    m = m - box(POGO_X - 11.8, POGO_X + 11.8, -2.1, 2.1, 0, P_T + 1)
+    if not RADIO:
+        m = m - box(POGO_X - 11.8, POGO_X + 11.8, -2.1, 2.1, 0, P_T + 1)
     return m - union([cyl(x, y, 0, P_T + 1, 2.3) for x, y in SCREWS]) - union([cyl(x, y, P_T - .6, P_T + 1, 4.2) for x, y in SCREWS])
 
 
@@ -140,8 +152,9 @@ def body(o):
             b = b - dock(o, k, puck(0, P_T, grow=CLR))
         else:                       # open at the front and at the back: the puck is flush, held by the ends, pins and magnets
             b = b - dock(o, k, box(-PL / 2 - CLR, PL / 2 + CLR, -30, 30, 0, P_T))
-        b = b - dock(o, k, box(POGO_X - 11.9, POGO_X + 11.9, -2.2, 2.2, P_T - 1, P_T + DOCK_T + (9 if o == LOW else .1)))
-        if o == TOP:
+        if not RADIO:
+            b = b - dock(o, k, box(POGO_X - 11.9, POGO_X + 11.9, -2.2, 2.2, P_T - 1, P_T + DOCK_T + (9 if o == LOW else .1)))
+        if o == TOP and not RADIO:
             b = b - dock(o, k, box(POGO_X - 6, POGO_X + 6, 2, 13.5, P_T + 3.6, P_T + DOCK_T + .1))        # wires, to behind the panel
         b = b + dock(o, k, cyl(-20, 0, P_T - .7, P_T + .1, 4))      # locating pin
         x, z = k * 14, d - 9
@@ -168,6 +181,10 @@ def parts(o):
          "usb": box(-6, 6, WALL + .1, WALL + 12, d - 8, d - 1),
          "mini": union([box(k * 14 - 2.8, k * 14 + 2.8, -.8, WALL + 6, d - 11.8, d - 6.2) for k in (-1, 1)]),
          "dock_pogo": union([dock(o, k, box(POGO_X - 11.7, POGO_X + 11.7, -2, 2, P_T + .05, P_T + DOCK_T)) for k in (-1, 1)])}
+    if RADIO:
+        del p["dock_pogo"]
+        rx = (8, 51, y + 32, y + 49) if o == TOP else (-8.5, 8.5, 16, 59)      # RXB6 receiver, 43 x 17 x 4 mm, on the back,
+        p["rx"] = box(*rx, d - 4.4, d - .1)                                    # as far as it can be from the panel
     lo = 20.0
     p["lolin"] = box(-62, -14, lo, lo + cp.LOLIN[1], d - cp.LOLIN[2], d - .1) if o == TOP else box(17, 65, 8, 8 + cp.LOLIN[1], d - cp.LOLIN[2], d - .1)
     p["power"] = box(20, 58, 12, 38, d - 12, d - .5) if o == TOP else box(-58, -20, 8, 33, d - 12, d - .5)
@@ -222,8 +239,8 @@ def check_puck():
     for q in (1, 2, TRAVEL):
         t(f"cap pressed {q} mm", (cap(press=q) ^ rest).volume())
     # goes together: plate from the back into the shell with its parts, then the lid with its parts
-    top = pr["plate"] + P_IN["switch"] + P_IN["board"]
-    bot = pr["lid"] + P_IN["battery"] + P_IN["magnets"] + P_IN["pogo"]
+    top = pr["plate"] + P_IN["switch"] + P_IN["radio" if RADIO else "board"]
+    bot = pr["lid"] + union([m for a, m in P_IN.items() if a not in ("switch", "radio", "board")])
     for q in range(0, 20):
         t(f"plate slides in, {q} mm", (top.translate((0, 0, q)) ^ pr["shell"]).volume())
         t(f"lid slides in, {q} mm", (bot.translate((0, 0, q)) ^ (top + pr["shell"])).volume())
@@ -231,7 +248,7 @@ def check_puck():
         g = len(pr[a].decompose())
         ok &= g == 1
         print("OK  " if g == 1 else "FAIL", "puck", a, "in one piece", f"{pr[a].volume() / 1000 * 1.27:.0f} g")
-    print("OK  " if ok else "FAIL", f"puck {PL:.0f} x {PW:.0f} x {P_T:.0f} mm, no part touches another, presses {TRAVEL:.0f} mm, goes together")
+    print("OK  " if ok else "FAIL", f"puck {PL:.0f} x {PW:.0f} x {P_T:.1f} mm, no part touches another, presses {TRAVEL:.0f} mm, goes together")
     return ok
 
 
@@ -262,7 +279,7 @@ if __name__ == "__main__":
             assert abs(m.bounding_box()[2]) < 1e-6
             laid.append((n, m))
         os.makedirs(sys.argv[2], exist_ok=True)
-        ex.write_3mf("Puck study: one puck", laid, os.path.join(sys.argv[2], "study_puck_trial.3mf"))
+        ex.write_3mf("Puck study: one puck", laid, os.path.join(sys.argv[2], f"study_puck_{'radio' if RADIO else 'esp32'}.3mf"))
         for n, m in laid:
-            ex.write_stl(m, os.path.join(sys.argv[2], f"study_puck_{n}.stl"))
+            ex.write_stl(m, os.path.join(sys.argv[2], f"study_puck_{'radio' if RADIO else 'esp32'}_{n}.stl"))
     sys.exit(not good)
